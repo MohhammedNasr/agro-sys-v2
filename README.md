@@ -11,11 +11,14 @@ Clone the private repository with a GitHub account that has access. This checkou
 ```sh
 git clone https://github.com/MohhammedNasr/agro-sys-v2.git
 cd agro-sys-v2
+cp .env.example .env
 flutter pub get
-flutter run -d macos --dart-define-from-file=config/hosted.json
+flutter run -d macos --dart-define-from-file=.env
 ```
 
-On Windows or Linux, use `flutter run -d chrome --dart-define-from-file=config/hosted.json`. For Android or iOS, run `flutter devices` and substitute the device ID for `macos`. iOS development requires a Mac.
+On Windows, use `Copy-Item .env.example .env` in PowerShell. On Windows or Linux, launch the web app with `flutter run -d chrome --dart-define-from-file=.env`. For Android or iOS, run `flutter devices` and substitute the device ID for `macos`. iOS development requires a Mac.
+
+The template contains the two public values required for the hosted app. Flutter reads them at build time through `--dart-define-from-file`. You can also pass `config/hosted.json` directly. Enter the employee email and password on the app’s sign-in screen. For a Mac used as an attendance station, start the web station with `./'Start AgroNova Cloud.command' --web` and enable the optional `KIOSK_WEB_URL` line in `.env` before running the native app.
 
 Sign in with your existing AgroNova account. The included `config/hosted.json` contains the project URL and publishable client key. The app reads live records directly from Supabase. Cloning on a new device does not require database migrations or a data import. Local drafts and pending offline attendance entries stay on the device that created them. Use a separate Supabase project or the local preview below to experiment with data.
 
