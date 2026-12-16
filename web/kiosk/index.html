@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#2156a0" />
+    <meta name="referrer" content="no-referrer" />
+    <title>محطة حضور الموقع · AgroNova</title>
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="station.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <span lang="en" dir="ltr">AgroNova</span
+        ><output id="connection">جارٍ الفتح</output>
+      </header>
+      <h1>محطة حضور الموقع</h1>
+      <section id="pairPanel" hidden>
+        <h2>ربط الجهاز بالموقع</h2>
+        <form id="pairForm">
+          <label for="pairCode">رمز ربط الجهاز</label
+          ><textarea
+            id="pairCode"
+            required
+            dir="ltr"
+            autocomplete="off"
+            rows="3"
+          ></textarea
+          ><button>ربط الجهاز</button>
+        </form>
+      </section>
+      <section id="station" hidden>
+        <div class="tools">
+          <div class="switch" aria-label="نوع الحركة">
+            <button data-direction="in" aria-pressed="true">حضور</button
+            ><button data-direction="out" aria-pressed="false">انصراف</button>
+          </div>
+          <button id="camera" class="secondary">تشغيل الكاميرا</button>
+        </div>
+        <div id="lens" hidden>
+          <video id="video" autoplay muted playsinline></video>
+          <div id="guide" role="status"></div>
+        </div>
+        <div class="receipt" id="receipt" aria-live="polite"></div>
+        <div class="sync">
+          <span>بانتظار المزامنة <b id="pending">٠</b></span
+          ><button id="sync" class="secondary">مزامنة الآن</button>
+        </div>
+        <div class="sync" id="heldRow" hidden>
+          <span>حركات تحتاج مراجعة المدير <b id="held">٠</b></span
+          ><button id="retry" class="secondary">إعادة إرسالها</button>
+        </div>
+        <details id="enrollPanel">
+          <summary>تسجيل وجه عامل</summary>
+          <form id="enrollForm">
+            <label for="enrollCode">رمز إذن المدير</label
+            ><input
+              id="enrollCode"
+              required
+              autocomplete="off"
+              dir="ltr"
+            /><label class="check"
+              ><input id="consent" required type="checkbox" /> أوافق على حفظ
+              قالب وجهي على هذا الجهاز لتسجيل حضوري.</label
+            ><button>بدء تسجيل الوجه</button>
+          </form>
+        </details>
+      </section>
+      <p role="status" id="status"></p>
+    </main>
+    <script src="vendor/face-api.min.js" defer></script>
+    <script type="module" src="station.js"></script>
+  </body>
+</html>

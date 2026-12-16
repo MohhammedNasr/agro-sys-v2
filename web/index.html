@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ar-EG">
+<!-- Flutter owns RTL layout. Its web semantics layer uses physical viewport coordinates. -->
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="نظام AgroNova لإدارة العقود">
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="AgroNova">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png"/>
+
+  <title>AgroNova</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    @font-face { font-family: "Noto Sans Arabic UI"; src: url("assets/assets/fonts/noto-sans-arabic-ui/NotoSansArabicUI.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
+    #agronova-loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center;
+      gap: 12px; background: #f7f8fa; color: #2156a0; font: 500 16px/1.5 system-ui, -apple-system, "Segoe UI", "Noto Sans Arabic UI", sans-serif; }
+    #agronova-loading::before { content: ""; width: 22px; height: 22px; border-radius: 50%;
+      border: 2px solid #dde2e9; border-top-color: #2156a0; animation: startup-spin .8s linear infinite; }
+    @keyframes startup-spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { #agronova-loading::before { animation: none; } }
+  </style>
+</head>
+<body>
+  <div id="agronova-loading" role="status" dir="rtl">جارٍ فتح AgroNova…</div>
+  <script>
+    window.addEventListener('flutter-first-frame', () => document.getElementById('agronova-loading')?.remove(), { once: true });
+  </script>
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

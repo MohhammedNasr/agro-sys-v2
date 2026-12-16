@@ -1,0 +1,357 @@
+{
+  "@@locale": "ar",
+  "ctrRegisterLoading": "جارٍ تحميل العقود",
+  "ctrRegisterLoadError": "تعذّر تحميل العقود.",
+  "ctrAddContract": "إضافة عقد",
+  "ctrRegistered": "تمت إضافة العقد.",
+  "ctrSearch": "بحث في العقود",
+  "ctrSearchHint": "بحث برقم العقد أو اسمه أو العميل",
+  "ctrClearSearch": "مسح البحث",
+  "ctrStatus": "الحالة",
+  "ctrAllStatuses": "كل الحالات",
+  "ctrEmpty": "لا توجد عقود",
+  "ctrNoResults": "لا توجد نتائج",
+  "ctrNoResultsHelp": "جرّب تغيير البحث أو الحالة.",
+  "ctrRegister": "العقود",
+  "ctrReference": "رقم العقد",
+  "ctrContract": "العقد",
+  "ctrActive": "نشط",
+  "ctrClosed": "مغلق",
+  "ctrDraft": "مسودة",
+  "ctrClient": "العميل",
+  "ctrStartDate": "تاريخ البدء",
+  "ctrFile": "ملف العقد",
+  "ctrReload": "تحديث ملف العقد",
+  "ctrUnavailable": "هذا العقد غير متاح.",
+  "ctrSaved": "تم حفظ العقد.",
+  "ctrLoading": "جارٍ تحميل ملف العقد",
+  "ctrRetryLoad": "إعادة المحاولة",
+  "ctrEventAdded": "تمت إضافة الحدث.",
+  "ctrGoalAdded": "تمت إضافة الهدف.",
+  "ctrEdit": "تعديل العقد",
+  "ctrPendingValue": "غير مدخل",
+  "ctrKind": "نوع العقد",
+  "ctrInstallation": "تركيبات",
+  "ctrUnspecified": "غير محدد",
+  "ctrEndDate": "تاريخ الانتهاء",
+  "ctrScope": "نطاق العمل",
+  "ctrGoals": "أهداف العقد",
+  "ctrAddGoal": "إضافة هدف",
+  "ctrNoGoals": "لا توجد أهداف.",
+  "ctrHistory": "سجل العقد",
+  "ctrAddEvent": "إضافة حدث",
+  "ctrNoEvents": "لا توجد أحداث مسجلة.",
+  "ctrSource": "المصدر",
+  "ctrTitle": "العنوان",
+  "ctrSave": "حفظ العقد",
+  "ctrSaveDraft": "حفظ المسودة",
+  "ctrInvalidEndDate": "تاريخ الانتهاء يسبق تاريخ البدء.",
+  "ctrAddHistory": "إضافة حدث",
+  "ctrSaveEvent": "حفظ الحدث",
+  "ctrSaveGoal": "حفظ الهدف",
+  "ctrEventDate": "تاريخ الحدث",
+  "ctrDueDate": "تاريخ الاستحقاق",
+  "ctrSourceHint": "رقم الشهادة أو مرجع السجل",
+  "ctrNotes": "ملاحظات",
+  "ctrWriteDenied": "تغيّرت صلاحياتك في هذه الشركة.",
+  "ctrCancel": "إلغاء",
+  "ctrSaving": "جارٍ الحفظ…",
+  "ctrSelectDate": "اختيار تاريخ",
+  "ctrRequired": "هذا الحقل مطلوب.",
+  "ctrClearDate": "مسح التاريخ",
+  "ctrName": "اسم العقد",
+  "ctrMore": "تفاصيل إضافية",
+  "ctrData": "البيانات",
+  "ctrLoadError": "تعذّر تحميل ملف العقد.",
+  "ctrWriteError": "تعذّر الحفظ. تحقّق من الاتصال ثم أعد المحاولة.",
+  "ctrRetry": "إعادة المحاولة",
+  "ctrDuplicate": "رقم العقد مستخدم بالفعل.",
+  "ctrOpenExisting": "فتح العقد الموجود",
+  "ctrReview": "مراجعة التغييرات",
+  "ctrConflict": "عُدّل العقد أثناء عملك عليه.",
+  "ctrCurrentValue": "القيمة الحالية",
+  "ctrProposedValue": "تعديلك المقترح",
+  "ctrKeepChanges": "متابعة بتعديلاتي",
+  "ctrDiscard": "تجاهل التغييرات",
+  "ctrDiscardQuestion": "تجاهل التغييرات غير المحفوظة؟",
+  "ctrContinueEditing": "متابعة التعديل",
+  "ctrAscending": "ترتيب تصاعدي",
+  "ctrDescending": "ترتيب تنازلي",
+  "ctrNext": "الصفحة التالية",
+  "ctrPrevious": "الصفحة السابقة",
+  "ctrInvalidFields": "تحقّق من التواريخ والحقول المطلوبة.",
+  "ctrLatestUnavailable": "تعذّر جلب أحدث نسخة من العقد.",
+  "ctrPage": "صفحة سجل العقود",
+  "ctrDue": "الاستحقاق {date}",
+  "@ctrDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrRecorded": "سُجّل في {date}، {time}",
+  "@ctrRecorded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrCount": "عدد العقود: {count}",
+  "@ctrCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrPageCount": "الصفحة {page} من {total}",
+  "@ctrPageCount": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrInvalidDate": "أدخل تاريخًا صحيحًا بصيغة سنة/شهر/يوم.",
+  "ctrSearchKeyboard": "اضغط Enter للانتقال إلى نتائج البحث.",
+  "appName": "AgroNova",
+  "connectTitle": "إعداد الاتصال",
+  "connectInstructions": "شغّل Start Agronova.command على هذا الجهاز أو أدخل إعدادات اتصال Supabase الموضحة في دليل المشروع.",
+  "workspaceUnavailable": "تعذّر فتح مساحة العمل",
+  "waitingForAccess": "بانتظار صلاحية الدخول",
+  "waitingHelp": "اطلب من مسؤول الشركة إضافة بريدك المؤكد إلى سجل الموظفين.",
+  "retry": "إعادة المحاولة",
+  "signOut": "تسجيل الخروج",
+  "signinTitle": "دخول الموظفين",
+  "workEmail": "بريد العمل",
+  "password": "كلمة المرور",
+  "showPassword": "إظهار كلمة المرور",
+  "hidePassword": "إخفاء كلمة المرور",
+  "invalidEmail": "أدخل بريد عمل صحيحاً.",
+  "passwordRequired": "أدخل كلمة المرور.",
+  "signinAction": "دخول",
+  "signingIn": "جارٍ الدخول…",
+  "badCredentials": "تحقّق من البريد وكلمة المرور ثم أعد المحاولة.",
+  "emailUnconfirmed": "أكّد بريدك الإلكتروني قبل الدخول.",
+  "authExpired": "انتهت الجلسة. سجّل الدخول مجدداً.",
+  "rateLimit": "انتظر قليلاً قبل إعادة المحاولة.",
+  "forbidden": "تغيّرت صلاحياتك. حدّث الصفحة للتحقق من الصلاحية الحالية.",
+  "duplicate": "هذا الرقم أو الرمز أو البريد مسجّل بالفعل. راجع السجل الموجود.",
+  "invalidValues": "راجع الحقول المطلوبة والتواريخ والقيم المدخلة.",
+  "lastAdmin": "يجب أن يبقى للشركة مسؤول نشط مرتبط بحساب.",
+  "conflict": "عدّل شخص آخر هذا السجل. راجع التغييرات قبل الحفظ.",
+  "networkFailure": "تعذّر إتمام الطلب. تحقّق من الاتصال وأعد المحاولة.",
+  "sessionRefreshFailed": "تعذّر تحديث الجلسة. تحقّق من الاتصال.",
+  "loadingWorkspace": "جارٍ تحميل مساحة العمل",
+  "closePopup": "إغلاق",
+  "orgRoleAdmin": "مسؤول الشركة",
+  "orgRoleManager": "مدير",
+  "orgRoleEmployee": "موظف",
+  "orgRoleViewer": "للقراءة فقط",
+  "orgRequired": "هذا الحقل مطلوب.",
+  "orgCompany": "بيانات الشركة",
+  "orgCompanyCreated": "أُضيفت الشركة.",
+  "orgAddCompany": "إضافة شركة",
+  "orgCompanySaved": "تم حفظ بيانات الشركة.",
+  "orgEditCompany": "تعديل بيانات الشركة",
+  "orgCompanyName": "اسم الشركة",
+  "orgCompanyCode": "رمز الشركة",
+  "orgYourRole": "دورك",
+  "orgEmployees": "الموظفون",
+  "orgMembership": "عضويتك",
+  "orgAddEmployee": "إضافة موظف",
+  "orgSearchEmployees": "بحث في الموظفين",
+  "orgNoResults": "لا توجد نتائج مطابقة.",
+  "orgNoEmployees": "لا يوجد موظفون.",
+  "orgMembershipUnavailable": "تعذّر العثور على عضويتك.",
+  "orgPermissions": "الصلاحيات",
+  "orgRole": "الدور",
+  "orgAccess": "حالة العضوية",
+  "orgActive": "نشطة",
+  "orgInactive": "موقوفة",
+  "orgSave": "حفظ التغييرات",
+  "orgConfirmAccess": "تأكيد تغيير الصلاحيات",
+  "orgCancel": "إلغاء",
+  "orgApply": "تأكيد التغييرات",
+  "orgRestoreAccess": "سيتمكن الموظف من الوصول إلى هذه الشركة مجدداً.",
+  "orgRemoveAccess": "سيتوقف وصول الموظف إلى هذه الشركة فوراً.",
+  "orgEmployeeAdded": "أُضيف الموظف.",
+  "orgEmployeeSaved": "تم حفظ بيانات الموظف.",
+  "orgEditEmployee": "تعديل بيانات الموظف",
+  "orgFullName": "الاسم الكامل",
+  "orgWorkEmail": "بريد العمل",
+  "orgEmailHint": "يستخدم الموظف هذا البريد لتسجيل الدخول.",
+  "orgEmailInvalid": "أدخل عنوان بريد إلكتروني صالحاً.",
+  "orgCompanyAccess": "الوصول إلى الشركة",
+  "orgRecordUnavailable": "لم يعد سجل هذا الموظف متاحاً.",
+  "orgReviewDraft": "راجع القيم المدخلة أعلاه قبل الحفظ.",
+  "orgReview": "مراجعة التغييرات",
+  "orgSaving": "جارٍ الحفظ…",
+  "orgUnassignedRole": "دور غير محدد",
+  "orgReadPermissions": "الاطلاع على ملفات العقود وبيانات العضوية الشخصية.",
+  "orgAdminPermissions": "إضافة الشركات وتعديل بياناتها وإدارة وصول الموظفين، والاطلاع على دليل الموظفين وإدارة عقود التركيبات.",
+  "orgManagerPermissions": "الاطلاع على دليل الموظفين وإدارة عقود التركيبات.",
+  "orgEditEmployeeNamed": "تعديل بيانات {name}",
+  "@orgEditEmployeeNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "orgRoleChange": "سيتغير الدور من «{previous}» إلى «{next}».",
+  "@orgRoleChange": {
+    "placeholders": {
+      "previous": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "orgEmployeeName": "اسم الموظف",
+  "orgWorkspaceChanged": "تغيّر الوصول إلى الشركة. أعد فتح النموذج من الشركة التي تريد تعديل بياناتها.",
+  "orgClearSearch": "مسح البحث",
+  "orgCurrentValues": "القيم المحفوظة حالياً",
+  "orgDiscardTitle": "تجاهل التغييرات غير المحفوظة؟",
+  "orgContinueEditing": "متابعة التعديل",
+  "orgDiscard": "تجاهل التغييرات",
+  "orgRetry": "إعادة المحاولة",
+  "scopePicker": "اختيار عقد",
+  "scopeCompany": "مساحة الشركة",
+  "scopeDetails": "بيانات العقد",
+  "scopeInstallation": "سير التركيبات",
+  "scopeUnavailable": "تحقّق من رابط العقد أو اختر عقداً من مساحة الشركة.",
+  "flowSite": "الموقع والقاعدة",
+  "flowSiteNote": "حدّد نقطة التركيب والقطاع والمقاول، وتحقّق من وجود القاعدة وصلاحيتها. سجّل سبب أي عائق.",
+  "flowInstall": "التجهيز والتركيب والكهرباء",
+  "flowInstallNote": "لكل مرحلة تاريخ تنفيذ مستقل. بعد التركيب الميكانيكي يمكن أن يظل الجهاز في انتظار توصيل الكهرباء.",
+  "flowInspect": "الفحوص والاختبارات",
+  "flowInspectNote": "تابع فحوص UG وZimmatic ومستقبل مصر حسب تاريخ حدوثها، والاختبار الجاف والمائي مع المشرف والمستند.",
+  "flowAccept": "التسليم النهائي",
+  "flowAcceptNote": "يُحسب الجهاز مسلّماً بعد التحقق من محضر مستقبل مصر الموقّع ومطابقة رقم الجهاز.",
+  "shSettings": "الإعدادات",
+  "shBackToSettings": "العودة إلى الإعدادات",
+  "shOverview": "الملخص التنفيذي",
+  "shCompany": "بيانات الشركة",
+  "shContracts": "العقود",
+  "shEmployees": "الموظفون",
+  "shMembership": "عضويتي",
+  "shPermissions": "الصلاحيات",
+  "shMenu": "القائمة",
+  "shSwitchCompany": "تبديل الشركة",
+  "shSignOut": "تسجيل الخروج",
+  "shRefresh": "تحديث البيانات",
+  "shRetry": "إعادة المحاولة",
+  "shRefreshError": "تعذّر تحديث البيانات",
+  "shPeriodLabel": "الفترة",
+  "shPeriodAll": "كل التواريخ",
+  "shLastUpdatedLabel": "آخر تحديث",
+  "shDateAndTime": "{date} · {time}",
+  "@shDateAndTime": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shActiveContracts": "العقود النشطة",
+  "shDraftContracts": "مسودات العقود",
+  "shOpenRegister": "عرض العقود",
+  "ctrStartDateFilter": "تصفية بتاريخ البدء",
+  "ctrStartFrom": "تاريخ البدء من",
+  "ctrStartTo": "تاريخ البدء إلى",
+  "ctrApplyDateFilter": "تطبيق التصفية",
+  "ctrClearDateFilter": "مسح تصفية التاريخ",
+  "ctrInvalidDateRange": "تاريخ نهاية النطاق يسبق بدايته.",
+  "ctrStartFromValue": "من {date}",
+  "@ctrStartFromValue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrStartToValue": "إلى {date}",
+  "@ctrStartToValue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrDueDateFilter": "تصفية بتاريخ الاستحقاق",
+  "ctrEventDateFilter": "تصفية بتاريخ الحدث",
+  "ctrRangeFrom": "من تاريخ",
+  "ctrRangeTo": "إلى تاريخ",
+  "ctrSearchGoals": "بحث في الأهداف",
+  "ctrSearchHistory": "بحث في سجل العقد",
+  "ctrNoSectionResults": "لا توجد نتائج مطابقة.",
+  "wsCompanySearch": "بحث بالاسم أو رمز الشركة",
+  "wsNoCompanies": "لا توجد شركات مطابقة",
+  "wsPrevious": "الصفحة السابقة",
+  "wsNext": "الصفحة التالية",
+  "wsUpdated": "تم تحديث البيانات",
+  "wsPage": "الصفحة {page} من {pages}",
+  "@wsPage": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "draftChecking": "جارٍ التحقق من المسودة المحلية",
+  "draftLocallySaved": "حُفظت المسودة على هذا الجهاز",
+  "draftLocallyRestored": "استُعيدت مسودة من هذا الجهاز",
+  "draftLocalUnavailable": "تعذّر حفظ المسودة على هذا الجهاز",
+  "draftLocalClearFailed": "تعذّر حذف المسودة من هذا الجهاز",
+  "draftCloseQuestion": "إغلاق النموذج؟",
+  "draftKeepLocal": "الاحتفاظ بالمسودة على هذا الجهاز",
+  "orgSearchHint": "الاسم أو البريد",
+  "orgAllRoles": "كل الأدوار",
+  "orgAllMemberships": "كل العضويات",
+  "orgClearFilters": "مسح التصفيات",
+  "orgEmployeesLoading": "جارٍ تحميل الموظفين",
+  "orgEmployeesLoadError": "تعذّر تحميل الموظفين.",
+  "orgCreatedFrom": "أُضيف من تاريخ",
+  "orgCreatedTo": "أُضيف حتى تاريخ",
+  "orgDateFilterValue": "{label} · {date}",
+  "@orgDateFilterValue": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "orgEmployeeCount": "عدد الموظفين {count}",
+  "@orgEmployeeCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "orgApplyFilter": "تطبيق",
+  "orgKeepLocalDraft": "الاحتفاظ بالمسودة والإغلاق",
+  "orgLocalDraftRestored": "استُعيدت المسودة من هذا الجهاز.",
+  "orgLocalDraftSaved": "حُفظت المسودة على هذا الجهاز.",
+  "orgLocalDraftUnavailable": "تعذّر حفظ المسودة على هذا الجهاز."
+}

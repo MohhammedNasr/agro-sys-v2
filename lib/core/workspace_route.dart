@@ -1,0 +1,124 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+enum WorkspaceSection {
+  overview('/'),
+  settings('/settings'),
+  contracts('/settings/contracts'),
+  company('/settings/company'),
+  employees('/settings/employees'),
+  permissions('/settings/permissions'),
+  workforce('/settings/site-workers', 'wf_people', 'العاملون بالموقع'),
+  housing('/settings/housing', 'wf_homes', 'الكرفانات والسكن'),
+  residents('/settings/housing/stays', 'wf_residents', 'سجل التسكين'),
+  matches('/settings/housing/matching', 'wf_unmatched', 'مطابقة كشف التسكين'),
+  attendance('/attendance', 'sheet', 'الحضور اليومي'),
+  attendanceHistory('/attendance/history', 'wf_days', 'سجل الحضور'),
+  devices('/settings/attendance-devices', 'wf_devices', 'أجهزة الحضور');
+
+  const WorkspaceSection(this.path, [this.relation, this.registerTitle]);
+  final String path;
+  final String? relation, registerTitle;
+  bool get managerOnly => this == overview || relation != null;
+  WorkspaceSection? get parent => switch (this) {
+    overview || settings || attendance => null,
+    attendanceHistory => attendance,
+    residents || matches => housing,
+    _ => settings,
+  };
+  static WorkspaceSection? parse(Uri uri) =>
+      values.where((section) => section.path == uri.path).firstOrNull;
+}
+
+enum ContractPage {
+  details,
+  goals,
+  history,
+  installation,
+  followups,
+  summary,
+  handover,
+  matrix,
+}
+
+class ContractAddress {
+  const ContractAddress(this.company, this.contract, this.page);
+  final String company, contract;
+  final ContractPage page;
+  Uri get uri => Uri(
+    pathSegments: ['', 'companies', company, 'contracts', contract, page.name],
+  );
+  ContractAddress at(ContractPage destination) =>
+      ContractAddress(company, contract, destination);
+
+  static final _uuid = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+  static ContractAddress? parse(Uri uri) {
+    final s = uri.pathSegments;
+    if (s.length != 5 ||
+        s[0] != 'companies' ||
+        s[2] != 'contracts' ||
+        !_uuid.hasMatch(s[1]) ||
+        !_uuid.hasMatch(s[3])) {
+      return null;
+    }
+    final page = ContractPage.values.where((p) => p.name == s[4]).firstOrNull;
+    return page == null ? null : ContractAddress(s[1], s[3], page);
+  }
+}
+
+class WorkspaceRouteParser extends RouteInformationParser<Uri> {
+  @override
+  Future<Uri> parseRouteInformation(RouteInformation routeInformation) =>
+      SynchronousFuture(routeInformation.uri);
+  @override
+  RouteInformation restoreRouteInformation(Uri configuration) =>
+      RouteInformation(uri: configuration);
+}
+
+class WorkspaceRouter extends RouterDelegate<Uri>
+    with ChangeNotifier, PopNavigatorRouterDelegateMixin<Uri> {
+  WorkspaceRouter(this.screen);
+  final Widget Function(Uri location, ValueChanged<Uri> go) screen;
+  @override
+  final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  @override
+  Uri currentConfiguration = Uri(path: '/');
+
+  void go(Uri location) {
+    if (location == currentConfiguration) return;
+    currentConfiguration = location;
+    notifyListeners();
+  }
+
+  @override
+  Future<void> setNewRoutePath(Uri configuration) {
+    if (configuration != currentConfiguration) {
+      // Remove dialogs belonging to the previous URL. Drafts are saved by their forms.
+      navigatorKey.currentState?.popUntil((r) => r.isFirst);
+      go(configuration);
+    }
+    return SynchronousFuture(null);
+  }
+
+  @override
+  Future<bool> popRoute() async {
+    if (await super.popRoute()) return true;
+    if (currentConfiguration.pathSegments.isEmpty) return false;
+    go(Uri(path: '/'));
+    return true;
+  }
+
+  @override
+  Widget build(BuildContext context) => Navigator(
+    key: navigatorKey,
+    pages: [
+      MaterialPage<void>(
+        key: const ValueKey('workspace-session'),
+        child: screen(currentConfiguration, go),
+      ),
+    ],
+    onDidRemovePage: (_) {},
+  );
+}
