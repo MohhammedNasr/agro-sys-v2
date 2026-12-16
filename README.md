@@ -6,7 +6,7 @@ Follow the [Arabic interface design standard](docs/ARABIC_UI_UX_STANDARD.md) for
 
 ## Run on another device
 
-Clone the private repository with a GitHub account that has access. This checkout was tested with Flutter 3.41.4 and Dart 3.11.1. Run `flutter doctor` to check the toolchain for your target. The Mac app requires macOS, Xcode and CocoaPods.
+Anyone can clone the repository. This checkout was tested with Flutter 3.41.4 and Dart 3.11.1. Run `flutter doctor` to check the toolchain for your target. The Mac app requires macOS, Xcode and CocoaPods.
 
 ```sh
 git clone https://github.com/MohhammedNasr/agro-sys-v2.git
