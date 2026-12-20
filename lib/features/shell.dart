@@ -6,6 +6,7 @@ import '../core/design.dart';
 import '../core/account_numbers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../core/assistant_panel.dart';
+import '../core/tutorials.dart';
 import '../core/workspace.dart';
 import '../core/workspace_route.dart';
 import '../l10n/l10n.dart';

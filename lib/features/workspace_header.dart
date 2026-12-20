@@ -321,6 +321,12 @@ class _AccountMenuState extends State<_AccountMenu> {
           widget.openSettings,
           first: true,
         ),
+        option(
+          'account-tutorials',
+          bi('Video help', 'دليل الفيديو'),
+          Icons.video_library_outlined,
+          () => openTutorials(context),
+        ),
         if (widget.showLanguage)
           SizedBox(
             width: menuWidth,

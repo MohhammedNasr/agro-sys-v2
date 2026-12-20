@@ -577,7 +577,6 @@ class _InstallationReportsState extends State<InstallationReports> {
               minHeight: 5,
               value: ratio?.clamp(0.0, 1.0) ?? 0,
               semanticsLabel: label,
-              semanticsValue: percent,
               borderRadius: BorderRadius.circular(8),
             ),
           ],

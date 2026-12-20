@@ -1,0 +1,25 @@
+# Arabic video help
+
+The recordings use the real Arabic widgets with synthetic data and a MockClient. No live account, local credentials or database reset is needed. The recorder types into fields, taps controls, and samples intermediate animation frames. The macOS compositor adds the Arabic caption, cursor, focus outline and progress bar.
+
+## Record on macOS
+
+Use the repository's Flutter SDK, Xcode tools, Python 3 and ffprobe. Set TUTORIAL_DIR to an absolute working directory on a volume with several GB free. Keep the directory outside the public source tree.
+
+```sh
+mkdir -p .local
+clang -O3 -fobjc-arc -framework AppKit -framework Foundation -framework CoreGraphics -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework ImageIO tool/tutorials/render.m -o .local/render
+flutter test --no-pub --dart-define=DRY=true test/support/record_tutorials.dart
+python3 tool/tutorials/produce.py 'login|employees'
+```
+
+Omit the filter to capture the full set. Inspect the output, especially dialog targets and saved records. Each movie must be 30–60 seconds. The capture program can also use TUTORIAL_TMP to relocate Flutter temporary files.
+
+## Publish and update
+
+1. Create an empty JSON object in the working directory under `production/unlisted.json` for the initial run. Keep existing mappings on later runs. Run `python3 tool/tutorials/catalog.py` to stage titled uploads in `ready`.
+2. In YouTube Studio, upload the new files as **Unlisted**. Verify visibility and the channel's video IDs. Enter each verified ID against its lesson slug in the private mapping and rerun the catalog script.
+3. Set the production Vercel variable `AGRO_TUTORIALS` to the resulting `production/catalog.json` and deploy. Never commit the mapping, catalog or recordings. An unlisted video can be shared by anyone with the link.
+4. Check the account menu and the video library icon inside Ask AgroNova. Search for a task in Arabic and check playback. The catalog request uses the signed-in employee's Supabase access token. The search text stays in the app.
+
+Run `node --test test/tutorial_api.test.cjs` and `flutter test test/tutorials_test.dart` to verify access checks, search, and responsive player navigation.

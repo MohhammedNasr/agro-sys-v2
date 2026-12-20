@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'design.dart';
+import 'tutorials.dart';
 import 'workflow_assistant.dart';
 export 'workflow_assistant.dart';
 
@@ -330,6 +331,13 @@ class _AssistantPanelState extends State<_AssistantPanel> {
                         ),
                       ),
                       IconButton(
+                        key: const ValueKey('guide-videos'),
+                        tooltip: bi('Video help', 'دليل الفيديو'),
+                        icon: const Icon(Icons.video_library_outlined),
+                        onPressed: () =>
+                            openTutorials(context, query: lookup ?? ''),
+                      ),
+                      IconButton(
                         tooltip: bi('Close assistant', 'إغلاق المساعد'),
                         onPressed: widget.close,
                         icon: const Icon(Icons.close),
@@ -429,6 +437,8 @@ class _AssistantPanelState extends State<_AssistantPanel> {
                             ),
                           ],
                         const SizedBox(height: 12),
+                        if (lookup != null && lookup.trim().length > 1)
+                          ChatTutorials(query: lookup),
                         ...shortcuts,
                         for (final topic in suggestions)
                           Padding(

@@ -1,0 +1,45 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const tutorials = require('../api/tutorials.js');
+
+test('video catalog requires an authenticated user and never redirects or caches credentials', async (t) => {
+  const token = 'Bearer ' + 'x'.repeat(30);
+  const original = process.env.AGRO_TUTORIALS;
+  t.after(() => {
+    if (original === undefined) delete process.env.AGRO_TUTORIALS;
+    else process.env.AGRO_TUTORIALS = original;
+  });
+  process.env.AGRO_TUTORIALS = '[{"title":"تسجيل الدخول"}]';
+  const send = async (authorization,method='GET') => {
+    const res = {
+      headers: {},
+      setHeader(key,value){this.headers[key]=value;},
+      status(code){this.code=code;return this;},
+      json(body){this.body=body;},
+      end(){},
+    };
+    await tutorials({method, headers:{authorization}},res);
+    assert.match(res.headers['Cache-Control'],/no-store/);
+    if (res.code !== 200) assert.equal(res.body,undefined);
+    return res;
+  };
+  let reply;
+  const verify = t.mock.method(global,'fetch',async (url,config) => {
+    assert.equal(url.pathname,'/auth/v1/user');
+    assert.equal(config.redirect,'error');
+    assert.equal(config.headers.authorization,token);
+    return reply;
+  });
+  assert.equal((await send('')).code,401);
+  assert.equal((await send(token,'POST')).code,405);
+  assert.equal(verify.mock.calls.length,0);
+  reply = new Response(null,{status:401});
+  assert.equal((await send(token)).code,401);
+  reply = Response.json({id:'guest',is_anonymous:true});
+  assert.equal((await send(token)).code,403);
+  reply = Response.json({id:'demo'});
+  assert.deepEqual((await send(token)).body,[{title:'تسجيل الدخول'}]);
+  reply = Response.json({id:'demo'});
+  delete process.env.AGRO_TUTORIALS;
+  assert.equal((await send(token)).code,503);
+});
