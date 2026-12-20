@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'workspace.dart';
+import 'help_links.dart';
 
 enum WorkspaceSection {
   overview('/'),
@@ -81,7 +82,11 @@ class ContractAddress {
 class WorkspaceRouteParser extends RouteInformationParser<Uri> {
   @override
   Future<Uri> parseRouteInformation(RouteInformation routeInformation) =>
-      SynchronousFuture(WorkspaceSection.canonical(routeInformation.uri));
+      SynchronousFuture(
+        HelpLinks.matches(routeInformation.uri.path)
+            ? HelpLinks.route(HelpLinks.category(routeInformation.uri))
+            : WorkspaceSection.canonical(routeInformation.uri),
+      );
   @override
   RouteInformation restoreRouteInformation(Uri configuration) =>
       RouteInformation(uri: configuration);
@@ -89,7 +94,27 @@ class WorkspaceRouteParser extends RouteInformationParser<Uri> {
 
 class WorkspaceRouter extends RouterDelegate<Uri>
     with ChangeNotifier, PopNavigatorRouterDelegateMixin<Uri> {
-  WorkspaceRouter(this.screen);
+  WorkspaceRouter(this.screen, {required this.helpBuilder});
+  final Widget Function(Uri location, String query) helpBuilder;
+  static const _helpKey = ValueKey('workspace-help');
+  // Keep the original screen and its open forms mounted beneath the guide.
+  Uri _workspace = Uri(path: '/');
+  bool _ready = false;
+  String _search = '';
+  bool get _inHelp => HelpLinks.matches(currentConfiguration.path);
+
+  void setWorkspaceReady(bool ready) {
+    if (_ready == ready) return;
+    _ready = ready;
+    if (_inHelp) notifyListeners();
+  }
+
+  void openHelp(String query) {
+    // The search may contain private employee or customer details.
+    _search = query;
+    go(HelpLinks.route());
+  }
+
   final Widget Function(Uri location, ValueChanged<Uri> go) screen;
   @override
   final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -98,6 +123,10 @@ class WorkspaceRouter extends RouterDelegate<Uri>
 
   void go(Uri location) {
     if (location == currentConfiguration) return;
+    if (!HelpLinks.matches(location.path)) {
+      _workspace = location;
+      _search = '';
+    }
     currentConfiguration = location;
     notifyListeners();
   }
@@ -105,8 +134,16 @@ class WorkspaceRouter extends RouterDelegate<Uri>
   @override
   Future<void> setNewRoutePath(Uri configuration) {
     if (configuration != currentConfiguration) {
-      // Remove dialogs belonging to the previous URL. Drafts are saved by their forms.
-      navigatorKey.currentState?.popUntil((r) => r.isFirst);
+      // On browser back, dismiss a compact video before changing category.
+      // Returning from Help keeps the originating workspace dialog intact.
+      if (_inHelp && HelpLinks.matches(configuration.path)) {
+        navigatorKey.currentState?.popUntil(
+          (r) => r.settings.name == '/help' || r.isFirst,
+        );
+      } else if (!HelpLinks.matches(configuration.path) &&
+          configuration != _workspace) {
+        navigatorKey.currentState?.popUntil((r) => r.isFirst);
+      }
       go(configuration);
     }
     return SynchronousFuture(null);
@@ -126,9 +163,17 @@ class WorkspaceRouter extends RouterDelegate<Uri>
     pages: [
       MaterialPage<void>(
         key: const ValueKey('workspace-session'),
-        child: screen(currentConfiguration, go),
+        child: screen(_workspace, go),
       ),
+      if (_ready && _inHelp)
+        MaterialPage<void>(
+          key: _helpKey,
+          name: '/help',
+          child: helpBuilder(currentConfiguration, _search),
+        ),
     ],
-    onDidRemovePage: (_) {},
+    onDidRemovePage: (page) {
+      if (page.key == _helpKey && _inHelp && _ready) go(_workspace);
+    },
   );
 }

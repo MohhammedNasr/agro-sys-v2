@@ -1,10 +1,13 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:url_launcher/url_launcher.dart';
 import 'design.dart';
+import 'help_links.dart';
+import 'workspace_route.dart';
 import 'tutorial_frame_native.dart'
     if (dart.library.js_interop) 'tutorial_frame_web.dart';
 
@@ -159,7 +162,7 @@ class TutorialLibrary {
   }
 
   static Future<List<Tutorial>> _fetch(String token) async {
-    final uri = Uri.https('agro-sys-v2.vercel.app', '/api/tutorials');
+    final uri = Uri.https(HelpLinks.host, '/api/tutorials');
     final request = http.Request('GET', uri)
       ..followRedirects = false
       ..headers['Authorization'] = 'Bearer $token';
@@ -171,21 +174,31 @@ class TutorialLibrary {
   }
 }
 
-Future<void> openTutorials(BuildContext context, {String query = ''}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: const RouteSettings(name: '/help'),
-        builder: (_) => TutorialPage(initialQuery: query),
-      ),
-    );
+Future<void> openTutorials(BuildContext context, {String query = ''}) async {
+  final router = Router.maybeOf(context)?.routerDelegate;
+  if (router is WorkspaceRouter) {
+    router.openHelp(query);
+    return;
+  }
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      settings: const RouteSettings(name: '/help'),
+      builder: (_) => TutorialPage(initialQuery: query),
+    ),
+  );
+}
 
 class TutorialPage extends StatefulWidget {
   const TutorialPage({
     super.key,
     this.initialQuery = '',
+    this.initialCategory,
+    this.onCategoryChanged,
     this.load = TutorialLibrary.load,
   });
   final String initialQuery;
+  final String? initialCategory;
+  final ValueChanged<String?>? onCategoryChanged;
   final TutorialLoader load;
   @override
   State<TutorialPage> createState() => _TutorialPageState();
@@ -194,8 +207,84 @@ class TutorialPage extends StatefulWidget {
 class _TutorialPageState extends State<TutorialPage> {
   late final search = TextEditingController(text: widget.initialQuery);
   late Future<List<Tutorial>> source = widget.load();
-  String? category;
+  late String? category = widget.initialCategory;
   Tutorial? active;
+
+  @override
+  void didUpdateWidget(TutorialPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialCategory != widget.initialCategory) {
+      category = widget.initialCategory;
+      active = null;
+      search.clear();
+    }
+  }
+
+  void _chooseCategory(String? name) {
+    if (name == category) return;
+    setState(() {
+      category = name;
+      active = null;
+      search.clear();
+    });
+    widget.onCategoryChanged?.call(name);
+  }
+
+  Future<void> _copyLink() async {
+    final selected = category;
+    final url = HelpLinks.share(selected).toString();
+    try {
+      await Clipboard.setData(ClipboardData(text: url));
+      if (!mounted) return;
+      showFeedback(
+        context,
+        selected == null
+            ? bi('Help link copied', 'تم نسخ رابط الدليل')
+            : bi('Category link copied', 'تم نسخ رابط القسم'),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => AlertDialog(
+          title: Text(bi('Copy link', 'نسخ الرابط')),
+          content: SelectableText(url, textDirection: TextDirection.ltr),
+          actions: [
+            OutlinedButton.icon(
+              onPressed: () => Navigator.pop(ctx),
+              icon: const Icon(Icons.close),
+              label: Text(bi('Close', 'إغلاق')),
+            ),
+          ],
+        ),
+      );
+    }
+  }
+
+  Widget _copyButton(BuildContext context) {
+    final text = category == null
+        ? bi('Copy help link', 'نسخ رابط الدليل')
+        : bi('Copy category link', 'نسخ رابط القسم');
+    const icon = Icon(Icons.link_rounded);
+    const key = ValueKey('copy-help-link');
+    if (MediaQuery.sizeOf(context).width < 530 ||
+        MediaQuery.textScalerOf(context).scale(16) > 21) {
+      return IconButton.outlined(
+        key: key,
+        onPressed: _copyLink,
+        tooltip: text,
+        icon: icon,
+      );
+    }
+    return OutlinedButton.icon(
+      key: key,
+      onPressed: _copyLink,
+      icon: icon,
+      label: Text(text),
+    );
+  }
+
   @override
   void dispose() {
     search.dispose();
@@ -208,6 +297,12 @@ class _TutorialPageState extends State<TutorialPage> {
       appBar: AppBar(
         title: Text(bi('Video help', 'دليل الفيديو')),
         centerTitle: false,
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 16),
+            child: _copyButton(context),
+          ),
+        ],
       ),
       body: SafeArea(
         child: Center(
@@ -284,7 +379,10 @@ class _TutorialPageState extends State<TutorialPage> {
                         ],
                         if (categories.length > 1) ...[
                           DropdownButtonFormField<String>(
-                            initialValue: category ?? '',
+                            key: ValueKey('video-category-${category ?? ''}'),
+                            initialValue: categories.contains(category)
+                                ? category
+                                : '',
                             isExpanded: true,
                             barrierDismissible: false,
                             decoration: InputDecoration(
@@ -304,10 +402,8 @@ class _TutorialPageState extends State<TutorialPage> {
                                   ),
                                 ),
                             ],
-                            onChanged: (v) => setState(() {
-                              category = v == '' ? null : v;
-                              active = null;
-                            }),
+                            onChanged: (v) =>
+                                _chooseCategory(v == '' ? null : v),
                           ),
                           const SizedBox(height: 16),
                         ],

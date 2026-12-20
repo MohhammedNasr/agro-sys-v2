@@ -23,3 +23,9 @@ Omit the filter to capture the full set. Inspect the output, especially dialog t
 4. Check the account menu and the video library icon inside Ask AgroNova. Search for a task in Arabic and check playback. The catalog request uses the signed-in employee's Supabase access token. The search text stays in the app.
 
 Run `node --test test/tutorial_api.test.cjs` and `flutter test test/tutorials_test.dart` to verify access checks, search, and responsive player navigation.
+
+## Share the guide
+
+In the account menu, open **دليل الفيديو**. Choose **كل الأقسام** to copy the whole guide at `/help`, or select a module and use **نسخ رابط القسم**. For example, `/help/finance` opens the general ledger lessons. The recipient signs in with their own account. Links omit the search text, current video ID and workspace details.
+
+When introducing a category, register its stable path in `HelpLinks.categories` and extend the link tests. Keep existing paths when renaming display labels. Vercel serves the Flutter app at `/help` and its subpaths. Other workspace URLs retain the existing hash navigation.

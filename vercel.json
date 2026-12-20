@@ -18,6 +18,8 @@
     }
   ],
   "rewrites": [
+    { "source": "/help", "destination": "/index.html" },
+    { "source": "/help/:path*", "destination": "/index.html" },
     { "source": "/download/windows", "destination": "/download/windows.html" },
     { "source": "/download/windows/", "destination": "/download/windows.html" }
   ]

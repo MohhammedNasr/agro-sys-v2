@@ -4,6 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/design.dart';
+import 'core/help_links.dart';
+import 'core/help_url_strategy.dart'
+    if (dart.library.js_interop) 'core/help_url_strategy_web.dart';
+import 'core/tutorials.dart';
 import 'core/workspace.dart';
 import 'core/workspace_route.dart';
 import 'features/shell.dart';
@@ -15,6 +19,7 @@ import 'package:flutter/foundation.dart'
 export 'features/sign_in.dart' show SignInPage;
 
 Future<void> main() async {
+  configureHelpUrls();
   WidgetsFlutterBinding.ensureInitialized();
   await loadLanguage();
   await loadSystemArabicFont();
@@ -47,7 +52,7 @@ class AgronovaApp extends StatefulWidget {
 
 class _AgronovaAppState extends State<AgronovaApp> {
   final parser = WorkspaceRouteParser();
-  late final router = WorkspaceRouter(
+  late final WorkspaceRouter router = WorkspaceRouter(
     (location, go) => widget.client == null
         ? Builder(
             builder: (context) => _MessageScreen(
@@ -55,7 +60,17 @@ class _AgronovaAppState extends State<AgronovaApp> {
               body: context.l10n.connectInstructions,
             ),
           )
-        : _SessionGate(client: widget.client!, location: location, go: go),
+        : _SessionGate(
+            client: widget.client!,
+            location: location,
+            go: go,
+            onWorkspaceReady: (ready) => router.setWorkspaceReady(ready),
+          ),
+    helpBuilder: (uri, query) => TutorialPage(
+      initialQuery: query,
+      initialCategory: HelpLinks.category(uri),
+      onCategoryChanged: (name) => router.go(HelpLinks.route(name)),
+    ),
   );
   @override
   void dispose() {
@@ -87,9 +102,11 @@ class _SessionGate extends StatefulWidget {
     required this.client,
     required this.location,
     required this.go,
+    required this.onWorkspaceReady,
   });
   final Uri location;
   final ValueChanged<Uri> go;
+  final ValueChanged<bool> onWorkspaceReady;
   final SupabaseClient client;
   @override
   State<_SessionGate> createState() => _SessionGateState();
@@ -107,7 +124,10 @@ class _SessionGateState extends State<_SessionGate> {
         final next = event.session?.user.id;
         if (mounted && next != userId) {
           Navigator.of(context).popUntil((route) => route.isFirst);
-          if (next == null || userId != null) widget.go(Uri(path: '/'));
+          if (next == null || userId != null) {
+            widget.onWorkspaceReady(false);
+            widget.go(Uri(path: '/'));
+          }
           setState(() => userId = next);
         }
       },
@@ -136,6 +156,7 @@ class _SessionGateState extends State<_SessionGate> {
           client: widget.client,
           location: widget.location,
           go: widget.go,
+          onWorkspaceReady: widget.onWorkspaceReady,
         );
 }
 
@@ -145,9 +166,11 @@ class _Authorized extends StatefulWidget {
     required this.client,
     required this.location,
     required this.go,
+    required this.onWorkspaceReady,
   });
   final Uri location;
   final ValueChanged<Uri> go;
+  final ValueChanged<bool> onWorkspaceReady;
   final SupabaseClient client;
   @override
   State<_Authorized> createState() => _AuthorizedState();
@@ -202,6 +225,7 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
   String get _companyPreference =>
       'agronova.company.${widget.client.auth.currentUser?.id}';
   void _rememberCompany() {
+    widget.onWorkspaceReady(controller.hasCompany);
     if (!controller.hasCompany || controller.company.id == _rememberedCompany) {
       return;
     }
