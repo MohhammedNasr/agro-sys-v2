@@ -18,6 +18,7 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="agronova-release" content="__AGRONOVA_RELEASE__">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="نظام AgroNova لإدارة العقود">
 
@@ -39,6 +40,9 @@
     #agronova-loading::before { content: ""; width: 22px; height: 22px; border-radius: 50%;
       border: 2px solid #dde2e9; border-top-color: #2156a0; animation: startup-spin .8s linear infinite; }
     @keyframes startup-spin { to { transform: rotate(360deg); } }
+    #agronova-update { position: fixed; z-index: 2147483647; inset-inline-end: 16px; bottom: 16px; }
+    #agronova-update button { font: 600 15px/1.5 system-ui, sans-serif; color: white; background: #30452e;
+      border: 1px solid white; border-radius: 6px; padding: 9px 16px; cursor: pointer; }
     @media (prefers-reduced-motion: reduce) { #agronova-loading::before { animation: none; } }
   </style>
 </head>
@@ -55,6 +59,7 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <script src="release-check.js" defer></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

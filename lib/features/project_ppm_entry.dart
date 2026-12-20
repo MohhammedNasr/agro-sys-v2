@@ -680,7 +680,9 @@ class _PpmEntryState extends State<_PpmEntry> with FinanceFields<_PpmEntry> {
         subtitle: Text(
           entries.map((spec) => label(spec.replaceAll('?', ''))).join(' · '),
         ),
-        expandedAlignment: AlignmentDirectional.centerStart,
+        expandedAlignment: AlignmentDirectional.centerStart.resolve(
+          Directionality.of(context),
+        ),
         children: [
           _wrap([for (final spec in entries) field(spec)]),
         ],

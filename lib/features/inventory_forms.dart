@@ -35,9 +35,13 @@ class _StockDialogState extends State<_StockDialog>
   final token = const Uuid().v4();
   final today = dayKey(DateTime.now());
   final catalog = <String, Map<String, String>>{'category': {}, 'uom': {}};
-  final _labels = <Key, String>{};
+  final _fieldKeys = <Object, GlobalKey<FormFieldState<dynamic>>>{};
+  final _labels = <GlobalKey<FormFieldState<dynamic>>, String>{};
   Key _fieldKey(Object id, String label) {
-    final key = ValueKey(id);
+    final key = _fieldKeys.putIfAbsent(
+      id,
+      () => GlobalKey<FormFieldState<dynamic>>(),
+    );
     _labels[key] = label;
     return key;
   }
@@ -58,10 +62,8 @@ class _StockDialogState extends State<_StockDialog>
       _ => null,
     };
     final missing = <String>{
-      for (final f
-          in form.currentState?.fields ?? const <FormFieldState<dynamic>>[])
-        if (!f.isValid)
-          _labels[f.widget.key] ?? bi('Required field', 'حقل مطلوب'),
+      for (final entry in _labels.entries)
+        if (entry.key.currentState?.isValid == false) entry.value,
       if (a == 'activate' && owned) ...[
         if (x['account'] == null) bi('Inventory account', 'حساب المخزون'),
         if (x['expense'] == null) bi('Expense account', 'حساب المصروف'),
@@ -114,7 +116,8 @@ class _StockDialogState extends State<_StockDialog>
   Widget choice(String key, String label, int limit) {
     final employee = page.data['employee'], entity = store['entity'];
     return _StockChoice(
-      key: _fieldKey('inventory-$key', label),
+      key: ValueKey('inventory-$key'),
+      fieldKey: _fieldKey('inventory-$key', label),
       catalog: catalog[key]!,
       storageKey: employee == null || entity == null
           ? null

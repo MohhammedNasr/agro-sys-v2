@@ -169,7 +169,9 @@ extension _ProjectCosts on _PpmPanelState {
           title: Text(
             bi('Financial details and forecast', 'التفاصيل المالية والتوقعات'),
           ),
-          expandedAlignment: AlignmentDirectional.centerStart,
+          expandedAlignment: AlignmentDirectional.centerStart.resolve(
+            Directionality.of(context),
+          ),
           children: [
             _wrap([
               for (final (label, value) in [
@@ -222,7 +224,9 @@ extension _ProjectCosts on _PpmPanelState {
           title: Text(
             bi('Which cost source should I use?', 'كيف أختار مصدر التكلفة؟'),
           ),
-          expandedAlignment: AlignmentDirectional.centerStart,
+          expandedAlignment: AlignmentDirectional.centerStart.resolve(
+            Directionality.of(context),
+          ),
           children: [
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,

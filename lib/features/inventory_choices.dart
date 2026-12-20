@@ -9,6 +9,7 @@ String _choiceKey(String value) => _cleanChoice(value).toLowerCase();
 class _StockChoice extends StatefulWidget {
   const _StockChoice({
     required super.key,
+    required this.fieldKey,
     required this.catalog,
     required this.storageKey,
     required this.initial,
@@ -17,6 +18,7 @@ class _StockChoice extends StatefulWidget {
     required this.onChanged,
   });
 
+  final Key fieldKey;
   final Map<String, String> catalog;
   final String? storageKey;
   final String initial, label;
@@ -154,7 +156,7 @@ class _StockChoiceState extends State<_StockChoice> {
           mainAxisSize: MainAxisSize.min,
           children: [
             TextFormField(
-              key: widget.key,
+              key: widget.fieldKey,
               autovalidateMode: AutovalidateMode.onUserInteractionIfError,
               controller: text,
               focusNode: focus,
