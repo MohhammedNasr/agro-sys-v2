@@ -24,9 +24,26 @@ const html = fs.readFileSync(dir + 'index.html', 'utf8');
 if (!html.includes('__AGRONOVA_RELEASE__')) throw Error('Missing release marker');
 fs.writeFileSync(dir + 'index.html', html.replace('__AGRONOVA_RELEASE__', revision));
 fs.writeFileSync(dir + 'release.json', JSON.stringify({revision}) + '\n');
-// A change to any cached station asset must trigger installation of a fresh
-// worker. CacheStorage and the station's offline IndexedDB queue are separate.
+// Only rebuild the offline station cache when its own resources change.
+const hash = require('node:crypto').createHash('sha256');
+function hashFile(path) {
+  hash.update(path + '\0');
+  hash.update(fs.readFileSync(dir + path));
+}
+function hashDirectory(path) {
+  for (const name of fs.readdirSync(dir + path).sort()) {
+    const child = path + '/' + name;
+    if (fs.statSync(dir + child).isDirectory()) hashDirectory(child);
+    else hashFile(child);
+  }
+}
+hashDirectory('kiosk');
+hashFile('assets/assets/fonts/noto-sans-arabic-ui/NotoSansArabicUI.ttf');
+hashFile('icons/Icon-192.png');
+hashFile('icons/Icon-512.png');
 const worker = fs.readFileSync(dir + 'kiosk/sw.js', 'utf8');
-fs.writeFileSync(dir + 'kiosk/sw.js', worker.replace(/const cacheName = "[^"]+";/,
-  'const cacheName = "agronova-site-kiosk-' + revision + '";'));
+const versionedWorker = worker.replace(/const cacheName = "[^"]+";/,
+  'const cacheName = "agronova-site-kiosk-' + hash.digest('hex').slice(0, 24) + '";');
+if (versionedWorker === worker) throw Error('Missing kiosk cache marker');
+fs.writeFileSync(dir + 'kiosk/sw.js', versionedWorker);
 JS

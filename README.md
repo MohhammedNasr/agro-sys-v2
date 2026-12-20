@@ -6,6 +6,14 @@ Follow the [Arabic interface design standard](docs/ARABIC_UI_UX_STANDARD.md) for
 
 Choose a tab on **الرئيسية** for GL, AR, AP, FA, CM, projects, inventory, procurement, site operations or company administration. Select an icon below the tabs to open the task. See [Finance setup and journal posting](docs/FINANCE.md), the [Excel implementation template](assets/finance/AgroNova-GL.xlsx), [Inventory](docs/INVENTORY.md), [Project costs](docs/PROJECT_COSTS_QUICKSTART.md) and [Ask AgroNova](docs/WORKFLOW_ASSISTANT.md).
 
+## Employee access
+
+[Open AgroNova](https://agro-sys-v2.vercel.app/) and sign in with your employee account. On Windows, [download AgroNova Setup](https://agro-sys-v2.vercel.app/download/windows) once. Running it adds AgroNova to the desktop and Start menu for the current user and opens the workspace in a dedicated Edge or Chrome window. Use the same browser profile on a shared device to preserve its local drafts and attendance queue. Sign out when switching employees.
+
+Successful builds from GitHub’s `main` branch go live on the same address. Opening the app or refreshing loads the latest version. An open session checks for a new release every five minutes while visible and offers a reload. Finish your entry before selecting it. The Windows setup itself is unsigned, so Windows or your organization's software policy may require first-install approval.
+
+Vercel builds the Flutter frontend with `tool/build_hosted_web.sh`. The Windows installer workflow runs on changes to its packaging and verifies installation, app launch and removal on Windows before publishing the download. Database migrations for schema-changing releases are a separate administrator operation.
+
 ## Run on another device
 
 Anyone can clone the repository. This checkout was tested with Flutter 3.41.4 and Dart 3.11.1. Run `flutter doctor` to check the toolchain for your target. The Mac app requires macOS, Xcode and CocoaPods.
