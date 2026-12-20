@@ -916,12 +916,15 @@ class PopupHeading extends StatelessWidget {
   const PopupHeading({
     super.key,
     required this.title,
+    this.translateTitle = true,
     required this.onClose,
     this.style,
     this.guideStep,
   });
   final String? Function()? guideStep;
   final String title;
+  // Set to false for user-entered data and already localized text.
+  final bool translateTitle;
   final VoidCallback? onClose;
   final TextStyle? style;
 
@@ -943,7 +946,7 @@ class PopupHeading extends StatelessWidget {
     final heading = Semantics(
       header: true,
       child: Text(
-        ui(title),
+        translateTitle ? ui(title) : title,
         style: (style ?? theme.textTheme.headlineSmall)?.copyWith(
           fontWeight: FontWeight.w700,
           height: 1.35,
@@ -1000,6 +1003,7 @@ class WorkspaceOption extends StatelessWidget {
     super.key,
     this.focusNode,
     required this.label,
+    this.translateLabel = true,
     required this.onPressed,
     this.icon,
     this.detail,
@@ -1009,6 +1013,8 @@ class WorkspaceOption extends StatelessWidget {
 
   final FocusNode? focusNode;
   final String label;
+  // Set to false for user-entered data and already localized text.
+  final bool translateLabel;
   final VoidCallback? onPressed;
   final IconData? icon;
   final Widget? detail;
@@ -1049,7 +1055,7 @@ class WorkspaceOption extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(ui(label)),
+                  Text(translateLabel ? ui(label) : label),
                   if (detail != null) ...[const SizedBox(height: 4), detail!],
                 ],
               ),

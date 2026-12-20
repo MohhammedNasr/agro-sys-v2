@@ -146,8 +146,8 @@ const _articles = <GuideTopic, _Article>{
     'How do I assign or move a worker to a caravan?',
     'كيف أسكّن عاملًا أو أنقله لكرفان؟',
     'housing accommodation bed beds caravan room empty camp resident سكن تسكين كرفان كرفانات نقل سرير سراير فاضي',
-    'Open Site → Cabins and housing. Open a unit to check beds and occupants. In Site workforce choose the worker’s actions → Assign or move. Choose a residential caravan with a free bed and check the date. Review the housing history after saving.',
-    'افتح الموقع ← الكرفانات والسكن واضغط الكرفان لمراجعة السراير والمقيمين. من إجراءات العامل في «العاملون بالموقع» اختر «تسكين أو نقل». حدّد كرفان سكن فيه سرير فاضي وراجع التاريخ. بعد الحفظ راجع سجل التسكين.',
+    'Choose the site in Site workforce. Open Site → Cabins and housing, then select a cabin to check beds and occupants. Select Assign worker here, choose a worker and check the date before saving. For a move, use Assign or move in the worker’s actions.',
+    'حدّد الموقع من «العاملون بالموقع». افتح الموقع ← الكرفانات والسكن واختر كرفانًا لمراجعة السراير والمقيمين. اضغط «تسكين عامل هنا» واختر العامل وراجع التاريخ قبل الحفظ. للنقل اختر «تسكين أو نقل» من إجراءات العامل.',
   ),
   GuideTopic.attendance: _Article(
     'Where can I check or correct attendance?',

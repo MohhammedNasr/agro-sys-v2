@@ -5,6 +5,7 @@ import 'package:agronova/core/form_drafts.dart';
 import 'package:agronova/core/workspace.dart';
 import 'package:agronova/core/workspace_route.dart';
 import 'package:agronova/features/site_workforce.dart';
+import 'package:agronova/features/caravan_plan.dart';
 import 'package:agronova/features/contracts.dart';
 import 'package:agronova/features/shell.dart';
 import 'package:agronova/l10n/l10n.dart';
@@ -16,6 +17,7 @@ import 'package:http/http.dart' as http;
 // ignore: depend_on_referenced_packages
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'finance_test.dart' show fixture;
 
 const _created = '2026-11-19T09:00:00Z';
@@ -77,6 +79,49 @@ class _WarehouseRepository extends _Repository {
           ],
         },
         _ => <String, dynamic>{},
+      };
+      return http.Response.bytes(
+        utf8.encode(jsonEncode(result)),
+        200,
+        headers: {'content-type': 'application/json'},
+        request: request,
+      );
+    }),
+  );
+}
+
+class _HousingRepository extends _Repository {
+  final requests = <Uri>[];
+  static const cabin = {
+    'id': 'cabin',
+    'name': 'خارج البحرين · 6 م',
+    'location': 'خارج البحرين',
+    'use_kind': 'residential',
+    'length_m': 6,
+    'occupied': 0,
+    'pending': 3,
+  };
+
+  @override
+  SupabaseClient get client => _client;
+  late final _client = SupabaseClient(
+    'https://example.test',
+    'test',
+    authOptions: const AuthClientOptions(autoRefreshToken: false),
+    httpClient: MockClient((request) async {
+      final url = request.url;
+      requests.add(url);
+      final result = switch (url.pathSegments.last) {
+        'wf_sites' => [
+          if (url.queryParameters['id'] != 'eq.second')
+            {'id': 'first', 'name': 'الموقع الرئيسي'},
+          if (url.queryParameters['limit'] != '1' ||
+              url.queryParameters['id'] == 'eq.second')
+            {'id': 'second', 'name': 'الموقع الثاني'},
+        ],
+        'wf_homes' => [cabin],
+        'wf_home_plan' => {'unit': cabin, 'residents': []},
+        _ => [],
       };
       return http.Response.bytes(
         utf8.encode(jsonEncode(result)),
@@ -275,6 +320,175 @@ Future<void> _openSetting(WidgetTester tester, String section) async {
 }
 
 void main() {
+  test(
+    'Cabin labels isolate mixed scripts without changing occupancy rules',
+    () {
+      addTearDown(() => appLanguage.value = 'ar');
+      appLanguage.value = 'en';
+      expect(
+        caravanName('السكن A-03 · 12 م'),
+        '\u2068السكن A-03\u2069 · \u206812\u00a0m\u2069',
+      );
+      expect(
+        caravanName('مطبخ · ١٠ م'),
+        '\u2068مطبخ\u2069 · \u2068١٠\u00a0m\u2069',
+      );
+      expect(caravanName('مخزن 6'), '\u2068مخزن 6\u2069');
+      final unit = {..._HousingRepository.cabin, 'capacity': 6, 'occupied': 2};
+      expect(caravanVacancies(unit), 'Unconfirmed');
+      expect(caravanVacancies({...unit, 'pending': 0}), '4');
+      expect(
+        caravanVacancies({...unit, 'use_kind': 'kitchen'}),
+        'Nonresidential',
+      );
+      appLanguage.value = 'ar';
+      expect(
+        caravanName('Site A · 9 m'),
+        '\u2068Site A\u2069 · \u20689\u00a0م\u2069',
+      );
+      expect(caravanVacancies(unit), 'غير مؤكد');
+    },
+  );
+
+  for (final lang in ['en', 'ar']) {
+    for (final width in [1440, 390]) {
+      testWidgets('Cabin layout and register in $lang at $width', (t) async {
+        appLanguage.value = lang;
+        addTearDown(() => appLanguage.value = 'ar');
+        await t.binding.setSurfaceSize(Size(width.toDouble(), 850));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        final repo = _HousingRepository();
+        addTearDown(() => unawaited(repo.client.dispose()));
+        final controller = WorkspaceController(repo);
+        addTearDown(controller.dispose);
+        await _pumpShell(
+          t,
+          controller,
+          location: Uri.parse('/settings/housing'),
+        );
+        final register = find.byType(SiteWorkforcePage);
+        expect(register, findsOneWidget);
+        expect(find.text(ui('إضافة كرفان')), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+        for (final icon in [
+          Icons.add_location_alt_outlined,
+          Icons.location_on_outlined,
+          Icons.bed_outlined,
+          Icons.fact_check_outlined,
+          Icons.refresh,
+        ]) {
+          expect(
+            find.descendant(of: register, matching: find.byIcon(icon)),
+            findsNothing,
+          );
+        }
+        final title = caravanName('خارج البحرين · 6 م');
+        expect(find.text(title), findsOneWidget);
+        if (width == 1440) {
+          final before = repo.requests
+              .where((r) => r.path.endsWith('wf_homes'))
+              .length;
+          await t.tap(find.byIcon(Icons.refresh).first);
+          await t.pumpAndSettle();
+          expect(
+            repo.requests.where((r) => r.path.endsWith('wf_homes')).length,
+            before + 1,
+          );
+          await t.pump(const Duration(seconds: 6));
+          await t.pumpAndSettle();
+        }
+        await t.tap(find.byIcon(Icons.map_outlined));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(find.byType(CaravanInterior), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(PopupHeading),
+            matching: find.text(title),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(caravanLength(6)), findsWidgets);
+        for (final label in [
+          'تعديل الكرفان',
+          'تسكين عامل هنا',
+          'حذف الكرفان',
+          'غير مؤكد',
+          'سكن عاملين',
+        ]) {
+          expect(find.text(ui(label)), findsWidgets);
+        }
+        for (final old in [
+          'Illustration with approximate',
+          'رسم توضيحي',
+          'أسماء قيد المطابقة',
+          'Pending matches',
+          'Match sheet',
+          'مطابقة الكشف',
+        ]) {
+          expect(find.textContaining(old), findsNothing);
+        }
+        expect(
+          repo.requests.any((r) => r.path.endsWith('wf_housing_source')),
+          isFalse,
+        );
+        SharedPreferences.setMockInitialValues({});
+        await t.ensureVisible(find.text(ui('تعديل الكرفان')));
+        await t.pumpAndSettle();
+        await t.tap(find.text(ui('تعديل الكرفان')));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        final input = t.widgetList<TextField>(find.byType(TextField));
+        expect(
+          input.map((field) => field.controller?.text),
+          contains(_HousingRepository.cabin['name']),
+        );
+        await t.tap(find.byType(PopupCloseButton).last);
+        await t.pumpAndSettle();
+        expect(find.byType(CaravanInterior), findsOneWidget);
+        await t.tap(find.byType(PopupCloseButton));
+        await t.pumpAndSettle();
+        expect(find.byType(CaravanInterior), findsNothing);
+        expect(find.text(title), findsOneWidget);
+        await t.tap(find.text(ui('إضافة كرفان')));
+        await t.pumpAndSettle();
+        expect(find.byType(TextFormField), findsWidgets);
+        final fields = t.widgetList<TextField>(find.byType(TextField));
+        expect(
+          fields.map((field) => field.controller?.text),
+          isNot(contains(_HousingRepository.cabin['name'])),
+        );
+        await t.tap(find.byType(PopupCloseButton));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('Cabin register uses the site selected in Site workforce', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(1366, 800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final repo = _HousingRepository();
+    addTearDown(() => unawaited(repo.client.dispose()));
+    final controller = WorkspaceController(repo);
+    addTearDown(controller.dispose);
+    await _pumpShell(t, controller);
+    await _goToSettings(t);
+    await _openSetting(t, 'workforce');
+    expect(find.text('إضافة موقع'), findsOneWidget);
+    await t.tap(find.byIcon(Icons.location_on_outlined));
+    await t.pumpAndSettle();
+    await t.tap(find.text('الموقع الثاني'));
+    await t.pumpAndSettle();
+    await _goToSettings(t);
+    await _openSetting(t, 'housing');
+    final homes = repo.requests.lastWhere((r) => r.path.endsWith('wf_homes'));
+    expect(homes.queryParameters['site_id'], 'eq.second');
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
     'Ask AgroNova sees the current Add item dialog and the header switches its language',
     (t) async {

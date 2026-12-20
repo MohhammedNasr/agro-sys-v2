@@ -8,9 +8,30 @@ const caravanUses = {
   'service': 'وحدة خدمات',
 };
 
+// These are display strings only. Keep unit names and codes unchanged in
+// text fields, write payloads and search queries.
+String housingRun(String text) => '\u2068$text\u2069';
+
+String caravanLength(Object metres) => bi('$metres\u00a0m', '$metres\u00a0م');
+
+final _lengthSuffix = RegExp(r'^([0-9٠-٩]+(?:[.,٫][0-9٠-٩]+)?)\s*[مmM]$');
+
+String caravanName(String name) {
+  final parts = name.split('·').map((part) => part.trim()).toList();
+  if (parts.length > 1) {
+    // Imported names end in a dimension. Give it a separate bidi run so
+    // its number can't attach to Arabic text on the other side of the dot.
+    final size = _lengthSuffix.firstMatch(parts.last);
+    if (size != null) parts.last = caravanLength(size[1]!);
+  }
+  return parts.map(housingRun).join(' · ');
+}
+
+String caravanCount(int? count) => count?.toString() ?? ui('غير مسجّل');
+
 String caravanVacancies(Map<String, dynamic> unit) {
-  if (unit['use_kind'] != 'residential') return 'غير سكني';
-  if (unit['capacity'] == null || unit['pending'] > 0) return 'غير مؤكد';
+  if (unit['use_kind'] != 'residential') return ui('غير سكني');
+  if (unit['capacity'] == null || unit['pending'] > 0) return ui('غير مؤكد');
   return '${math.max(0, (unit['capacity'] as int) - (unit['occupied'] as int))}';
 }
 
@@ -34,7 +55,9 @@ class CaravanInterior extends StatelessWidget {
       final slots = residential && capacity != null
           ? (capacity - page * 8).clamp(0, 8)
           : 0;
+      final english = appLanguage.value == 'en';
       final painter = _InteriorPainter(
+        english: english,
         names: names,
         slots: slots,
         first: page * 8,
@@ -47,7 +70,8 @@ class CaravanInterior extends StatelessWidget {
       );
       return Semantics(
         image: true,
-        label: uiOpt(
+        label: bi(
+          "Interior layout, ${ui(caravanUses[unit['use_kind']]!)}, beds ${caravanCount(capacity)}, bathrooms ${caravanCount(unit['bathrooms'])}",
           'مخطط داخلي توضيحي، ${caravanUses[unit['use_kind']]}، السراير ${capacity ?? 'غير مسجلة'}، الحمامات ${unit['bathrooms'] ?? 'غير مسجلة'}',
         ),
         child: DecoratedBox(
@@ -69,6 +93,7 @@ class CaravanInterior extends StatelessWidget {
 
 class _InteriorPainter extends CustomPainter {
   _InteriorPainter({
+    required this.english,
     required this.names,
     required this.slots,
     required this.first,
@@ -83,7 +108,7 @@ class _InteriorPainter extends CustomPainter {
   final int slots, first;
   final int? length, baths;
   final String use;
-  final bool pending, narrow, unknown;
+  final bool english, pending, narrow, unknown;
   static const wall = Color(0xff354e45), grid = Color(0xffe2e9e4);
   Paint pen(Color c, [double w = 1]) => Paint()
     ..color = c
@@ -106,14 +131,14 @@ class _InteriorPainter extends CustomPainter {
         style: TextStyle(
           fontFamily: arabicFont,
           fontFamilyFallback: interfaceFontFallback,
-          locale: const Locale('ar', 'EG'),
+          locale: english ? const Locale('en') : const Locale('ar', 'EG'),
           fontSize: size,
           height: 1.12,
           color: color,
           fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
         ),
       ),
-      textDirection: TextDirection.rtl,
+      textDirection: english ? TextDirection.ltr : TextDirection.rtl,
       textAlign: TextAlign.center,
       maxLines: 1,
       ellipsis: '…',
@@ -144,7 +169,13 @@ class _InteriorPainter extends CustomPainter {
         ),
         fill(const Color(0xfff5f8f6)),
       );
-      text(c, '$length م', Offset(room.center.dx, 21), 52, strong: true);
+      text(
+        c,
+        caravanLength(length!),
+        Offset(room.center.dx, 21),
+        52,
+        strong: true,
+      );
     }
     c.drawRect(room, fill(Colors.white));
     final bathWidth = (baths ?? 0) > 0
@@ -203,8 +234,10 @@ class _InteriorPainter extends CustomPainter {
         text(
           c,
           detailed
-              ? (sections == 1 ? 'حمام' : 'حمام ${i + 1}')
-              : '$baths حمامات',
+              ? (sections == 1
+                    ? bi('Bath', 'حمام')
+                    : bi('Bath ${i + 1}', 'حمام ${i + 1}'))
+              : bi('$baths baths', '$baths حمامات'),
           section.center + const Offset(0, 14),
           section.width - 4,
           size: narrow ? 10 : 12,
@@ -235,11 +268,11 @@ class _InteriorPainter extends CustomPainter {
           );
         }
       }
-      text(c, 'مطبخ', inside.center, inside.width, strong: true, size: 19);
+      text(c, ui('مطبخ'), inside.center, inside.width, strong: true, size: 19);
     } else if (use != 'residential' || unknown || slots == 0) {
       text(
         c,
-        use != 'residential' ? 'وحدة خدمات' : 'عدد السراير غير مسجّل',
+        ui(use != 'residential' ? 'وحدة خدمات' : 'عدد السراير غير مسجّل'),
         inside.center,
         inside.width - 8,
         strong: true,
@@ -309,8 +342,8 @@ class _InteriorPainter extends CustomPainter {
           occupied
               ? names[i]
               : pending
-              ? 'غير مؤكد'
-              : 'سرير فاضي',
+              ? ui('غير مؤكد')
+              : bi('Empty bed', 'سرير فاضي'),
           Offset(x, top + h - 6),
           w,
           color: color,
@@ -353,6 +386,7 @@ class _InteriorPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_InteriorPainter old) =>
+      old.english != english ||
       old.names != names ||
       old.slots != slots ||
       old.first != first ||

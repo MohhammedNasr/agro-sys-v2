@@ -114,7 +114,11 @@ class SiteWorkforcePage extends StatefulWidget {
   State<SiteWorkforcePage> createState() => _WorkforceState();
 }
 
-class _WorkforceState extends State<SiteWorkforcePage>
+abstract class SiteWorkforcePageState extends State<SiteWorkforcePage> {
+  Future<bool> refreshRegister();
+}
+
+class _WorkforceState extends SiteWorkforcePageState
     with VisibleWorkspacePage<SiteWorkforcePage> {
   @override
   void refreshOnReturn() {
@@ -145,6 +149,17 @@ class _WorkforceState extends State<SiteWorkforcePage>
     debounce?.cancel();
     searchBox.dispose();
     super.dispose();
+  }
+
+  @override
+  Future<bool> refreshRegister() async {
+    if (loading) return false;
+    if (site == null) {
+      await _start();
+    } else {
+      await _load();
+    }
+    return mounted && problem == null;
   }
 
   Future<void> _start() async {
@@ -413,8 +428,6 @@ class _WorkforceState extends State<SiteWorkforcePage>
     switch (action) {
       case 'residents':
         _open(WorkspaceSection.residents, unit: unit);
-      case 'pending':
-        _open(WorkspaceSection.matches, unit: unit);
       case 'deleted':
         showFeedback(context, 'تم حذف الكرفان');
         await _load();
@@ -481,11 +494,16 @@ class _WorkforceState extends State<SiteWorkforcePage>
         [
           _Field.info(
             'الكرفان',
-            release ? old!['unit_name'] : (u?['name'] ?? source!['unit_name']),
+            caravanName(
+              release
+                  ? old!['unit_name']
+                  : (u?['name'] ?? source!['unit_name']),
+            ),
           ),
-          if (relocate) _Field.info('الوحدة في الكشف', source['unit_name']),
+          if (relocate)
+            _Field.info('الوحدة في الكشف', caravanName(source['unit_name'])),
           if (old != null && !release)
-            _Field.info('السكن السابق', old['unit_name']),
+            _Field.info('السكن السابق', caravanName(old['unit_name'])),
           if (source != null)
             _Field.info('الاسم في الكشف', source['source_name']),
           if (!release) ...[
@@ -1105,29 +1123,29 @@ class _WorkforceState extends State<SiteWorkforcePage>
       '${r['rest_days']}',
     ],
     'wf_homes' => [
-      r['name'],
+      caravanName(r['name']),
       r['code'] ?? '—',
-      caravanUses[r['use_kind']] ?? '—',
-      r['length_m'] == null ? '—' : "${r['length_m']} م",
+      ui(caravanUses[r['use_kind']] ?? '—'),
+      r['length_m'] == null ? '—' : caravanLength(r['length_m']),
       r['location'] ?? '—',
-      '${r['capacity'] ?? 'غير مسجّل'}',
+      caravanCount(r['capacity']),
       '${r['occupied']}',
       caravanVacancies(r),
-      '${r['bathrooms'] ?? 'غير مسجّل'}',
+      caravanCount(r['bathrooms']),
       '${r['pending']}',
     ],
     'wf_residents' => [
       r['name'],
-      r['unit_name'],
+      caravanName(r['unit_name']),
       _localStamp(r['entered']),
-      r['exited'] == null ? 'حالي' : _localStamp(r['exited']),
-      [if (r['bed']) 'سرير', if (r['mattress']) 'مرتبة'].join(' + '),
+      r['exited'] == null ? ui('حالي') : _localStamp(r['exited']),
+      [if (r['bed']) ui('سرير'), if (r['mattress']) ui('مرتبة')].join(' + '),
     ],
     'wf_unmatched' => [
       '${r['source_row']}',
       r['source_name'],
       r['source_job'],
-      r['unit_name'],
+      caravanName(r['unit_name']),
     ],
     'sheet' => [
       r['name'],
@@ -1177,6 +1195,7 @@ class _WorkforceState extends State<SiteWorkforcePage>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final housing = widget.section == WorkspaceSection.housing;
     return ListView(
       padding: const EdgeInsets.all(18),
       children: [
@@ -1194,30 +1213,34 @@ class _WorkforceState extends State<SiteWorkforcePage>
                 style: theme.textTheme.headlineMedium,
               ),
             ),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (site != null)
-                  _button(site!['name'], Icons.location_on_outlined, () async {
-                    final s = await _pick('wf_sites', 'اختيار الموقع');
-                    if (s != null && mounted) {
-                      if (site!['id'] != s['id']) {
-                        widget.onOpen(widget.section, siteId: s['id']);
-                      }
-                    }
-                  }),
-                if ((site == null && !loading) ||
-                    widget.section == WorkspaceSection.workforce ||
-                    widget.section == WorkspaceSection.housing)
-                  _button(
-                    'إضافة موقع',
-                    Icons.add_location_alt_outlined,
-                    _addSite,
-                    primary: site == null,
-                  ),
-              ],
-            ),
+            if (!housing)
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (site != null)
+                    _button(
+                      site!['name'],
+                      Icons.location_on_outlined,
+                      () async {
+                        final s = await _pick('wf_sites', 'اختيار الموقع');
+                        if (s != null && mounted) {
+                          if (site!['id'] != s['id']) {
+                            widget.onOpen(widget.section, siteId: s['id']);
+                          }
+                        }
+                      },
+                    ),
+                  if ((site == null && !loading) ||
+                      widget.section == WorkspaceSection.workforce)
+                    _button(
+                      'إضافة موقع',
+                      Icons.add_location_alt_outlined,
+                      _addSite,
+                      primary: site == null,
+                    ),
+                ],
+              ),
           ],
         ),
         if (site != null) ...[
@@ -1227,14 +1250,12 @@ class _WorkforceState extends State<SiteWorkforcePage>
               alignment: AlignmentDirectional.centerStart,
               child: InputChip(
                 label: Text(
-                  ui(
-                    "${table == 'wf_unmatched' ? 'مطابقة الكشف' : 'المقيمون'} · ${currentUnit!['name']}",
-                  ),
+                  "${ui(table == 'wf_unmatched' ? 'مطابقة الكشف' : 'المقيمون')} · ${caravanName(currentUnit!['name'])}",
                 ),
                 onDeleted: () => _open(widget.section),
               ),
             ),
-          const Divider(height: 28),
+          if (!housing) const Divider(height: 28),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -1274,18 +1295,6 @@ class _WorkforceState extends State<SiteWorkforcePage>
                   _unit,
                   primary: true,
                 ),
-              if (widget.section == WorkspaceSection.housing) ...[
-                _button(
-                  'سجل التسكين',
-                  Icons.bed_outlined,
-                  () => _open(WorkspaceSection.residents),
-                ),
-                _button(
-                  'مطابقة كشف التسكين',
-                  Icons.fact_check_outlined,
-                  () => _open(WorkspaceSection.matches),
-                ),
-              ],
               if (table == 'wf_residents')
                 _button(
                   'تسكين عامل',
@@ -1361,11 +1370,12 @@ class _WorkforceState extends State<SiteWorkforcePage>
                 ),
                 _button('فتح محطة الحضور', Icons.open_in_new, _openKiosk),
               ],
-              IconButton(
-                tooltip: uiOpt('تحديث السجل'),
-                onPressed: _load,
-                icon: const Icon(Icons.refresh),
-              ),
+              if (!housing)
+                IconButton(
+                  tooltip: uiOpt('تحديث السجل'),
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1424,11 +1434,11 @@ class _WorkforceState extends State<SiteWorkforcePage>
                                     _choices(r).isEmpty
                                         ? const SizedBox.shrink()
                                         : CompactIconAction(
-                                            tooltip: uiOpt(
-                                              table == 'wf_homes'
-                                                  ? 'مخطط ${r['name']}'
-                                                  : 'إجراءات ${r['source_name'] ?? r['name']}',
-                                            ),
+                                            tooltip: housing
+                                                ? "${ui('المخطط')} · ${caravanName(r['name'])}"
+                                                : uiOpt(
+                                                    'إجراءات ${r['source_name'] ?? r['name']}',
+                                                  ),
                                             onPressed: () => _actions(r),
                                             icon: table == 'wf_homes'
                                                 ? Icons.map_outlined
@@ -1479,7 +1489,14 @@ class _WorkforceState extends State<SiteWorkforcePage>
         ] else if (!loading && problem == null)
           Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
-            child: Text(ui('أضف أول موقع لتسجيل العاملين.')),
+            child: Text(
+              housing
+                  ? bi(
+                      'Add a site in Site workforce to start registering cabins.',
+                      'أضف موقعًا من «العاملون بالموقع» لتسجيل الكرفانات.',
+                    )
+                  : ui('أضف أول موقع لتسجيل العاملين.'),
+            ),
           ),
         if (loading) const LinearProgressIndicator(),
         if (problem != null)
@@ -1971,7 +1988,10 @@ class _RecordPickerState extends State<_RecordPicker> {
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 3),
                       child: WorkspaceOption(
-                        label: r['name'],
+                        label: widget.relation == 'wf_homes'
+                            ? caravanName(r['name'])
+                            : r['name'],
+                        translateLabel: false,
                         detail: r['code'] == null
                             ? null
                             : Text(r['code'], textDirection: TextDirection.ltr),

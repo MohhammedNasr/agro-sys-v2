@@ -148,14 +148,17 @@ class _CaravanEditorState extends State<_CaravanEditor> {
       onChanged: (_) => changed(),
       validator: (raw) {
         final v = raw?.trim() ?? '';
-        if (v.isEmpty) return 'هذا الحقل مطلوب';
+        if (v.isEmpty) return ui('هذا الحقل مطلوب');
         if (chars != null && v.length > chars) {
-          return 'الحد الأقصى $chars حرفًا';
+          return bi('Use up to $chars characters', 'الحد الأقصى $chars حرفًا');
         }
         if (min != null) {
           final n = _caravanNumber(v);
           if (n == null || n < min || n > max!) {
-            return 'أدخل عددًا من $min إلى $max';
+            return bi(
+              'Enter a number from $min to $max',
+              'أدخل عددًا من $min إلى $max',
+            );
           }
         }
         return null;
@@ -172,137 +175,199 @@ class _CaravanEditorState extends State<_CaravanEditor> {
 
     return PopScope(
       canPop: !busy,
-      child: AlertDialog(
-        scrollable: true,
+      child: Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        title: PopupHeading(
-          title: u == null ? 'إضافة كرفان' : 'تعديل الكرفان',
-          onClose: busy ? null : close,
-        ),
-        content: SizedBox(
-          width: 500,
-          child: !ready
-              ? const LinearProgressIndicator()
-              : Form(
-                  key: form,
-                  child: LayoutBuilder(
-                    builder: (_, bounds) {
-                      final half =
-                          bounds.maxWidth >= 350 &&
-                              MediaQuery.textScalerOf(context).scale(16) < 22
-                          ? (bounds.maxWidth - 12) / 2
-                          : bounds.maxWidth;
-                      final fields = [
-                        field('name', 'اسم الوحدة', chars: 120),
-                        field('code', 'كود الوحدة', chars: 40),
-                        DropdownButtonFormField<String>(
-                          initialValue: kind,
-                          isExpanded: true,
-                          barrierDismissible: false,
-                          decoration: InputDecoration(
-                            labelText: uiOpt('نوع الاستخدام'),
-                          ),
-                          items: [
-                            popupCloseMenuItem<String>(),
-                            for (final e in caravanUses.entries)
-                              DropdownMenuItem(
-                                value: e.key,
-                                child: Text(ui(e.value)),
-                              ),
-                          ],
-                          onChanged: busy
-                              ? null
-                              : (v) {
-                                  if (v != null) {
-                                    setState(() {
-                                      kind = v;
-                                      if (v == 'kitchen') length = 10;
-                                      changed();
-                                    });
-                                  }
-                                },
-                        ),
-                        DropdownButtonFormField<int>(
-                          key: ValueKey(length),
-                          initialValue: length,
-                          isExpanded: true,
-                          barrierDismissible: false,
-                          decoration: InputDecoration(
-                            labelText: uiOpt('الطول'),
-                          ),
-                          items: [
-                            popupCloseMenuItem<int>(),
-                            for (final n in [6, 9, 10, 12])
-                              DropdownMenuItem(
-                                value: n,
-                                child: Text(ui('$n م')),
-                              ),
-                          ],
-                          validator: (v) => v == null ? 'اختر الطول' : null,
-                          onChanged: busy
-                              ? null
-                              : (v) => setState(() {
-                                  length = v;
-                                  changed();
-                                }),
-                        ),
-                        if (kind == 'residential')
-                          field('capacity', 'عدد السراير', min: 1, max: 1000)
-                        else
-                          const RecordValue(
-                            label: 'التسكين',
-                            value: 'غير سكني · ٠ سراير',
-                          ),
-                        field('bathrooms', 'عدد الحمامات', min: 0, max: 100),
-                      ];
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 16,
-                            children: [
-                              for (final f in fields)
-                                SizedBox(width: half, child: f),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          field('location', 'الموقع داخل المعسكر', chars: 160),
-                          if (error != null)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: Text(
-                                ui(error!),
-                                style: TextStyle(
-                                  color: Theme.of(context).colorScheme.error,
-                                ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 548),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                child: PopupHeading(
+                  title: u == null ? 'إضافة كرفان' : 'تعديل الكرفان',
+                  onClose: busy ? null : close,
                 ),
-        ),
-        actionsPadding: EdgeInsets.zero,
-        actions: [
-          ActionFooter(
-            actions: [
-              TextButton(
-                onPressed: busy ? null : close,
-                child: Text(ui('إغلاق')),
               ),
-              FilledButton.icon(
-                onPressed: busy || !ready ? null : save,
-                icon: const Icon(Icons.check),
-                label: Text(ui(busy ? 'جارٍ الحفظ' : 'حفظ')),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(20),
+                  child: !ready
+                      ? const LinearProgressIndicator()
+                      : Form(
+                          key: form,
+                          child: LayoutBuilder(
+                            builder: (_, bounds) {
+                              final half =
+                                  bounds.maxWidth >= 350 &&
+                                      MediaQuery.textScalerOf(
+                                            context,
+                                          ).scale(16) <
+                                          22
+                                  ? (bounds.maxWidth - 12) / 2
+                                  : bounds.maxWidth;
+                              final fields = [
+                                field('name', 'اسم الوحدة', chars: 120),
+                                field('code', 'كود الوحدة', chars: 40),
+                                DropdownButtonFormField<String>(
+                                  initialValue: kind,
+                                  isExpanded: true,
+                                  barrierDismissible: false,
+                                  decoration: InputDecoration(
+                                    labelText: uiOpt('نوع الاستخدام'),
+                                  ),
+                                  items: [
+                                    popupCloseMenuItem<String>(),
+                                    for (final e in caravanUses.entries)
+                                      DropdownMenuItem(
+                                        value: e.key,
+                                        child: Text(ui(e.value)),
+                                      ),
+                                  ],
+                                  onChanged: busy
+                                      ? null
+                                      : (v) {
+                                          if (v != null) {
+                                            setState(() {
+                                              kind = v;
+                                              if (v == 'kitchen') length = 10;
+                                              changed();
+                                            });
+                                          }
+                                        },
+                                ),
+                                DropdownButtonFormField<int>(
+                                  key: ValueKey(length),
+                                  initialValue: length,
+                                  isExpanded: true,
+                                  barrierDismissible: false,
+                                  decoration: InputDecoration(
+                                    labelText: uiOpt('الطول'),
+                                  ),
+                                  items: [
+                                    popupCloseMenuItem<int>(),
+                                    for (final n in [6, 9, 10, 12])
+                                      DropdownMenuItem(
+                                        value: n,
+                                        child: Text(caravanLength(n)),
+                                      ),
+                                  ],
+                                  validator: (v) =>
+                                      v == null ? ui('اختر الطول') : null,
+                                  onChanged: busy
+                                      ? null
+                                      : (v) => setState(() {
+                                          length = v;
+                                          changed();
+                                        }),
+                                ),
+                                if (kind == 'residential')
+                                  field(
+                                    'capacity',
+                                    'عدد السراير',
+                                    min: 1,
+                                    max: 1000,
+                                  )
+                                else
+                                  RecordValue(
+                                    label: 'التسكين',
+                                    value: ui('غير سكني · ٠ سراير'),
+                                  ),
+                                field(
+                                  'bathrooms',
+                                  'عدد الحمامات',
+                                  min: 0,
+                                  max: 100,
+                                ),
+                              ];
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Wrap(
+                                    spacing: 12,
+                                    runSpacing: 16,
+                                    children: [
+                                      for (final f in fields)
+                                        SizedBox(width: half, child: f),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+                                  field(
+                                    'location',
+                                    'الموقع داخل المعسكر',
+                                    chars: 160,
+                                  ),
+                                  if (error != null)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8),
+                                      child: Text(
+                                        ui(error!),
+                                        style: TextStyle(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.error,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
+                          ),
+                        ),
+                ),
+              ),
+              ActionFooter(
+                actions: [
+                  TextButton(
+                    onPressed: busy ? null : close,
+                    child: Text(ui('إغلاق')),
+                  ),
+                  FilledButton.icon(
+                    onPressed: busy || !ready ? null : save,
+                    icon: const Icon(Icons.check),
+                    label: Text(ui(busy ? 'جارٍ الحفظ' : 'حفظ')),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _CabinDetails extends StatelessWidget {
+  const _CabinDetails({required this.children, this.actions = false});
+
+  final List<Widget> children;
+  final bool actions;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final width = constraints.maxWidth;
+      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+      final gap = actions ? 8.0 : 16.0;
+      final columns = width >= 600 * scale
+          ? children.length
+          : width >= 280 * scale
+          ? 2
+          : 1;
+      final itemWidth = actions
+          ? (width < 500 * scale ? width : null)
+          : (width - gap * (columns - 1)) / columns;
+      return Wrap(
+        spacing: gap,
+        runSpacing: 8,
+        children: [
+          for (final child in children)
+            SizedBox(width: itemWidth, child: child),
+        ],
+      );
+    },
+  );
 }
 
 class _CaravanPlanDialog extends StatefulWidget {
@@ -325,24 +390,6 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
   int page = 0;
   late Future<_Row> plan = read();
   final deletion = const Uuid().v4();
-  Future<List<_Row>>? pendingNames;
-  bool showPending = false;
-
-  Future<List<_Row>> readPending() async => await widget.db
-      .from('wf_housing_source')
-      .select('source_row,source_name')
-      .eq('company_id', widget.company)
-      .eq('site_id', widget.site)
-      .eq('unit_id', widget.id)
-      .isFilter('resolved_id', null)
-      .order('source_row')
-      .limit(8);
-
-  void togglePending() => setState(() {
-    showPending = !showPending;
-    if (showPending) pendingNames ??= readPending();
-  });
-
   bool deleting = false;
   String? error;
   Future<_Row> read() async {
@@ -389,8 +436,9 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
             onClose: () => Navigator.pop(ctx),
           ),
           content: Text(
-            ui(
-              "حذف «${u['name']}» من سجل الموقع؟ يبقى سجل الإقامات السابقة محفوظًا.",
+            bi(
+              "Delete “${caravanName(u['name'])}” from this site? Previous stays will be kept.",
+              "حذف «${caravanName(u['name'])}» من سجل الموقع؟ يبقى سجل الإقامات السابقة محفوظًا.",
             ),
           ),
           actions: [
@@ -444,8 +492,7 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                 (snap.data?['residents'] as List?)?.cast<_Row>() ?? [];
             final waiting = snap.connectionState != ConnectionState.done;
             final live = u?['use_kind'] == 'residential',
-                occupied = u?['occupied'] as int? ?? 0,
-                pending = u?['pending'] as int? ?? 0;
+                occupied = u?['occupied'] as int? ?? 0;
             final count = live && (u?['capacity'] ?? 0) > occupied
                 ? u!['capacity'] as int
                 : occupied;
@@ -456,7 +503,10 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   PopupHeading(
-                    title: u?['name'] ?? 'مخطط الوحدة',
+                    title: u == null
+                        ? ui('مخطط الوحدة')
+                        : caravanName(u['name']),
+                    translateTitle: false,
                     onClose: deleting ? null : () => Navigator.pop(context),
                   ),
                   Flexible(
@@ -475,27 +525,26 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                           ],
                           if (u != null && !snap.hasError) ...[
                             const SizedBox(height: 14),
-                            Wrap(
-                              spacing: 20,
-                              runSpacing: 8,
+                            _CabinDetails(
                               children: [
                                 RecordValue(
                                   label: 'كود الوحدة',
-                                  value: u['code'] ?? 'غير مسجّل',
+                                  value: u['code'] ?? ui('غير مسجّل'),
+                                  identifier: u['code'] != null,
                                 ),
                                 RecordValue(
                                   label: 'نوع الاستخدام',
-                                  value: caravanUses[u['use_kind']]!,
+                                  value: ui(caravanUses[u['use_kind']]!),
                                 ),
                                 RecordValue(
                                   label: 'الموقع',
-                                  value: u['location'] ?? 'غير مسجّل',
+                                  value: u['location'] ?? ui('غير مسجّل'),
                                 ),
                                 RecordValue(
                                   label: 'الطول',
                                   value: u['length_m'] == null
-                                      ? 'غير مسجّل'
-                                      : "${u['length_m']} م",
+                                      ? ui('غير مسجّل')
+                                      : caravanLength(u['length_m']),
                                 ),
                               ],
                             ),
@@ -514,27 +563,16 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                                 ],
                                 page: page,
                               ),
-                            const SizedBox(height: 5),
-                            Text(
-                              ui(
-                                'رسم توضيحي، أماكن التجهيزات والسراير تقريبية.',
-                              ),
-                              style: Theme.of(
-                                context,
-                              ).textTheme.bodySmall?.copyWith(color: mutedInk),
-                            ),
                             const SizedBox(height: 12),
-                            Wrap(
-                              spacing: 22,
-                              runSpacing: 8,
+                            _CabinDetails(
                               children: [
                                 RecordValue(
                                   label: 'السراير',
-                                  value: "${u['capacity'] ?? 'غير مسجّل'}",
+                                  value: caravanCount(u['capacity']),
                                 ),
                                 RecordValue(
                                   label: 'الحمامات',
-                                  value: "${u['bathrooms'] ?? 'غير مسجّل'}",
+                                  value: caravanCount(u['bathrooms']),
                                 ),
                                 RecordValue(
                                   label: 'المقيمون المؤكدون',
@@ -566,7 +604,7 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                                   children: [
                                     for (final r in residents.indexed)
                                       Text(
-                                        "${page * 8 + r.$1 + 1}. ${r.$2['name']} · ${r.$2['code']}",
+                                        "${page * 8 + r.$1 + 1}. ${housingRun(r.$2['name'])} · ${housingRun(r.$2['code'])}",
                                       ),
                                   ],
                                 ),
@@ -575,69 +613,15 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                               page: page,
                               hasNext: (page + 1) * 8 < count,
                               enabled: !waiting,
-                              label:
-                                  'الجزء ${page + 1} من ${(count / 8).ceil()}',
+                              label: bi(
+                                'Part ${page + 1} of ${(count / 8).ceil()}',
+                                'الجزء ${page + 1} من ${(count / 8).ceil()}',
+                              ),
                               onChanged: turn,
                             ),
-                            if (pending > 0) ...[
-                              const SizedBox(height: 10),
-                              Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: OutlinedButton.icon(
-                                  onPressed: togglePending,
-                                  icon: Icon(
-                                    showPending
-                                        ? Icons.expand_less
-                                        : Icons.expand_more,
-                                  ),
-                                  label: Text(
-                                    ui('أسماء قيد المطابقة ($pending)'),
-                                  ),
-                                ),
-                              ),
-                              if (showPending)
-                                FutureBuilder<List<_Row>>(
-                                  future: pendingNames,
-                                  builder: (context, matches) {
-                                    if (matches.hasError) {
-                                      return OutlinedButton(
-                                        onPressed: () => setState(
-                                          () => pendingNames = readPending(),
-                                        ),
-                                        child: Text(ui('إعادة تحميل الأسماء')),
-                                      );
-                                    }
-                                    if (!matches.hasData) {
-                                      return const LinearProgressIndicator();
-                                    }
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        for (final entry in matches.data!)
-                                          Padding(
-                                            padding: const EdgeInsets.only(
-                                              top: 4,
-                                            ),
-                                            child: Text(
-                                              "${entry['source_row']}. ${entry['source_name']}",
-                                            ),
-                                          ),
-                                        if (pending > matches.data!.length)
-                                          TextButton(
-                                            onPressed: () =>
-                                                choose('pending', u),
-                                            child: Text(ui('عرض بقية الكشف')),
-                                          ),
-                                      ],
-                                    );
-                                  },
-                                ),
-                            ],
                             const Divider(height: 24),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
+                            _CabinDetails(
+                              actions: true,
                               children: [
                                 FilledButton.icon(
                                   onPressed: deleting
@@ -663,13 +647,6 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                                         ? null
                                         : () => choose('residents', u),
                                     child: Text(ui('عرض المقيمين')),
-                                  ),
-                                if (pending > 0)
-                                  OutlinedButton(
-                                    onPressed: deleting
-                                        ? null
-                                        : () => choose('pending', u),
-                                    child: Text(ui('مطابقة الكشف ($pending)')),
                                   ),
                                 OutlinedButton.icon(
                                   onPressed: deleting ? null : () => remove(u),

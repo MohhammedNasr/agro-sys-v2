@@ -140,6 +140,18 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
   };
   Uri _localLocation = Uri(path: '/');
   final _registerLocations = <WorkspaceSection, Uri>{};
+  var _housingKey = GlobalKey<SiteWorkforcePageState>();
+
+  // The housing register shares the site chosen in Site workforce. Explicit
+  // URLs and the return path from a resident list still retain their own site.
+  String? _siteFor(WorkspaceSection target) {
+    if (target == WorkspaceSection.housing) {
+      final workforce = _registerLocations[WorkspaceSection.workforce];
+      if (workforce != null) return workforce.queryParameters['site'];
+    }
+    return _registerLocations[target]?.queryParameters['site'];
+  }
+
   Uri get _location => widget.location ?? _localLocation;
   final _navigators = <WorkspaceSection, GlobalKey<NavigatorState>>{};
 
@@ -299,7 +311,16 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
           widget.address == null && _activeSection == WorkspaceSection.finance
           ? _finance.currentState
           : null;
+      final housing =
+          widget.address == null && _activeSection == WorkspaceSection.housing
+          ? _housingKey.currentState
+          : null;
       await widget.controller.refresh();
+      if (housing != null &&
+          housing.mounted &&
+          !await housing.refreshRegister()) {
+        return;
+      }
       if (finance != null && finance.mounted && !await finance.refreshHome()) {
         return;
       }
@@ -570,10 +591,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       trailing: const Icon(Icons.chevron_right, size: 18),
       onTap: () {
         _navigators[section]?.currentState?.popUntil((route) => route.isFirst);
-        _select(
-          section,
-          siteId: _registerLocations[section]?.queryParameters['site'],
-        );
+        _select(section, siteId: _siteFor(section));
       },
     );
     final groups = <(String, List<Widget>)>[
@@ -742,7 +760,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       open: () => _select(
         target,
         source: WorkspaceSection.overview,
-        siteId: _registerLocations[target]?.queryParameters['site'],
+        siteId: _siteFor(target),
       ),
     );
     return {
@@ -897,6 +915,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       WorkspaceSection.devices =>
         controller.canManage
             ? SiteWorkforcePage(
+                key: section == WorkspaceSection.housing ? _housingKey : null,
                 controller: controller,
                 section: section,
                 siteId: _registerLocations[section]?.queryParameters['site'],
@@ -1020,6 +1039,9 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         if (address == null) {
           if (activeSection.relation != null &&
               _registerLocations[activeSection] != _location) {
+            if (activeSection == WorkspaceSection.housing) {
+              _housingKey = GlobalKey<SiteWorkforcePageState>();
+            }
             _registerLocations[activeSection] = _location;
             _navigators[activeSection] = GlobalKey<NavigatorState>();
           }
