@@ -1,4 +1,4 @@
-const cacheName = "agronova-site-kiosk-20261206-v6";
+const cacheName = "agronova-site-kiosk-20261220-v7";
 const models = [
   "tiny_face_detector_model",
   "face_landmark_68_tiny_model",

@@ -6,6 +6,80 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   testWidgets(
+    'Feedback fits the viewport, replaces old messages and closes in RTL',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late BuildContext anchor;
+      for (final width in [1366.0, 320.0]) {
+        tester.view.physicalSize = Size(width, 720);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: agronovaTheme(),
+            locale: const Locale('ar'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(width < 400 ? 2 : 1)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) {
+                  anchor = context;
+                  return const SizedBox();
+                },
+              ),
+            ),
+          ),
+        );
+        showFeedback(anchor, 'تم تحديث البيانات');
+        await tester.pumpAndSettle();
+        final message = find.byType(SnackBar);
+        final surface = find.descendant(
+          of: message,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Material &&
+                widget.shape is RoundedRectangleBorder &&
+                widget.color == Colors.white,
+          ),
+        );
+        expect(tester.getSize(surface).width, lessThanOrEqualTo(384));
+        expect(tester.getSize(surface).width, lessThan(width));
+        expect(tester.widget<SnackBar>(message).backgroundColor, Colors.white);
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        final successDuration = tester.widget<SnackBar>(message).duration;
+        showFeedback(
+          anchor,
+          'تعذّر الحفظ. تحقق من الاتصال وأعد المحاولة.',
+          error: true,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('تم تحديث البيانات'), findsNothing);
+        final errorIcon = find.byIcon(Icons.error_outline_rounded);
+        final close = find.byTooltip(
+          MaterialLocalizations.of(anchor).closeButtonTooltip,
+        );
+        expect(
+          tester.getCenter(errorIcon).dx,
+          greaterThan(tester.getCenter(close).dx),
+        );
+        expect(
+          tester.widget<SnackBar>(message).duration,
+          greaterThan(successDuration),
+        );
+        await tester.tap(close);
+        await tester.pumpAndSettle();
+        expect(message, findsNothing);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  testWidgets(
     'Pager hides one page and keeps the final multi-page controls compact',
     (tester) async {
       var page = 0, more = false;
@@ -326,7 +400,7 @@ void main() {
       );
       final side = theme.outlinedButtonTheme.style!.side!;
       expect(side.resolve({})!.style, BorderStyle.solid);
-      expect(side.resolve({WidgetState.focused})!.color, keyboardFocus);
+      expect(side.resolve({WidgetState.focused})!.color, financeOliveDark);
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);

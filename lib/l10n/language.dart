@@ -30,12 +30,8 @@ Future<void> loadLanguage() async {
 }
 
 class LanguageButton extends StatelessWidget {
-  const LanguageButton({
-    super.key,
-    this.compact = false,
-    this.separateLabel = false,
-  });
-  final bool compact, separateLabel;
+  const LanguageButton({super.key, this.compact = false});
+  final bool compact;
   @override
   Widget build(BuildContext context) {
     final english = Localizations.localeOf(context).languageCode == 'en';
@@ -52,43 +48,18 @@ class LanguageButton extends StatelessWidget {
       }
     }
 
-    if (separateLabel) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton.outlined(
-            tooltip: label,
-            onPressed: changeLanguage,
-            icon: const Icon(Icons.language),
-          ),
-          const SizedBox(width: 4),
-          OutlinedButton(
-            key: const ValueKey('switch-language'),
-            style: compact
-                ? OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  )
-                : null,
-            onPressed: changeLanguage,
-            child: Text(
-              label,
-              textDirection: english ? TextDirection.rtl : TextDirection.ltr,
-            ),
-          ),
-        ],
-      );
-    }
-    if (compact) {
-      return IconButton.outlined(
-        tooltip: label,
-        onPressed: changeLanguage,
-        icon: const Icon(Icons.language),
-      );
-    }
-    return OutlinedButton.icon(
-      icon: const Icon(Icons.language),
-      label: Text(label),
+    return OutlinedButton(
+      key: const ValueKey('switch-language'),
+      style: compact
+          ? OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            )
+          : null,
       onPressed: changeLanguage,
+      child: Text(
+        label,
+        textDirection: english ? TextDirection.rtl : TextDirection.ltr,
+      ),
     );
   }
 }

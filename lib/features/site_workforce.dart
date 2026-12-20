@@ -467,7 +467,7 @@ class _WorkforceState extends State<SiteWorkforcePage>
           .maybeSingle();
       if (!mounted || (origin != null && !origin.mounted)) return false;
       if (release && old == null) {
-        showFeedback(context, 'العامل غير مسكّن حاليًا');
+        showFeedback(context, 'العامل غير مسكّن حاليًا', error: true);
         return false;
       }
       final u = unit;
@@ -1325,7 +1325,11 @@ class _WorkforceState extends State<SiteWorkforcePage>
                       if (date == null || !context.mounted) return;
                       if (start && to != null && date.isAfter(to!) ||
                           !start && from != null && date.isBefore(from!)) {
-                        showFeedback(context, 'راجع ترتيب التاريخين');
+                        showFeedback(
+                          context,
+                          'راجع ترتيب التاريخين',
+                          error: true,
+                        );
                         return;
                       }
                       if (start) {
@@ -1566,7 +1570,7 @@ class _Badge extends StatelessWidget {
       color: switch (status) {
         'complete' || 'present' => const Color(0xffd5efde),
         'open' || 'conflict' => const Color(0xffffe9b7),
-        _ => const Color(0xffe4eafa),
+        _ => controlFill,
       },
       borderRadius: BorderRadius.circular(16),
     ),

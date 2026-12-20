@@ -24,7 +24,7 @@ void main() {
         locale: Locale(appLanguage.value),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
-        theme: agronovaTheme(reduceMotion: true, finance: true),
+        theme: agronovaTheme(reduceMotion: true),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,

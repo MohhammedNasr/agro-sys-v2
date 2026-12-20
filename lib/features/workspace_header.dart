@@ -15,7 +15,7 @@ extension _WorkspaceHeader on _WorkspaceShellState {
         c.multipleCompanies || c.company.name != context.l10n.appName;
     final secondRow = compact && (showCompany || width < 510 * scale);
     final moveLanguage = compact && width < 410 * scale;
-    final language = LanguageButton(compact: compact, separateLabel: true);
+    final language = LanguageButton(compact: compact);
     final menu = wide
         ? _sidebarButton()
         : IconButton.outlined(

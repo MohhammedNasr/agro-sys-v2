@@ -182,7 +182,7 @@ Future<void> launch(
   await t.pumpWidget(
     MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: agronovaTheme(reduceMotion: true, finance: true),
+      theme: agronovaTheme(reduceMotion: true),
       locale: Locale(language),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -424,7 +424,7 @@ void main() {
     var opened = 0;
     await t.pumpWidget(
       MaterialApp(
-        theme: agronovaTheme(reduceMotion: true, finance: true),
+        theme: agronovaTheme(reduceMotion: true),
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -542,7 +542,7 @@ void main() {
       bool? saved;
       await t.pumpWidget(
         MaterialApp(
-          theme: agronovaTheme(reduceMotion: true, finance: true),
+          theme: agronovaTheme(reduceMotion: true),
           locale: const Locale('en'),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,

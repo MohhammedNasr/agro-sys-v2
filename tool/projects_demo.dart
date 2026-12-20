@@ -20,7 +20,7 @@ void main() {
       builder: (context, language, _) => MaterialApp(
         title: 'AgroNova • Projects sandbox',
         debugShowCheckedModeBanner: false,
-        theme: agronovaTheme(reduceMotion: true, finance: true),
+        theme: agronovaTheme(reduceMotion: true),
         locale: Locale(language),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: AppLocalizations.localizationsDelegates,

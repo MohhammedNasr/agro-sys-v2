@@ -9,7 +9,7 @@
 }
 body {
   margin: 0;
-  background: #f7f8fa;
+  background: #f3f6f1;
   color: #202936;
   font:
     16px/1.65 system-ui,
@@ -35,13 +35,13 @@ header,
 }
 header {
   padding-bottom: 12px;
-  border-bottom: 1px solid #dde2e9;
+  border-bottom: 1px solid #dbe2de;
 }
 header span {
   font-size: 21px;
 }
 output {
-  background: #e7effb;
+  background: #e6efd6;
   padding: 4px 12px;
   border-radius: 20px;
   font-size: 14px;
@@ -55,7 +55,7 @@ h2 {
   margin-top: 0;
 }
 section {
-  border: 1px solid #dde2e9;
+  border: 1px solid #dbe2de;
   background: white;
   border-radius: 6px;
   padding: clamp(16px, 4vw, 26px);
@@ -71,10 +71,10 @@ summary {
   font: inherit;
 }
 button {
-  background: #2156a0;
+  background: #50662b;
   color: white;
   font-weight: bold;
-  border: 1px solid #2156a0;
+  border: 1px solid #50662b;
   padding: 8px 18px;
   min-height: 46px;
   border-radius: 6px;
@@ -87,16 +87,16 @@ button:disabled {
 .secondary,
 .switch button[aria-pressed="false"] {
   background: white;
-  color: #2156a0;
+  color: #50662b;
 }
 input,
 textarea {
-  border: 1px solid #8290a0;
+  border: 1px solid #778475;
   border-radius: 6px;
   padding: 8px;
   min-width: 0;
   width: 100%;
-  color: #2156a0;
+  color: #202936;
 }
 .check {
   display: flex;
@@ -104,6 +104,7 @@ textarea {
   gap: 9px;
 }
 .check input {
+  accent-color: #50662b;
   width: 20px;
   height: 20px;
   flex: none;
@@ -112,25 +113,25 @@ button:focus-visible,
 summary:focus-visible,
 input:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #165dc0;
+  outline: 3px solid #324522;
   outline-offset: 2px;
 }
 .switch {
   gap: 4px;
 }
 .sync {
-  border-top: 1px solid #dde2e9;
+  border-top: 1px solid #dbe2de;
   padding: 14px 0;
 }
 details {
-  border-top: 1px solid #dde2e9;
+  border-top: 1px solid #dbe2de;
   padding-top: 12px;
 }
 summary {
   cursor: pointer;
-  color: #2156a0;
-  background: #f2f4f7;
-  border: 1px solid #8290a0;
+  color: #50662b;
+  background: #f1f5e9;
+  border: 1px solid #778475;
   border-radius: 5px;
   min-height: 48px;
   padding: 9px 14px;
@@ -171,7 +172,7 @@ video {
   min-height: 1.5em;
 }
 button:enabled:hover, summary:hover {
-  border-color: #2156a0;
+  border-color: #50662b;
   filter: brightness(0.94);
 }
 [hidden] {

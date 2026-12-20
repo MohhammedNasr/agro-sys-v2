@@ -466,7 +466,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
-        theme: agronovaTheme(reduceMotion: true, finance: true),
+        theme: agronovaTheme(reduceMotion: true),
         locale: const Locale('ar', 'EG'),
         supportedLocales: const [Locale('ar', 'EG')],
         localizationsDelegates: AppLocalizations.localizationsDelegates,

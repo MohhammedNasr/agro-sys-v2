@@ -107,7 +107,7 @@ void main() {
       };
       await t.pumpWidget(
         MaterialApp(
-          theme: agronovaTheme(reduceMotion: true, finance: true),
+          theme: agronovaTheme(reduceMotion: true),
           locale: Locale(lang),
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,

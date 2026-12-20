@@ -382,7 +382,7 @@ class _IntakeState extends State<Intake> {
       Text(s, style: Theme.of(context).textTheme.titleLarge);
   Widget pill(String label, {bool pending = false}) => DecoratedBox(
     decoration: BoxDecoration(
-      color: pending ? const Color(0xffffedcb) : selectionFill,
+      color: pending ? const Color(0xffffedcb) : financeSelection,
       borderRadius: BorderRadius.circular(14),
     ),
     child: Padding(
@@ -392,7 +392,7 @@ class _IntakeState extends State<Intake> {
         style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w600,
-          color: pending ? const Color(0xff704600) : actionBlue,
+          color: pending ? const Color(0xff704600) : financeOlive,
         ),
       ),
     ),

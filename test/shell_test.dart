@@ -698,6 +698,14 @@ void main() {
             .section,
         WorkspaceSection.attendance,
       );
+      final account = find.byKey(const Key('account-menu'));
+      expect(account, findsOneWidget);
+      expect(find.byKey(const Key('switch-language')), findsOneWidget);
+      expect(find.byIcon(Icons.language), findsNothing);
+      expect(
+        Theme.of(tester.element(account)).colorScheme.primary,
+        financeOlive,
+      );
       expect(find.byKey(const Key('settings-back')), findsNothing);
       await _goToSettings(tester);
       await _openSetting(tester, 'workforce');

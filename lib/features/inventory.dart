@@ -616,7 +616,7 @@ class _InventoryState extends State<_Inventory>
                   icon: const Icon(Icons.refresh, size: 20),
                 ),
                 if (!host.widget.useWorkspaceHeader)
-                  const LanguageButton(separateLabel: true, compact: true),
+                  const LanguageButton(compact: true),
               ]),
               tasks(),
             ),

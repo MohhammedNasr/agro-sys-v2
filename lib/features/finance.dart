@@ -211,6 +211,7 @@ class FinancePage extends StatefulWidget {
 /// Home hosts its launchpad and the active task on the same route.
 abstract class FinanceHomeState extends State<FinancePage> {
   Future<bool> returnHome();
+  Future<bool> refreshHome();
   GuideSnapshot get guidance;
   GuideSnapshot? get dialogGuidance;
   Iterable<(String, String)> get guideDirectory;
@@ -761,6 +762,14 @@ class _FinancePageState extends FinanceHomeState {
     if (widget.extraModules.isEmpty && widget.maintenanceBuilder == null) {
       _run(_load);
     }
+  }
+
+  @override
+  Future<bool> refreshHome() async {
+    if (page != _Page.home) return true;
+    if (busy) return false;
+    await _run(_load);
+    return mounted && error.isEmpty;
   }
 
   Future<void> _load() async {

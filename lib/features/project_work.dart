@@ -76,8 +76,8 @@ extension _ProjectWork on _ProjectsPageState {
               value: (n / 100).clamp(0.0, 1.0),
               color: switch (kind) {
                 'planned' => mutedInk,
-                'executed' => actionBlue,
-                _ => financeOlive,
+                'executed' => financeOlive,
+                _ => financeOliveDark,
               },
               backgroundColor: hairline,
             ),

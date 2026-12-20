@@ -98,7 +98,7 @@ void main() {
       final calls = <String>[];
       await t.pumpWidget(
         MaterialApp(
-          theme: agronovaTheme(reduceMotion: true, finance: true),
+          theme: agronovaTheme(reduceMotion: true),
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('en'),
           localizationsDelegates: AppLocalizations.localizationsDelegates,

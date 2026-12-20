@@ -99,7 +99,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           locale: Locale(lang),
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          theme: agronovaTheme(reduceMotion: true, finance: true),
+          theme: agronovaTheme(reduceMotion: true),
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(
               context,

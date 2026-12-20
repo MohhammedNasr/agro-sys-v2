@@ -33,8 +33,6 @@ const _settingsGroups = {
   ],
 };
 
-const _sidebar = Color(0xffF3F5F8);
-
 class WorkspaceShell extends StatefulWidget {
   const WorkspaceShell({
     super.key,
@@ -273,7 +271,14 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     if (_refreshing) return;
     setState(() => _refreshing = true);
     try {
+      final finance =
+          widget.address == null && _activeSection == WorkspaceSection.finance
+          ? _finance.currentState
+          : null;
       await widget.controller.refresh();
+      if (finance != null && finance.mounted && !await finance.refreshHome()) {
+        return;
+      }
       if (mounted && widget.controller.loadError == null) {
         showFeedback(context, context.l10n.wsUpdated);
       }
@@ -352,23 +357,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     widget.onNavigate?.call(Uri(path: '/'));
   }
 
-  bool get _usesOlive =>
-      widget.address != null ||
-      _activeSection == WorkspaceSection.contracts ||
-      _activeSection == WorkspaceSection.overview ||
-      _activeSection == WorkspaceSection.maintenance ||
-      _activeSection == WorkspaceSection.finance;
-
-  final _oliveThemes = <bool, ThemeData>{};
-  ThemeData _workspaceTheme(BuildContext context) {
-    if (!_usesOlive) return Theme.of(context);
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    return _oliveThemes.putIfAbsent(
-      reduced,
-      () => agronovaTheme(finance: true, reduceMotion: reduced),
-    );
-  }
-
   Widget _sidebarButton() => IconButton.outlined(
     key: const ValueKey('sidebar-toggle'),
     focusNode: _sidebarOpen ? _sidebarFocus : _menuFocus,
@@ -388,8 +376,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
 
   Widget _nav({
     bool inDrawer = false,
-    bool hasHeader = false,
-    bool showRefresh = false,
     ContractRecord? record,
     VoidCallback? pickFromDrawer,
   }) {
@@ -460,7 +446,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       ],
     ];
     return Material(
-      color: _usesOlive ? financeSoft : _sidebar,
+      color: financeSoft,
       child: SafeArea(
         top: !inDrawer,
         child: LayoutBuilder(
@@ -482,41 +468,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!inDrawer && !hasHeader)
-                          Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              top: 4,
-                              bottom: 20,
-                            ),
-                            child: IconButtonTheme(
-                              data: IconButtonThemeData(
-                                style: theme.iconButtonTheme.style?.copyWith(
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                              ),
-                              child: Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                runSpacing: 4,
-                                children: [
-                                  _sidebarButton(),
-                                  BrandHomeButton(
-                                    onPressed: _goHome,
-                                    compact:
-                                        MediaQuery.textScalerOf(
-                                          context,
-                                        ).scale(16) >
-                                        17,
-                                  ),
-                                  if (showRefresh) ...[
-                                    const GuideButton(),
-                                    _refreshButton(context),
-                                  ],
-                                ],
-                              ),
-                            ),
-                          ),
                         if (widget.onNavigate != null)
                           Padding(
                             padding: const EdgeInsets.only(bottom: 16),
@@ -676,12 +627,9 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         child: Focus(
           autofocus: true,
           skipTraversal: true,
-          child: Theme(
-            data: _workspaceTheme(context),
-            child: WorkspaceDialogSurface(
-              isPage: isPage,
-              child: Builder(builder: builder),
-            ),
+          child: WorkspaceDialogSurface(
+            isPage: isPage,
+            child: Builder(builder: builder),
           ),
         ),
       ),
@@ -803,7 +751,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       (context) => Align(
         alignment: AlignmentDirectional.centerStart,
         child: Drawer(
-          backgroundColor: _usesOlive ? financeSoft : _sidebar,
+          backgroundColor: financeSoft,
           child: SafeArea(
             child: Column(
               children: [
@@ -889,84 +837,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
           )
         : const Icon(Icons.refresh, size: 20),
   );
-
-  Widget _toolbar(
-    BuildContext context, {
-    required bool wide,
-    Widget? refreshButton,
-    ContractRecord? record,
-  }) {
-    final theme = Theme.of(context);
-    final l10n = context.l10n;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(bottom: BorderSide(color: theme.dividerColor)),
-      ),
-      child: Padding(
-        padding: EdgeInsetsDirectional.symmetric(
-          horizontal: wide ? (_sidebarOpen ? 24 : 12) : 8,
-          vertical: 8,
-        ),
-        child: Row(
-          children: [
-            if (!wide)
-              IconButton(
-                focusNode: _menuFocus,
-                tooltip: l10n.shMenu,
-                onPressed: () => _openDrawer(record),
-                icon: const Icon(Icons.menu),
-              )
-            else if (!_sidebarOpen) ...[
-              _sidebarButton(),
-              const SizedBox(width: 12),
-            ] else ...[
-              Icon(
-                widget.address == null
-                    ? Icons.domain_outlined
-                    : Icons.description_outlined,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-            ],
-            if (_showWorkspaceBack) ...[
-              _workspaceBackButton(),
-              const SizedBox(width: 8),
-            ],
-            if (!_sidebarOpen || !wide) ...[
-              BrandHomeButton(
-                onPressed: _goHome,
-                compact:
-                    !wide || MediaQuery.textScalerOf(context).scale(16) > 24,
-              ),
-              const SizedBox(width: 8),
-            ],
-            if (!widget.controller.multipleCompanies &&
-                widget.controller.company.name == l10n.appName)
-              const Spacer()
-            else
-              Expanded(
-                child: widget.address == null
-                    ? _companyName(context)
-                    : Text(
-                        ui(
-                          record == null
-                              ? context.l10n.ctrFile
-                              : '${record.title}  ·  ${record.reference}',
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium,
-                      ),
-              ),
-
-            const GuideButton(),
-            refreshButton ?? _refreshButton(context),
-          ],
-        ),
-      ),
-    );
-  }
 
   Widget _settingsPage(BuildContext context) {
     final theme = Theme.of(context);
@@ -1207,7 +1077,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
             : section == WorkspaceSection.maintenance
             ? _maintenance
             : _finance,
-        useWorkspaceHeader: section != WorkspaceSection.finance,
+        useWorkspaceHeader: true,
         exitWorkspace: section == WorkspaceSection.overview
             ? null
             : _previousWorkspace,
@@ -1442,30 +1312,26 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                 ),
               ),
             if (address != null)
-              Theme(
-                data: _workspaceTheme(context),
-                child: ContractFilePage(
-                  key: ValueKey((address.company, address.contract)),
-                  controller: controller,
-                  companyId: address.company,
-                  contractId: address.contract,
-                  page: address.page,
-                  onSelectPage: (page) =>
-                      widget.onNavigate?.call(address.at(page).uri),
-                  onBackToContracts: () => widget.onNavigate?.call(
-                    Uri(path: WorkspaceSection.contracts.path),
-                  ),
-                  workspaceBuilder: (record, child, refreshButton) => Title(
-                    color: financeOlive,
-                    title: record == null
-                        ? context.l10n.ctrFile
-                        : '${record.title} · ${ui(_contractPageLabel(address.page))} | AgroNova',
-                    child: _layout(
-                      child,
-                      record: record,
-                      scoped: true,
-                      refreshButton: refreshButton,
-                    ),
+              ContractFilePage(
+                key: ValueKey((address.company, address.contract)),
+                controller: controller,
+                companyId: address.company,
+                contractId: address.contract,
+                page: address.page,
+                onSelectPage: (page) =>
+                    widget.onNavigate?.call(address.at(page).uri),
+                onBackToContracts: () => widget.onNavigate?.call(
+                  Uri(path: WorkspaceSection.contracts.path),
+                ),
+                workspaceBuilder: (record, child, refreshButton) => Title(
+                  color: financeOlive,
+                  title: record == null
+                      ? context.l10n.ctrFile
+                      : '${record.title} · ${ui(_contractPageLabel(address.page))} | AgroNova',
+                  child: _layout(
+                    child,
+                    record: record,
+                    refreshButton: refreshButton,
                   ),
                 ),
               ),
@@ -1479,107 +1345,77 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     Widget content, {
     ContractRecord? record,
     Widget? refreshButton,
-    bool scoped = false,
     bool hidden = false,
   }) {
     final controller = widget.controller;
-    return Theme(
-      data: _workspaceTheme(context),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final wide = constraints.maxWidth >= 1024;
-          final hasHeader =
-              !hidden &&
-              (scoped ||
-                  _activeSection == WorkspaceSection.contracts ||
-                  _activeSection == WorkspaceSection.overview ||
-                  _activeSection == WorkspaceSection.maintenance ||
-                  _activeSection == WorkspaceSection.settings);
-          final showBrandOnce =
-              wide &&
-              _sidebarOpen &&
-              !scoped &&
-              !controller.multipleCompanies &&
-              controller.company.name == context.l10n.appName;
-          final error = controller.loadError;
-          return Scaffold(
-            body: GuideWorkspace(
-              key: ValueKey((controller.company.id, controller.role)),
-              read: _guidance,
-              directory: () => widget.controller.canManage
-                  ? (_overview.currentState ?? _finance.currentState)
-                            ?.guideDirectory ??
-                        const []
-                  : const [],
-              child: Column(
-                children: [
-                  if (hasHeader)
-                    LayoutBuilder(
-                      builder: (context, available) => _workspaceHeader(
-                        context,
-                        available.maxWidth,
-                        wide,
-                        record: record,
-                        refreshButton: refreshButton,
-                      ),
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  Expanded(
-                    child: Row(
-                      children: [
-                        if (wide && _sidebarOpen && !hidden)
-                          SizedBox(
-                            width: 232,
-                            child: DecoratedBox(
-                              position: DecorationPosition.foreground,
-                              decoration: const BoxDecoration(
-                                border: BorderDirectional(
-                                  end: BorderSide(color: hairline),
-                                ),
-                              ),
-                              child: _nav(
-                                hasHeader: hasHeader,
-                                showRefresh: showBrandOnce,
-                                record: record,
-                              ),
-                            ),
-                          )
-                        else
-                          const SizedBox.shrink(),
-                        Expanded(
-                          child: SafeArea(
-                            child: Column(
-                              children: [
-                                if (!hidden && !showBrandOnce && !hasHeader)
-                                  _toolbar(
-                                    context,
-                                    wide: wide,
-                                    record: record,
-                                    refreshButton: refreshButton,
-                                  ),
-                                if (error != null)
-                                  _RefreshError(
-                                    refreshing: _refreshing,
-                                    onRetry: _refresh,
-                                  ),
-                                Expanded(
-                                  key: const ValueKey('feature-content'),
-                                  child: content,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 1024;
+        final error = controller.loadError;
+        return Scaffold(
+          body: GuideWorkspace(
+            key: ValueKey((controller.company.id, controller.role)),
+            read: _guidance,
+            directory: () => widget.controller.canManage
+                ? (_overview.currentState ?? _finance.currentState)
+                          ?.guideDirectory ??
+                      const []
+                : const [],
+            child: Column(
+              children: [
+                if (!hidden)
+                  LayoutBuilder(
+                    builder: (context, available) => _workspaceHeader(
+                      context,
+                      available.maxWidth,
+                      wide,
+                      record: record,
+                      refreshButton: refreshButton,
                     ),
                   ),
-                ],
-              ),
+                Expanded(
+                  child: Row(
+                    children: [
+                      if (wide && _sidebarOpen && !hidden)
+                        SizedBox(
+                          width: 232,
+                          child: DecoratedBox(
+                            position: DecorationPosition.foreground,
+                            decoration: const BoxDecoration(
+                              border: BorderDirectional(
+                                end: BorderSide(color: hairline),
+                              ),
+                            ),
+                            child: _nav(record: record),
+                          ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                      Expanded(
+                        child: SafeArea(
+                          child: Column(
+                            children: [
+                              if (error != null)
+                                _RefreshError(
+                                  refreshing: _refreshing,
+                                  onRetry: _refresh,
+                                ),
+                              Expanded(
+                                key: const ValueKey('feature-content'),
+                                child: content,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

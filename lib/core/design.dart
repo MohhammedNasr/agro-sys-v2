@@ -6,22 +6,19 @@ import '../l10n/l10n.dart';
 import '../l10n/language.dart';
 export '../l10n/language.dart';
 
-const actionBlue = Color(0xff2156A0),
-    ink = Color(0xff202936),
-    selectionFill = Color(0xffE7EFFB),
-    paper = Color(0xffF5F7F6),
-    hairline = Color(0xffDBE2DE),
-    mutedInk = Color(0xff526071),
-    controlBorder = Color(0xff8290A0),
-    keyboardFocus = Color(0xff165DC0);
-const controlFill = Color(0xffF2F4F7);
-
-// Finance uses the same layout and typography with an olive accent.
+// Shared workspace colors, including the app shell, forms and overlays.
 const financeOlive = Color(0xff50662B),
     financeOliveDark = Color(0xff324522),
     financeSelection = Color(0xffe6efd6),
     financeSoft = Color(0xfff1f5e9),
     financeCanvas = Color(0xfff3f6f1);
+
+const ink = Color(0xff202936),
+    mutedInk = Color(0xff505c53),
+    controlBorder = Color(0xff778475),
+    hairline = Color(0xffDBE2DE),
+    paper = financeCanvas,
+    controlFill = financeSoft;
 
 const workspaceCard = BoxDecoration(
   color: Colors.white,
@@ -383,26 +380,26 @@ class WorkspaceFilterToggle extends StatelessWidget {
   }
 }
 
-ThemeData agronovaTheme({bool reduceMotion = false, bool finance = false}) {
-  final accent = finance ? financeOlive : actionBlue;
-  final focus = finance ? financeOliveDark : keyboardFocus;
-  final selection = finance ? financeSelection : selectionFill;
+ThemeData agronovaTheme({bool reduceMotion = false}) {
+  const accent = financeOlive;
+  const focus = financeOliveDark;
+  const selection = financeSelection;
   final buttonDuration = reduceMotion ? Duration.zero : _interactionDuration;
   final colors = ColorScheme.fromSeed(
     seedColor: accent,
     primary: accent,
-    secondary: finance ? financeOliveDark : const Color(0xff46586F),
+    secondary: financeOliveDark,
     secondaryContainer: selection,
-    primaryContainer: finance ? financeSelection : const Color(0xffDDF3E6),
-    onPrimaryContainer: finance ? financeOliveDark : const Color(0xff215D3D),
+    primaryContainer: financeSelection,
+    onPrimaryContainer: financeOliveDark,
     tertiaryContainer: const Color(0xffFFF0D2),
     onTertiaryContainer: const Color(0xff704909),
-    surfaceContainerHighest: const Color(0xffE8ECF2),
+    surfaceContainerHighest: const Color(0xffe1e7dd),
     surface: Colors.white,
     surfaceContainerLowest: Colors.white,
     surfaceContainerLow: paper,
     surfaceContainer: controlFill,
-    surfaceContainerHigh: const Color(0xffECF0F5),
+    surfaceContainerHigh: const Color(0xffeaf0e5),
     onSurface: ink,
     onSurfaceVariant: mutedInk,
     outline: controlBorder,
@@ -414,7 +411,7 @@ ThemeData agronovaTheme({bool reduceMotion = false, bool finance = false}) {
     colorScheme: colors,
     fontFamily: arabicFont,
     fontFamilyFallback: interfaceFontFallback,
-    scaffoldBackgroundColor: finance ? financeCanvas : paper,
+    scaffoldBackgroundColor: financeCanvas,
     dividerColor: hairline,
     visualDensity: VisualDensity.standard,
   );
@@ -433,7 +430,7 @@ ThemeData agronovaTheme({bool reduceMotion = false, bool finance = false}) {
     letterSpacing: 0,
     color: ink,
   );
-  final titleColor = finance ? financeOliveDark : ink;
+  const titleColor = financeOliveDark;
   final border = OutlineInputBorder(
     borderRadius: BorderRadius.circular(10),
     borderSide: const BorderSide(color: controlBorder),
@@ -455,9 +452,7 @@ ThemeData agronovaTheme({bool reduceMotion = false, bool finance = false}) {
         states.contains(WidgetState.pressed)) {
       return BorderSide(color: accent, width: 1.5);
     }
-    return BorderSide(
-      color: finance ? const Color(0xffabb9a0) : const Color(0xffadbac6),
-    );
+    return const BorderSide(color: Color(0xffabb9a0));
   });
   return theme.copyWith(
     textTheme: text.copyWith(
@@ -524,7 +519,7 @@ ThemeData agronovaTheme({bool reduceMotion = false, bool finance = false}) {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         animationDuration: buttonDuration,
         shape: shape,
-        foregroundColor: finance ? financeOliveDark : ink,
+        foregroundColor: financeOliveDark,
         backgroundColor: Colors.white,
         disabledBackgroundColor: paper,
         textStyle: type(15, FontWeight.w500),
@@ -549,8 +544,8 @@ ThemeData agronovaTheme({bool reduceMotion = false, bool finance = false}) {
         tapTargetSize: MaterialTapTargetSize.padded,
         animationDuration: buttonDuration,
         shape: shape,
-        foregroundColor: finance ? financeOlive : mutedInk,
-        backgroundColor: finance ? financeSoft : controlFill,
+        foregroundColor: financeOlive,
+        backgroundColor: financeSoft,
       ).copyWith(side: focusRing),
     ),
     cardTheme: CardThemeData(
@@ -569,9 +564,7 @@ ThemeData agronovaTheme({bool reduceMotion = false, bool finance = false}) {
     ),
     dataTableTheme: DataTableThemeData(
       dataRowColor: const WidgetStatePropertyAll(Colors.white),
-      headingRowColor: WidgetStatePropertyAll(
-        finance ? financeSoft : controlFill,
-      ),
+      headingRowColor: const WidgetStatePropertyAll(financeSoft),
       headingTextStyle: type(15, FontWeight.w700),
       dataTextStyle: type(16, FontWeight.w400),
       horizontalMargin: 16,
@@ -1165,35 +1158,63 @@ mixin VisibleWorkspacePage<T extends StatefulWidget> on State<T> {
 void showFeedback(BuildContext context, String message, {bool error = false}) {
   final messenger = ScaffoldMessenger.maybeOf(context);
   if (messenger == null) return;
+  final theme = Theme.of(context);
+  final accent = error ? theme.colorScheme.error : financeOlive;
+  final tint = error ? const Color(0xffffeeeb) : financeSelection;
+  final border = error ? const Color(0xffd9a7a1) : const Color(0xffadbba1);
+  final width = (MediaQuery.sizeOf(context).width - 32).clamp(0.0, 384.0);
   messenger.clearSnackBars();
   messenger.removeCurrentSnackBar();
   messenger.showSnackBar(
     SnackBar(
       behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 3),
-      backgroundColor: error
-          ? Theme.of(context).colorScheme.error
-          : Theme.of(context).colorScheme.primary,
+      width: width,
+      backgroundColor: Colors.white,
+      elevation: 4,
+      duration: Duration(seconds: error ? 8 : 3),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 4, 4, 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: border),
+      ),
       content: Row(
         children: [
-          ExcludeSemantics(
-            child: Icon(
-              error ? Icons.error_outline : Icons.check_circle_outline,
-              color: Colors.white,
-              size: 21,
+          DecoratedBox(
+            decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: Icon(
+                error ? Icons.error_outline_rounded : Icons.check_rounded,
+                size: 18,
+                color: accent,
+              ),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               ui(message),
-              style: const TextStyle(color: Colors.white),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: ink,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          IconButton(
+            tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+            style: IconButton.styleFrom(
+              foregroundColor: mutedInk,
+              backgroundColor: Colors.transparent,
+              minimumSize: const Size.square(44),
+            ),
+            icon: const Icon(Icons.close_rounded, size: 18),
+            onPressed: () => messenger.hideCurrentSnackBar(
+              reason: SnackBarClosedReason.dismiss,
             ),
           ),
         ],
       ),
-      showCloseIcon: true,
-      closeIconColor: Colors.white,
     ),
     snackBarAnimationStyle: interactionMotion(context),
   );
