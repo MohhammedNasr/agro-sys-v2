@@ -7,9 +7,12 @@ import 'core/design.dart';
 import 'core/workspace.dart';
 import 'core/workspace_route.dart';
 import 'features/shell.dart';
+import 'features/sign_in.dart';
 import 'l10n/l10n.dart';
 import 'package:flutter/foundation.dart'
     show LicenseEntryWithLineBreaks, LicenseRegistry;
+
+export 'features/sign_in.dart' show SignInPage;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -354,149 +357,6 @@ class _MessageScreen extends StatelessWidget {
                     ActionFooter(actions: actions),
                   ],
                 ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class SignInPage extends StatefulWidget {
-  const SignInPage({super.key, required this.authenticate});
-  final Future<void> Function(String email, String password) authenticate;
-  @override
-  State<SignInPage> createState() => _SignInState();
-}
-
-class _SignInState extends State<SignInPage> {
-  final email = TextEditingController(),
-      password = TextEditingController(),
-      form = GlobalKey<FormState>();
-  bool busy = false, visible = false;
-  String? error;
-  @override
-  void dispose() {
-    email.dispose();
-    password.dispose();
-    super.dispose();
-  }
-
-  Future<void> submit() async {
-    if (busy || !form.currentState!.validate()) return;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      await widget.authenticate(email.text.trim(), password.text);
-      TextInput.finishAutofillContext();
-    } catch (e) {
-      if (mounted) setState(() => error = context.errorText(e));
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.l10n;
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 390),
-              child: AutofillGroup(
-                child: Form(
-                  key: form,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Brand(),
-                      ),
-                      const Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: LanguageButton(),
-                      ),
-                      const SizedBox(height: 16),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          t.signinTitle,
-                          style: Theme.of(context).textTheme.headlineMedium,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      TextFormField(
-                        key: const Key('login-email'),
-                        controller: email,
-                        keyboardType: TextInputType.emailAddress,
-                        textDirection: TextDirection.ltr,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        autofillHints: const [AutofillHints.username],
-                        textInputAction: TextInputAction.next,
-                        decoration: InputDecoration(
-                          labelText: t.workEmail,
-                          floatingLabelBehavior: FloatingLabelBehavior.always,
-                        ),
-                        validator: (s) => s == null || !s.trim().contains('@')
-                            ? t.invalidEmail
-                            : null,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        key: const Key('login-password'),
-                        controller: password,
-                        autofillHints: const [AutofillHints.password],
-                        textDirection: TextDirection.ltr,
-                        autocorrect: false,
-                        enableSuggestions: false,
-                        obscureText: !visible,
-                        onFieldSubmitted: (_) => submit(),
-                        decoration: InputDecoration(
-                          labelText: t.password,
-                          floatingLabelBehavior: FloatingLabelBehavior.always,
-                          suffixIcon: IconButton(
-                            tooltip: visible ? t.hidePassword : t.showPassword,
-                            icon: Icon(
-                              visible
-                                  ? Icons.visibility_off_outlined
-                                  : Icons.visibility_outlined,
-                            ),
-                            onPressed: () => setState(() => visible = !visible),
-                          ),
-                        ),
-                        validator: (s) =>
-                            s == null || s.isEmpty ? t.passwordRequired : null,
-                      ),
-                      if (error != null) ...[
-                        const SizedBox(height: 12),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            error!,
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      FilledButton(
-                        key: const Key('login-submit'),
-                        onPressed: busy ? null : submit,
-                        child: Text(busy ? t.signingIn : t.signinAction),
-                      ),
-                    ],
-                  ),
-                ),
               ),
             ),
           ),

@@ -80,6 +80,7 @@ flutter:
   assets:
     - assets/finance/AgroNova-GL.xlsx
     - assets/finance/pivot.jpg
+    - assets/sign_in/irrigation.webp
     - assets/fonts/noto-sans-arabic-ui/OFL.txt
     - assets/fonts/dmsans-OFL.txt
 

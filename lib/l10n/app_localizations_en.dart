@@ -309,7 +309,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signOut => 'Sign out';
 
   @override
-  String get signinTitle => 'Sign in to AgroNova';
+  String get signinTitle => 'Employee sign-in';
 
   @override
   String get workEmail => 'Work email';
