@@ -22,21 +22,24 @@ String ui(String text) {
 
 Future<void> loadLanguage() async {
   try {
-    if (await SharedPreferencesAsync().getString('appLanguage') == 'en')
+    if (await SharedPreferencesAsync().getString('appLanguage') == 'en') {
       appLanguage.value = 'en';
+    }
   } catch (_) {
     /* Use Arabic if device storage is unavailable. */
   }
 }
 
 class LanguageButton extends StatelessWidget {
-  const LanguageButton({super.key, this.compact = false});
+  const LanguageButton({super.key, this.compact = false, this.onChanged});
+  final VoidCallback? onChanged;
   final bool compact;
   @override
   Widget build(BuildContext context) {
     final english = Localizations.localeOf(context).languageCode == 'en';
     final label = english ? 'العربية' : 'English';
     Future<void> changeLanguage() async {
+      onChanged?.call();
       appLanguage.value = english ? 'ar' : 'en';
       try {
         await SharedPreferencesAsync().setString(

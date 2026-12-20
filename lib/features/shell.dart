@@ -252,8 +252,9 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       final section = WorkspaceSection.parse(uri);
       if (section == null ||
           uri == _location ||
-          !section.canOpen(widget.controller))
+          !section.canOpen(widget.controller)) {
         continue;
+      }
       _select(
         section,
         returning: true,
@@ -267,6 +268,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
 
   Widget _workspaceBackButton() => IconButton.outlined(
     key: const ValueKey('workspace-back'),
+    style: IconButton.styleFrom(minimumSize: const Size.square(48)),
     tooltip: bi('Back', 'رجوع'),
     icon: const Icon(Icons.arrow_back_rounded),
     onPressed: () async {
@@ -387,7 +389,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
   Future<T?> _showOverlay<T>(
     WidgetBuilder builder, {
     bool isPage = false,
-    GuideTopic pickerTopic = GuideTopic.company,
   }) async {
     if (_overlay != null) return null;
     final navigator = Navigator.of(context);
@@ -410,10 +411,8 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                 : GuideWorkspace(
                     dialog: true,
                     read: () => guide(
-                      pickerTopic == GuideTopic.contracts
-                          ? context.l10n.scopePicker
-                          : context.l10n.shSwitchCompany,
-                      topic: pickerTopic,
+                      context.l10n.shSwitchCompany,
+                      topic: GuideTopic.company,
                     ),
                     directory: _guideDirectory,
                     child: Builder(builder: builder),
@@ -470,95 +469,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         navigate(Uri(path: target.path));
       }
     }
-  }
-
-  bool _contractPickerOpen = false;
-  Future<void> _openContractPicker() async {
-    if (_contractPickerOpen) return;
-    _contractPickerOpen = true;
-    try {
-      await _chooseContract();
-    } finally {
-      _contractPickerOpen = false;
-    }
-  }
-
-  Future<void> _chooseContract() async {
-    final c = widget.controller;
-    final company = c.company.id;
-    var manageContracts = false;
-    Widget picker(BuildContext pickerContext) => SafeArea(
-      child: _WorkspacePicker<ContractRecord>(
-        emptyAction: c.canManage
-            ? FilledButton.icon(
-                icon: const Icon(Icons.folder_open_outlined, size: 19),
-                onPressed: () {
-                  manageContracts = true;
-                  Navigator.of(pickerContext).pop();
-                },
-                label: Text(context.l10n.shOpenRegister),
-              )
-            : null,
-        heading: context.l10n.scopePicker,
-        searchLabel: context.l10n.ctrSearch,
-        emptyLabel: context.l10n.ctrEmpty,
-        codeLabel: context.l10n.ctrReference,
-        current: widget.address?.contract,
-        id: (r) => r.id,
-        title: (r) => r.title,
-        code: (r) => r.reference,
-        load: (q, n, size) async {
-          final result = await c.loadContractPage(
-            query: q,
-            page: n,
-            pageSize: size,
-          );
-          return RecordPage(
-            records: result.records,
-            total: result.total,
-            page: result.page,
-          );
-        },
-      ),
-    );
-    final chosen = await _showOverlay<ContractRecord>(
-      picker,
-      pickerTopic: GuideTopic.contracts,
-    );
-    if (!mounted || !c.hasCompany || c.company.id != company) return;
-    if (manageContracts) {
-      _select(WorkspaceSection.contracts);
-    } else if (chosen != null) {
-      _openContract(chosen);
-    }
-  }
-
-  Widget _companyName(BuildContext context) {
-    final controller = widget.controller;
-    final name = Text(
-      controller.company.name,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.titleMedium,
-    );
-    if (!controller.multipleCompanies) return name;
-    return Align(
-      alignment: AlignmentDirectional.centerStart,
-      child: Tooltip(
-        message: context.l10n.shSwitchCompany,
-        child: TextButton(
-          onPressed: _openCompanyPicker,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(child: name),
-              const SizedBox(width: 6),
-              const Icon(Icons.expand_more, size: 20),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 
   Widget _refreshButton(BuildContext context) => IconButton.outlined(
@@ -1090,11 +1000,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                   title: record == null
                       ? context.l10n.ctrFile
                       : '${record.title} · ${contractPageLabel(context, address.page)} | AgroNova',
-                  child: _layout(
-                    child,
-                    record: record,
-                    refreshButton: refreshButton,
-                  ),
+                  child: _layout(child, refreshButton: refreshButton),
                 ),
               ),
           ],
@@ -1126,66 +1032,45 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     }
   }
 
-  Widget _layout(
-    Widget content, {
-    ContractRecord? record,
-    Widget? refreshButton,
-    bool hidden = false,
-  }) {
+  Widget _layout(Widget content, {Widget? refreshButton, bool hidden = false}) {
     final controller = widget.controller;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 1024;
-        final error = controller.loadError;
-        return Scaffold(
-          body: GuideWorkspace(
-            key: ValueKey((controller.company.id, controller.role)),
-            read: _guidance,
-            directory: _guideDirectory,
-            resolvePath: (path) {
-              if (widget.address != null ||
-                  _overlay != null ||
-                  !controller.canManage ||
-                  _activeSection != WorkspaceSection.overview) {
-                return null;
-              }
-              return _overview.currentState?.resolveGuidePath(path);
-            },
-            child: Column(
-              children: [
-                if (!hidden)
-                  LayoutBuilder(
-                    builder: (context, available) => _workspaceHeader(
-                      context,
-                      available.maxWidth,
-                      wide,
-                      record: record,
-                      refreshButton: refreshButton,
+    final error = controller.loadError;
+    return Scaffold(
+      body: GuideWorkspace(
+        key: ValueKey((controller.company.id, controller.role)),
+        read: _guidance,
+        directory: _guideDirectory,
+        resolvePath: (path) {
+          if (widget.address != null ||
+              _overlay != null ||
+              !controller.canManage ||
+              _activeSection != WorkspaceSection.overview) {
+            return null;
+          }
+          return _overview.currentState?.resolveGuidePath(path);
+        },
+        child: Column(
+          children: [
+            if (!hidden)
+              _workspaceHeader(context, refreshButton: refreshButton),
+            Expanded(
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  children: [
+                    if (error != null)
+                      _RefreshError(refreshing: _refreshing, onRetry: _refresh),
+                    Expanded(
+                      key: const ValueKey('feature-content'),
+                      child: content,
                     ),
-                  ),
-                Expanded(
-                  child: SafeArea(
-                    top: false,
-                    child: Column(
-                      children: [
-                        if (error != null)
-                          _RefreshError(
-                            refreshing: _refreshing,
-                            onRetry: _refresh,
-                          ),
-                        Expanded(
-                          key: const ValueKey('feature-content'),
-                          child: content,
-                        ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 }
@@ -1194,7 +1079,6 @@ class _WorkspacePicker<T> extends StatefulWidget {
   const _WorkspacePicker({
     required this.heading,
     required this.searchLabel,
-    this.emptyAction,
     required this.emptyLabel,
     required this.codeLabel,
     required this.current,
@@ -1203,7 +1087,6 @@ class _WorkspacePicker<T> extends StatefulWidget {
     required this.code,
     required this.load,
   });
-  final Widget? emptyAction;
   final String heading, searchLabel, emptyLabel, codeLabel;
   final String? current;
   final String Function(T) id, title, code;
@@ -1332,8 +1215,6 @@ class _WorkspacePickerState<T> extends State<_WorkspacePicker<T>> {
                 EmptyNotice(
                   _query.trim().isEmpty ? widget.emptyLabel : t.ctrNoResults,
                 ),
-                if (_query.trim().isEmpty && widget.emptyAction != null)
-                  ActionFooter(actions: [widget.emptyAction!]),
               ],
               if (page != null)
                 Flexible(

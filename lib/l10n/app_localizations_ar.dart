@@ -287,8 +287,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get connectTitle => 'إعداد الاتصال';
 
   @override
-  String get connectInstructions =>
-      'شغّل Start Agronova.command على هذا الجهاز أو أدخل إعدادات اتصال Supabase الموضحة في دليل المشروع.';
+  String get connectInstructions => 'شغّل Start Agronova.command على هذا الجهاز أو أدخل إعدادات اتصال Supabase الموضحة في دليل المشروع.';
 
   @override
   String get workspaceUnavailable => 'تعذّر فتح مساحة العمل';
@@ -297,8 +296,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get waitingForAccess => 'بانتظار صلاحية الدخول';
 
   @override
-  String get waitingHelp =>
-      'اطلب من مسؤول الشركة إضافة بريدك المؤكد إلى سجل الموظفين.';
+  String get waitingHelp => 'اطلب من مسؤول الشركة إضافة بريدك المؤكد إلى سجل الموظفين.';
 
   @override
   String get retry => 'إعادة المحاولة';
@@ -346,12 +344,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get rateLimit => 'انتظر قليلاً قبل إعادة المحاولة.';
 
   @override
-  String get forbidden =>
-      'تغيّرت صلاحياتك. حدّث الصفحة للتحقق من الصلاحية الحالية.';
+  String get forbidden => 'تغيّرت صلاحياتك. حدّث الصفحة للتحقق من الصلاحية الحالية.';
 
   @override
-  String get duplicate =>
-      'هذا الرقم أو الرمز أو البريد مسجّل بالفعل. راجع السجل الموجود.';
+  String get duplicate => 'هذا الرقم أو الرمز أو البريد مسجّل بالفعل. راجع السجل الموجود.';
 
   @override
   String get invalidValues => 'راجع الحقول المطلوبة والتواريخ والقيم المدخلة.';
@@ -363,8 +359,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get conflict => 'عدّل شخص آخر هذا السجل. راجع التغييرات قبل الحفظ.';
 
   @override
-  String get networkFailure =>
-      'تعذّر إتمام الطلب. تحقّق من الاتصال وأعد المحاولة.';
+  String get networkFailure => 'تعذّر إتمام الطلب. تحقّق من الاتصال وأعد المحاولة.';
 
   @override
   String get sessionRefreshFailed => 'تعذّر تحديث الجلسة. تحقّق من الاتصال.';
@@ -463,8 +458,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get orgApply => 'تأكيد التغييرات';
 
   @override
-  String get orgRestoreAccess =>
-      'سيتمكن الموظف من الوصول إلى هذه الشركة مجدداً.';
+  String get orgRestoreAccess => 'سيتمكن الموظف من الوصول إلى هذه الشركة مجدداً.';
 
   @override
   String get orgRemoveAccess => 'سيتوقف وصول الموظف إلى هذه الشركة فوراً.';
@@ -509,16 +503,13 @@ class AppLocalizationsAr extends AppLocalizations {
   String get orgUnassignedRole => 'دور غير محدد';
 
   @override
-  String get orgReadPermissions =>
-      'الاطلاع على ملفات العقود وبيانات العضوية الشخصية.';
+  String get orgReadPermissions => 'الاطلاع على ملفات العقود وبيانات العضوية الشخصية.';
 
   @override
-  String get orgAdminPermissions =>
-      'إضافة الشركات وتعديل بياناتها وإدارة وصول الموظفين، والاطلاع على دليل الموظفين وإدارة عقود التركيبات.';
+  String get orgAdminPermissions => 'إضافة الشركات وتعديل بياناتها وإدارة وصول الموظفين، والاطلاع على دليل الموظفين وإدارة عقود التركيبات.';
 
   @override
-  String get orgManagerPermissions =>
-      'الاطلاع على دليل الموظفين وإدارة عقود التركيبات.';
+  String get orgManagerPermissions => 'الاطلاع على دليل الموظفين وإدارة عقود التركيبات.';
 
   @override
   String orgEditEmployeeNamed(String name) {
@@ -534,8 +525,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get orgEmployeeName => 'اسم الموظف';
 
   @override
-  String get orgWorkspaceChanged =>
-      'تغيّر الوصول إلى الشركة. أعد فتح النموذج من الشركة التي تريد تعديل بياناتها.';
+  String get orgWorkspaceChanged => 'تغيّر الوصول إلى الشركة. أعد فتح النموذج من الشركة التي تريد تعديل بياناتها.';
 
   @override
   String get orgClearSearch => 'مسح البحث';
@@ -556,9 +546,6 @@ class AppLocalizationsAr extends AppLocalizations {
   String get orgRetry => 'إعادة المحاولة';
 
   @override
-  String get scopePicker => 'اختيار عقد';
-
-  @override
   String get scopeCompany => 'مساحة الشركة';
 
   @override
@@ -568,36 +555,31 @@ class AppLocalizationsAr extends AppLocalizations {
   String get scopeInstallation => 'سير التركيبات';
 
   @override
-  String get scopeUnavailable =>
-      'تحقّق من رابط العقد أو اختر عقداً من مساحة الشركة.';
+  String get scopeUnavailable => 'تحقّق من الرابط أو افتح العقد من الإعدادات ← العقود.';
 
   @override
   String get flowSite => 'الموقع والقاعدة';
 
   @override
-  String get flowSiteNote =>
-      'حدّد نقطة التركيب والقطاع والمقاول، وتحقّق من وجود القاعدة وصلاحيتها. سجّل سبب أي عائق.';
+  String get flowSiteNote => 'حدّد نقطة التركيب والقطاع والمقاول، وتحقّق من وجود القاعدة وصلاحيتها. سجّل سبب أي عائق.';
 
   @override
   String get flowInstall => 'التجهيز والتركيب والكهرباء';
 
   @override
-  String get flowInstallNote =>
-      'لكل مرحلة تاريخ تنفيذ مستقل. بعد التركيب الميكانيكي يمكن أن يظل الجهاز في انتظار توصيل الكهرباء.';
+  String get flowInstallNote => 'لكل مرحلة تاريخ تنفيذ مستقل. بعد التركيب الميكانيكي يمكن أن يظل الجهاز في انتظار توصيل الكهرباء.';
 
   @override
   String get flowInspect => 'الفحوص والاختبارات';
 
   @override
-  String get flowInspectNote =>
-      'تابع فحوص UG وZimmatic ومستقبل مصر حسب تاريخ حدوثها، والاختبار الجاف والمائي مع المشرف والمستند.';
+  String get flowInspectNote => 'تابع فحوص UG وZimmatic ومستقبل مصر حسب تاريخ حدوثها، والاختبار الجاف والمائي مع المشرف والمستند.';
 
   @override
   String get flowAccept => 'التسليم النهائي';
 
   @override
-  String get flowAcceptNote =>
-      'يُحسب الجهاز مسلّماً بعد التحقق من محضر مستقبل مصر الموقّع ومطابقة رقم الجهاز.';
+  String get flowAcceptNote => 'يُحسب الجهاز مسلّماً بعد التحقق من محضر مستقبل مصر الموقّع ومطابقة رقم الجهاز.';
 
   @override
   String get shSettings => 'الإعدادات';
@@ -660,9 +642,6 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get shDraftContracts => 'مسودات العقود';
-
-  @override
-  String get shOpenRegister => 'عرض العقود';
 
   @override
   String get ctrStartDateFilter => 'تصفية بتاريخ البدء';

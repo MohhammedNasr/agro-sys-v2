@@ -137,6 +137,7 @@ class _Repository extends Fake implements WorkspaceRepository {
   bool failRefresh = false;
   String employeeName = 'منى حسن';
   String firstRole = 'manager';
+  bool singleCompany = false;
 
   @override
   String get userId => 'staff';
@@ -145,8 +146,8 @@ class _Repository extends Fake implements WorkspaceRepository {
     if (failRefresh) throw Exception('network unavailable');
     return [
       for (final (id, name) in [
-        ('first', 'المزارع الحديثة'),
-        ('second', 'مزارع الوادي'),
+        ('first', singleCompany ? 'AgroNova' : 'المزارع الحديثة'),
+        if (!singleCompany) ('second', 'مزارع الوادي'),
       ])
         Company.fromRow({
           'id': id,
@@ -185,7 +186,7 @@ class _Repository extends Fake implements WorkspaceRepository {
     return WorkspaceSnapshot(
       company,
       (await listEmployees(company.id)).first,
-      true,
+      companies.length > 1,
       await contractCounts(company.id),
     );
   }
@@ -894,39 +895,138 @@ void main() {
     );
   }
 
-  testWidgets('Contract switching is available in the header at both widths', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final controller = WorkspaceController(_Repository());
-    addTearDown(controller.dispose);
-    Uri? target;
-    for (final width in [1366.0, 320.0]) {
-      tester.view.physicalSize = Size(width, 740);
-      await _pumpShell(
-        tester,
-        controller,
-        textScale: width < 400 ? 2 : 1,
-        onNavigate: (uri) => target = uri,
+  testWidgets(
+    'The register opens the contract directly without a global picker',
+    (tester) async {
+      final controller = WorkspaceController(_Repository());
+      addTearDown(controller.dispose);
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      Uri? target;
+      for (final width in [1366.0, 390.0]) {
+        await tester.binding.setSurfaceSize(Size(width, 840));
+        await _pumpShell(
+          tester,
+          controller,
+          location: Uri.parse('/settings/contracts'),
+          onNavigate: (uri) => target = uri,
+        );
+        expect(find.byType(Drawer), findsNothing);
+        expect(find.byKey(const Key('sidebar-toggle')), findsNothing);
+        expect(find.byKey(const Key('contract-picker')), findsNothing);
+        final row = find.text('INS-0007-A');
+        await tester.ensureVisible(row);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(
+          target?.path,
+          '/companies/first/contracts/INS-0007-A/installation',
+        );
+        target = null;
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
+  for (final lang in ['ar', 'en']) {
+    testWidgets(
+      'Header adapts without losing controls or duplicating language ($lang)',
+      (tester) async {
+        appLanguage.value = lang;
+        addTearDown(() => appLanguage.value = 'ar');
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final controller = WorkspaceController(
+          _Repository()
+            ..employeeName =
+                'Local administrator with a very long account name',
+        );
+        addTearDown(controller.dispose);
+        final header = find.byKey(const Key('workspace-header'));
+        final language = find.byKey(const Key('switch-language'));
+        for (final (width, scale) in [
+          (1366, 1.0),
+          (790, 1.0),
+          (580, 1.0),
+          (390, 1.0),
+          (320, 2.0),
+        ]) {
+          await tester.binding.setSurfaceSize(Size(width.toDouble(), 810));
+          await _pumpShell(
+            tester,
+            controller,
+            location: Uri.parse('/settings'),
+            textScale: scale,
+            onNavigate: (_) {},
+          );
+          expect(find.byKey(const Key('contract-picker')), findsNothing);
+          expect(find.byIcon(Icons.language), findsNothing);
+          expect(
+            find.byTooltip(bi('Switch company', 'تبديل الشركة')),
+            findsOneWidget,
+          );
+          final controls = [
+            find.byKey(const Key('workspace-back')),
+            find.byType(BrandHomeButton),
+            find.descendant(
+              of: header,
+              matching: find.byIcon(Icons.auto_awesome_outlined),
+            ),
+            find.descendant(of: header, matching: find.byIcon(Icons.refresh)),
+            account,
+          ];
+          for (final control in controls) {
+            expect(control.hitTestable(), findsOneWidget);
+            expect(
+              tester.getCenter(control).dy,
+              closeTo(tester.getCenter(account).dy, 1),
+            );
+          }
+          final narrow = width < 580;
+          expect(language, narrow ? findsNothing : findsOneWidget);
+          await tester.tap(account);
+          await tester.pumpAndSettle();
+          expect(language, findsOneWidget);
+          await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+          await tester.pumpAndSettle();
+          expect(
+            tester.widget<OutlinedButton>(account).focusNode!.hasFocus,
+            isTrue,
+          );
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'A single company has one header row and a working mobile language choice',
+    (tester) async {
+      addTearDown(() => appLanguage.value = 'ar');
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final controller = WorkspaceController(
+        _Repository()..singleCompany = true,
       );
-      expect(find.byType(Drawer), findsNothing);
-      expect(find.byKey(const Key('sidebar-toggle')), findsNothing);
-      final picker = find.byKey(const Key('contract-picker'));
-      await tester.tap(picker);
+      addTearDown(controller.dispose);
+      final header = find.byKey(const Key('workspace-header'));
+      final language = find.byKey(const Key('switch-language'));
+      await tester.binding.setSurfaceSize(const Size(1366, 768));
+      await _pumpShell(tester, controller, onNavigate: (_) {});
+      expect(find.byKey(const Key('workspace-title')), findsOneWidget);
+      expect(tester.getSize(header).height, lessThanOrEqualTo(68));
+      expect(find.byTooltip('تبديل الشركة'), findsNothing);
+      expect(language, findsOneWidget);
+      await tester.binding.setSurfaceSize(const Size(390, 844));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '0007');
-      await tester.pump(const Duration(milliseconds: 350));
+      expect(tester.getSize(header).height, lessThanOrEqualTo(68));
+      expect(language, findsNothing);
+      await tester.tap(account);
       await tester.pumpAndSettle();
-      final result = find.widgetWithText(WorkspaceOption, 'INS-0007-A');
-      await tester.ensureVisible(result);
-      await tester.tap(result);
+      await tester.tap(language);
       await tester.pumpAndSettle();
-      expect(target?.pathSegments.last, 'installation');
-      target = null;
+      expect(appLanguage.value, 'en');
+      expect(settingsOption, findsNothing);
       expect(tester.takeException(), isNull);
-    }
-  });
+    },
+  );
 
   testWidgets(
     'Account menu exposes the full name, role and sign-out on a phone',

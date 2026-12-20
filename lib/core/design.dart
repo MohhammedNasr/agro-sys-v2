@@ -855,7 +855,9 @@ class BrandHomeButton extends StatelessWidget {
       return IconButton.outlined(
         tooltip: label,
         onPressed: onPressed,
-        style: light ? WorkspaceBanner.iconStyle : null,
+        style: light
+            ? WorkspaceBanner.iconStyle
+            : IconButton.styleFrom(minimumSize: const Size.square(48)),
         icon: leaf,
       );
     }
@@ -865,6 +867,7 @@ class BrandHomeButton extends StatelessWidget {
         onPressed: onPressed,
         style:
             OutlinedButton.styleFrom(
+              minimumSize: light ? null : const Size.square(48),
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               backgroundColor: Colors.transparent,
             ).copyWith(
