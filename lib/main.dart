@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart'
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await loadLanguage();
   await loadSystemArabicFont();
   LicenseRegistry.addLicense(() async* {
     for (final entry in const {
@@ -60,16 +61,21 @@ class _AgronovaAppState extends State<AgronovaApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp.router(
-    routeInformationParser: parser,
-    routerDelegate: router,
-    onGenerateTitle: (context) => context.l10n.appName,
-    locale: const Locale('ar', 'EG'),
-    supportedLocales: const [Locale('ar', 'EG')],
-    localizationsDelegates: AppLocalizations.localizationsDelegates,
-    theme: agronovaTheme(reduceMotion: MediaQuery.disableAnimationsOf(context)),
-    themeAnimationStyle: interactionMotion(context),
-    debugShowCheckedModeBanner: false,
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: appLanguage,
+    builder: (context, language, _) => MaterialApp.router(
+      routeInformationParser: parser,
+      routerDelegate: router,
+      onGenerateTitle: (context) => context.l10n.appName,
+      locale: Locale(language),
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      theme: agronovaTheme(
+        reduceMotion: MediaQuery.disableAnimationsOf(context),
+      ),
+      themeAnimationStyle: interactionMotion(context),
+      debugShowCheckedModeBanner: false,
+    ),
   );
 }
 
@@ -273,17 +279,28 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
       final address = _address;
       final section = WorkspaceSection.parse(widget.location);
       final restricted =
-          section != null && section.relation != null && !controller.canManage;
+          section != null &&
+          (section.relation != null ||
+              section == WorkspaceSection.maintenance) &&
+          !section.canOpen(controller);
       if (restricted ||
           (section == null &&
               widget.location.path.isNotEmpty &&
               (address == null || address.company != controller.company.id))) {
         return _MessageScreen(
           title: restricted
-              ? 'لا توجد صلاحية لعرض هذه الصفحة'
+              ? bi('Access restricted', 'لا توجد صلاحية لعرض هذه الصفحة')
               : context.l10n.ctrUnavailable,
-          body: restricted
-              ? 'يتطلب فتح سجلات الموقع صلاحية المدير أو مسؤول الشركة.'
+          body: section == WorkspaceSection.maintenance
+              ? bi(
+                  'Only company administrators can open Setup and Maintenance.',
+                  'يقتصر الوصول إلى الإعداد والصيانة على مسؤولي الشركة.',
+                )
+              : restricted
+              ? bi(
+                  'Site records require a manager or company administrator.',
+                  'يتطلب فتح سجلات الموقع صلاحية المدير أو مسؤول الشركة.',
+                )
               : context.l10n.scopeUnavailable,
           actions: [
             FilledButton(
@@ -409,7 +426,11 @@ class _SignInState extends State<SignInPage> {
                         alignment: AlignmentDirectional.centerStart,
                         child: Brand(),
                       ),
-                      const SizedBox(height: 28),
+                      const Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: LanguageButton(),
+                      ),
+                      const SizedBox(height: 16),
                       Semantics(
                         header: true,
                         child: Text(

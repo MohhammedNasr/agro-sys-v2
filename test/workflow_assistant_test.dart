@@ -1,0 +1,232 @@
+import 'package:agronova/core/assistant_panel.dart';
+import 'package:agronova/core/design.dart';
+import 'package:agronova/features/finance.dart';
+import 'package:agronova/l10n/l10n.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'finance_test.dart' show fixture;
+import 'projects_test.dart' as project;
+
+void main() {
+  final model = WorkflowAssistant();
+  test(
+    'Inventory guidance recognizes the Add item question in both languages',
+    () {
+      for (final q in [
+        'how to use the inventory add item',
+        'إزاي أضيف صنف للمخزون؟',
+      ]) {
+        expect(model.classify(q), GuideTopic.inventoryItem);
+      }
+      expect(
+        model.classify('how do I add a category?'),
+        GuideTopic.inventoryChoices,
+      );
+      expect(model.classify('Did my inventory item get approved?'), isNull);
+    },
+  );
+  test(
+    'Finder answers follow menu additions and removals without retaining routes',
+    () {
+      appLanguage.value = 'en';
+      final actions = <(String, String)>[('Procurement', 'Purchase orders')];
+      expect(
+        model.locate('Where is Purchase orders?', actions),
+        contains('Procurement → Purchase orders'),
+      );
+      actions.clear();
+      expect(model.locate('Where is Purchase orders?', actions), isNull);
+      actions.add(('النقدية', 'إنشاء البنوك'));
+      appLanguage.value = 'ar';
+      expect(
+        model.locate('فين إنشاء البنوك؟', actions),
+        contains('النقدية ← إنشاء البنوك'),
+      );
+      expect(model.classify('Is my contract signed?'), isNull);
+    },
+  );
+  tearDown(() => appLanguage.value = 'ar');
+  for (final lang in ['ar', 'en']) {
+    test('Assistant recognizes its reviewed questions in $lang', () {
+      appLanguage.value = lang;
+      for (final topic in GuideTopic.values) {
+        expect(model.classify(topic.question), topic, reason: topic.question);
+      }
+    });
+  }
+  test(
+    'Unknown, unsafe, ambiguous and record-specific questions get no inferred reply',
+    () {
+      appLanguage.value = 'en';
+      final snapshot = guide('AR', step: 'Known step');
+      for (final q in [
+        'Is INV-01 overdue?',
+        'approve',
+        'invoice',
+        'what is my account balance',
+        'What was posted yesterday?',
+        'delete my invoice',
+        'invoice or journal',
+        'open period and create bank account',
+        'ما هي ضريبة المشروع؟',
+        'هل تم اعتماد فاتورتي',
+        'how do i post a fraudulent journal',
+        'what are the balances of customer ١٠١؟',
+      ]) {
+        expect(model.classify(q), isNull, reason: q);
+        expect(
+          model.answer(model.classify(q), snapshot),
+          contains('can’t verify'),
+        );
+      }
+      expect(
+        model.answer(GuideTopic.next, guide('unsupported')),
+        contains('can’t verify'),
+      );
+      expect(model.classify('what step is missing?'), GuideTopic.next);
+      expect(model.classify('إزاي أسجل توقيع العقد؟'), GuideTopic.signature);
+    },
+  );
+
+  testWidgets(
+    'Live PR checks follow edits without transmitting questions or saving a form',
+    (t) async {
+      appLanguage.value = 'en';
+      await t.binding.setSurfaceSize(const Size(1536, 920));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final finance = GlobalKey<FinanceHomeState>();
+      final calls = <String>[];
+      await t.pumpWidget(
+        MaterialApp(
+          theme: agronovaTheme(reduceMotion: true, finance: true),
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: Scaffold(
+            body: GuideWorkspace(
+              read: () => finance.currentState!.guidance,
+              child: Column(
+                children: [
+                  const GuideButton(),
+                  Expanded(
+                    child: FinancePage(
+                      key: finance,
+                      company: 'Test',
+                      admin: true,
+                      request: (a, p) async {
+                        calls.add(a);
+                        if (a == 'load')
+                          return {'setup': fixture, 'version': 1};
+                        if (a == 'op_list')
+                          return <Map<String, dynamic>>[
+                            {
+                              'id': 1,
+                              'kind': 'book',
+                              'code': 'MAIN',
+                              'state': 'active',
+                              'body': {
+                                'unit': 'BU1',
+                                'description': 'Main corporate book',
+                              },
+                            },
+                          ];
+                        return <Map<String, dynamic>>[];
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f.first);
+        await t.pumpAndSettle();
+        await t.tap(f.first);
+        await t.pumpAndSettle();
+      }
+
+      await tap(find.text('Procurement'));
+      await tap(find.text('Purchase requisitions'));
+      await tap(find.text('Create · Purchase requisitions'));
+      final before = calls.toList();
+      await tap(find.byTooltip('Ask AgroNova'));
+      expect(find.text('Enter a reference.'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('Reference *')), 'TEST-PR');
+      await t.pumpAndSettle();
+      expect(find.text('Enter a reference.'), findsNothing);
+      expect(find.textContaining('Describe the requested'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('Description *')), 'Pump');
+      await t.pumpAndSettle();
+      expect(find.textContaining('positive unit price'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('Unit price *')), '37.99');
+      await t.pumpAndSettle();
+      expect(find.textContaining('Local checks passed'), findsOneWidget);
+      await t.enterText(
+        find.byKey(const ValueKey('guide-question')),
+        'Can I suggest a supplier?',
+      );
+      await tap(find.byTooltip('Send question'));
+      expect(
+        find.textContaining('You may leave it blank.', findRichText: true),
+        findsOneWidget,
+      );
+      await t.enterText(
+        find.byKey(const ValueKey('guide-question')),
+        'Is this purchase authorized?',
+      );
+      await t.testTextInput.receiveAction(TextInputAction.send);
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('can’t verify', findRichText: true),
+        findsOneWidget,
+      );
+      await tap(find.byTooltip('Close assistant'));
+      expect(calls, before);
+      expect(find.text('TEST-PR'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Project guide follows tabs and clears old answers', (t) async {
+    await project.launch(t, project.projectSample());
+    await project.tap(t, 'project-open-p');
+    await t.tap(find.byTooltip('Ask AgroNova'));
+    await t.pumpAndSettle();
+    expect(find.text('Projects · Contracts'), findsOneWidget);
+    await project.tap(t, 'project-tab-work');
+    expect(find.text('Projects · Work breakdown'), findsOneWidget);
+    expect(find.textContaining('Verifying an internal stage'), findsOneWidget);
+    expect(find.text('Projects · Contracts'), findsNothing);
+    expect(t.takeException(), isNull);
+  });
+  testWidgets(
+    'Large Arabic questions can be sent and closed on a narrow screen',
+    (t) async {
+      await project.launch(
+        t,
+        project.projectSample(),
+        language: 'ar',
+        narrow: true,
+      );
+      await t.tap(find.byTooltip('اسأل أجرونوفا'));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.byKey(const ValueKey('guide-question')),
+        'توقيع العقد',
+      );
+      await t.testTextInput.receiveAction(TextInputAction.send);
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('تسجيل التوقيع', findRichText: true),
+        findsOneWidget,
+      );
+      await t.tap(find.byTooltip('إغلاق المساعد'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('guide-question')), findsNothing);
+      expect(t.takeException(), isNull);
+    },
+  );
+}

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:agronova/core/design.dart';
 import 'package:agronova/core/workspace.dart';
 import 'package:agronova/core/workspace_route.dart';
@@ -8,12 +10,60 @@ import 'package:agronova/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:http/http.dart' as http;
+// ignore: depend_on_referenced_packages
+import 'package:http/testing.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'finance_test.dart' show fixture;
 
 const _created = '2026-11-19T09:00:00Z';
+
+class _WarehouseRepository extends _Repository {
+  final calls = <String>[];
+  @override
+  SupabaseClient get client => _client;
+  late final _client = SupabaseClient(
+    'https://example.test',
+    'test',
+    authOptions: const AuthClientOptions(autoRefreshToken: false),
+    httpClient: MockClient((request) async {
+      final action = jsonDecode(request.body)['p_action'] as String;
+      calls.add(action);
+      final result = switch (action) {
+        'load' => {'setup': fixture, 'version': 1},
+        'inv_load' => {
+          'employee': 'member-first',
+          'currency': 'EGP',
+          'scale': 2,
+          'stores': [
+            {
+              'id': 1,
+              'name': 'Main',
+              'code': 'WH',
+              'state': 'active',
+              'role': 'operator',
+              'entity': '01',
+              'bins': ['MAIN'],
+            },
+          ],
+        },
+        _ => <String, dynamic>{},
+      };
+      return http.Response.bytes(
+        utf8.encode(jsonEncode(result)),
+        200,
+        headers: {'content-type': 'application/json'},
+        request: request,
+      );
+    }),
+  );
+}
 
 class _Repository extends Fake implements WorkspaceRepository {
   bool failRefresh = false;
   String employeeName = 'منى حسن';
+  String firstRole = 'manager';
 
   @override
   String get userId => 'staff';
@@ -42,7 +92,7 @@ class _Repository extends Fake implements WorkspaceRepository {
       'user_id': userId,
       'name': employeeName,
       'email': 'staff@example.test',
-      'role': id == 'first' ? 'manager' : 'viewer',
+      'role': id == 'first' ? firstRole : 'viewer',
       'active': true,
       'version': 1,
       'created_at': _created,
@@ -146,14 +196,15 @@ Future<void> _pumpShell(
   WorkspaceController controller, {
   double textScale = 1,
   bool reduceMotion = false,
+  Uri? location,
   Future<void> Function()? onSignOut,
 }) async {
   await controller.refresh();
   await tester.pumpWidget(
     MaterialApp(
       theme: agronovaTheme(),
-      locale: const Locale('ar', 'EG'),
-      supportedLocales: const [Locale('ar', 'EG')],
+      locale: Locale(appLanguage.value),
+      supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(context).copyWith(
@@ -168,6 +219,7 @@ Future<void> _pumpShell(
           if (!controller.hasCompany) return const SizedBox.shrink();
           return WorkspaceShell(
             key: ValueKey(controller.company.id),
+            location: location,
             controller: controller,
             onSignOut: onSignOut ?? () async {},
           );
@@ -181,7 +233,10 @@ Future<void> _pumpShell(
 Future<void> _goToSettings(WidgetTester tester) async {
   final settings = find.byKey(const Key('nav-settings'));
   if (settings.evaluate().isEmpty) {
-    await tester.tap(find.byTooltip('القائمة'));
+    final toggle = find.byKey(const Key('sidebar-toggle'));
+    await tester.tap(
+      toggle.evaluate().isEmpty ? find.byTooltip('القائمة') : toggle,
+    );
     await tester.pumpAndSettle();
   }
   await tester.tap(settings);
@@ -196,6 +251,329 @@ Future<void> _openSetting(WidgetTester tester, String section) async {
 }
 
 void main() {
+  testWidgets(
+    'Ask AgroNova sees the current Add item dialog and the header switches its language',
+    (t) async {
+      appLanguage.value = 'en';
+      addTearDown(() => appLanguage.value = 'ar');
+      await t.binding.setSurfaceSize(const Size(1024, 820));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final repo = _WarehouseRepository();
+      addTearDown(() => unawaited(repo.client.dispose()));
+      final controller = WorkspaceController(repo);
+      addTearDown(controller.dispose);
+      await controller.refresh();
+      await t.pumpWidget(
+        ValueListenableBuilder<String>(
+          valueListenable: appLanguage,
+          builder: (_, language, _) => MaterialApp(
+            theme: agronovaTheme(),
+            locale: Locale(language),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: WorkspaceShell(
+              controller: controller,
+              onSignOut: () async {},
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      Future<void> tap(Finder finder) async {
+        await t.ensureVisible(finder.first);
+        await t.pumpAndSettle();
+        await t.tap(finder.first);
+        await t.pumpAndSettle();
+      }
+
+      await tap(find.byKey(const ValueKey('finance-INV')));
+      await tap(find.text('My warehouse'));
+      await tap(find.text('Add item'));
+      final before = repo.calls.toList();
+      await tap(find.byTooltip('Ask AgroNova'));
+      expect(
+        find.textContaining('SKU, Name, Category', findRichText: true),
+        findsOneWidget,
+      );
+      await t.enterText(
+        find.byKey(const ValueKey('guide-question')),
+        'how to use the inventory add item',
+      );
+      await t.testTextInput.receiveAction(TextInputAction.send);
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining('Enter a unique SKU', findRichText: true),
+        findsOneWidget,
+      );
+      await tap(find.text('What is missing?'));
+      expect(
+        find.textContaining('can’t verify', findRichText: true),
+        findsNothing,
+      );
+      await tap(find.byTooltip('Close assistant'));
+      final sku = find.byWidgetPredicate(
+        (w) => w is TextField && w.decoration?.labelText == 'SKU *',
+      );
+      await t.enterText(sku, 'ITEM-01');
+      await t.pumpAndSettle();
+      await tap(find.byKey(const ValueKey('switch-language')));
+      expect(appLanguage.value, 'ar');
+      expect(find.text('ITEM-01'), findsOneWidget);
+      expect(find.text('رمز الصنف *'), findsOneWidget);
+      expect(find.text('English'), findsOneWidget);
+      await tap(find.byTooltip('اسأل أجرونوفا'));
+      expect(
+        find.textContaining('الاسم، الفئة', findRichText: true),
+        findsOneWidget,
+      );
+      await tap(find.byTooltip('إغلاق المساعد'));
+      await tap(find.text('إلغاء'));
+      expect(repo.calls, before);
+      expect(t.takeException(), isNull);
+    },
+  );
+  final account = find.byKey(const Key('account-menu'));
+  final adminOption = find.byKey(const Key('account-maintenance'));
+  final maintenance = find.byKey(const Key('maintenance-title'));
+  testWidgets(
+    'Home exposes a read-only assistant that survives module changes',
+    (t) async {
+      appLanguage.value = 'en';
+      addTearDown(() => appLanguage.value = 'ar');
+      await t.binding.setSurfaceSize(const Size(1480, 900));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      final controller = WorkspaceController(_Repository());
+      addTearDown(controller.dispose);
+      await _pumpShell(t, controller);
+      await t.tap(find.text('Ask AgroNova'));
+      await t.pumpAndSettle();
+      expect(find.text('Home · GL'), findsOneWidget);
+      await t.enterText(
+        find.byKey(const ValueKey('guide-question')),
+        'Where is Purchase orders?',
+      );
+      await t.testTextInput.receiveAction(TextInputAction.send);
+      await t.pumpAndSettle();
+      expect(
+        find.textContaining(
+          'Procurement → Purchase orders',
+          findRichText: true,
+        ),
+        findsOneWidget,
+      );
+      await t.tap(find.text('AP'));
+      await t.pumpAndSettle();
+      expect(find.text('Home · AP'), findsOneWidget);
+      await t.tap(find.byTooltip('Close assistant'));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  for (final language in ['en', 'ar']) {
+    testWidgets(
+      'Top-right account menu opens admin setup and returns to Home ($language)',
+      (tester) async {
+        appLanguage.value = language;
+        addTearDown(() => appLanguage.value = 'ar');
+        await tester.binding.setSurfaceSize(const Size(1366, 840));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final repo = _Repository()..firstRole = 'admin';
+        final controller = WorkspaceController(repo);
+        addTearDown(controller.dispose);
+        await _pumpShell(tester, controller);
+        expect(tester.getRect(account).right, greaterThan(1330));
+        expect(tester.getRect(account).top, lessThan(24));
+        expect(
+          find.descendant(of: account, matching: find.text(repo.employeeName)),
+          findsOneWidget,
+        );
+        await tester.tap(account);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: adminOption,
+            matching: find.text(
+              bi('Setup and Maintenance', 'الإعداد والصيانة'),
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<WorkspaceOption>(adminOption).focusNode!.hasFocus,
+          isTrue,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        expect(adminOption, findsNothing);
+        expect(
+          tester.widget<OutlinedButton>(account).focusNode!.hasFocus,
+          isTrue,
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        await tester.tap(adminOption);
+        await tester.pumpAndSettle();
+        expect(maintenance, findsOneWidget);
+        expect(
+          find.text(bi('Accounting periods', 'الفترات المحاسبية')),
+          findsOneWidget,
+        );
+        final company = tester.element(maintenance).l10n.shCompany;
+        await tester.tap(find.widgetWithText(WorkspaceOption, company));
+        await tester.pumpAndSettle();
+        expect(maintenance, findsNothing);
+        await tester.tap(find.byKey(const Key('settings-back')));
+        await tester.pumpAndSettle();
+        expect(maintenance, findsOneWidget);
+        await tester.tap(find.text(bi('Back to Home', 'العودة إلى الرئيسية')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('finance-CM')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'Deep links, company changes and role revocation enforce admin access',
+    (tester) async {
+      final repo = _Repository();
+      final controller = WorkspaceController(repo);
+      addTearDown(controller.dispose);
+      final url = Uri.parse('/setup-and-maintenance');
+      expect(WorkspaceSection.parse(url), WorkspaceSection.maintenance);
+      await _pumpShell(tester, controller, location: url);
+      expect(maintenance, findsNothing);
+      await tester.tap(account);
+      await tester.pumpAndSettle();
+      expect(adminOption, findsNothing);
+      expect(find.byKey(const Key('account-settings')), findsOneWidget);
+      repo.firstRole = 'admin';
+      await controller.refresh();
+      await tester.pumpAndSettle();
+      expect(maintenance, findsOneWidget);
+      await tester.tap(account);
+      await tester.pumpAndSettle();
+      expect(adminOption, findsOneWidget);
+      repo.firstRole = 'manager';
+      await controller.refresh();
+      await tester.pumpAndSettle();
+      expect(adminOption, findsNothing);
+      expect(maintenance, findsNothing);
+      repo.firstRole = 'admin';
+      await controller.refresh();
+      await tester.pumpAndSettle();
+      expect(maintenance, findsOneWidget);
+      await controller.selectCompany('second');
+      await tester.pumpAndSettle();
+      expect(controller.role, 'viewer');
+      expect(maintenance, findsNothing);
+      await tester.tap(account);
+      await tester.pumpAndSettle();
+      expect(adminOption, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Account and setup remain usable at 320px with large text', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repo = _Repository()
+      ..firstRole = 'admin'
+      ..employeeName = 'نصر عبد الرحمن أحمد';
+    final controller = WorkspaceController(repo);
+    addTearDown(controller.dispose);
+    await _pumpShell(tester, controller, textScale: 2, reduceMotion: true);
+    await tester.tap(account);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(adminOption);
+    await tester.tap(adminOption);
+    await tester.pumpAndSettle();
+    expect(maintenance, findsOneWidget);
+    await tester.tap(account);
+    await tester.pumpAndSettle();
+    final settings = find.byKey(const Key('account-settings'));
+    await tester.ensureVisible(settings);
+    await tester.tap(settings);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('settings-company')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final language in ['en', 'ar']) {
+    testWidgets(
+      'AgroNova opens Home from a register or the narrow header ($language)',
+      (tester) async {
+        appLanguage.value = language;
+        addTearDown(() => appLanguage.value = 'ar');
+        await tester.binding.setSurfaceSize(const Size(1366, 820));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        final controller = WorkspaceController(_Repository());
+        addTearDown(controller.dispose);
+        await _pumpShell(tester, controller);
+        await tester.tap(find.byKey(const ValueKey('finance-AP')));
+        await tester.pumpAndSettle();
+        await _goToSettings(tester);
+        await _openSetting(tester, 'contracts');
+        await tester.tap(find.text('AgroNova'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ContractsPage), findsNothing);
+        expect(find.text(ui('الموردون ومواقعهم')), findsOneWidget);
+        await _goToSettings(tester);
+        await _openSetting(tester, 'company');
+        await tester.tap(
+          find.descendant(
+            of: find.byType(BrandHomeButton),
+            matching: find.byIcon(Icons.eco_rounded),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('finance-AR')), findsOneWidget);
+        await _goToSettings(tester);
+        await tester.binding.setSurfaceSize(const Size(320, 760));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(BrandHomeButton));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('finance-AP')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'Sidebar starts closed and its toggle preserves the active page and keyboard focus',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1400, 920));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final controller = WorkspaceController(_Repository());
+      addTearDown(controller.dispose);
+      await _pumpShell(tester, controller);
+      final toggle = find.byKey(const Key('sidebar-toggle'));
+      final side = find.byKey(const Key('nav-settings'));
+      final content = find.byKey(const Key('feature-content'));
+      final width = tester.getSize(content).width;
+      await tester.tap(find.byKey(const Key('finance-CM')));
+      await tester.pumpAndSettle();
+      expect(find.text('إنشاء البنوك'), findsOneWidget);
+      expect(side, findsNothing);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(side, findsOneWidget);
+      expect(find.text('إنشاء البنوك'), findsOneWidget);
+      expect(tester.getSize(content).width, lessThan(width));
+      expect(tester.widget<IconButton>(toggle).focusNode!.hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(side, findsNothing);
+      expect(find.text('إنشاء البنوك'), findsOneWidget);
+      expect(tester.getSize(content).width, width);
+      expect(tester.widget<IconButton>(toggle).focusNode!.hasFocus, isTrue);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'Account identity and sign-out stay distinct in the sidebar and the enlarged drawer',
     (tester) async {
@@ -213,6 +591,8 @@ void main() {
 
         await tester.binding.setSurfaceSize(const Size(1366, 768));
         await _pumpShell(tester, controller, onSignOut: signOut);
+        await tester.tap(find.byKey(const Key('sidebar-toggle')));
+        await tester.pumpAndSettle();
         final identity = find.bySemanticsLabel('$name، مدير');
         final exit = find.widgetWithText(TextButton, 'تسجيل الخروج');
         expect(identity, findsOneWidget);
@@ -254,7 +634,12 @@ void main() {
       );
       addTearDown(controller.dispose);
       await _pumpShell(tester, controller);
-      final nameText = find.text(name);
+      await tester.tap(find.byKey(const Key('sidebar-toggle')));
+      await tester.pumpAndSettle();
+      final nameText = find.descendant(
+        of: find.byTooltip(name),
+        matching: find.text(name),
+      );
       final label = tester.widget<Text>(nameText);
       expect(label.maxLines, 1);
       expect(label.softWrap, false);
@@ -269,6 +654,33 @@ void main() {
   );
 
   testWidgets(
+    'Workspace back returns to the previous section with the sidebar closed',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final controller = WorkspaceController(_Repository());
+      addTearDown(controller.dispose);
+      await _pumpShell(tester, controller);
+      final back = find.byKey(const ValueKey('workspace-back'));
+      final toggle = find.byKey(const ValueKey('sidebar-toggle'));
+      expect(back, findsNothing);
+      await _goToSettings(tester);
+      await tester.tap(find.byKey(const ValueKey('nav-attendance')));
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('settings-company')), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('finance-AR')), findsOneWidget);
+      expect(back, findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'Daily attendance opens directly and site workers have their own register',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1366, 768));
@@ -276,6 +688,8 @@ void main() {
       final controller = WorkspaceController(_Repository());
       addTearDown(controller.dispose);
       await _pumpShell(tester, controller);
+      await tester.tap(find.byKey(const Key('sidebar-toggle')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('nav-attendance')));
       await tester.pumpAndSettle();
       expect(
@@ -305,77 +719,102 @@ void main() {
     },
   );
 
-  testWidgets('Executive counts open their scoped registers', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(1366, 768));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final controller = WorkspaceController(_Repository());
-    addTearDown(controller.dispose);
-    await _pumpShell(tester, controller);
+  testWidgets(
+    'Home tabs switch tasks and Projects opens scoped contract registers',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1366, 768));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final controller = WorkspaceController(_Repository());
+      addTearDown(controller.dispose);
+      await _pumpShell(tester, controller);
 
-    expect(find.byKey(const Key('nav-contracts')), findsNothing);
-    expect(find.byKey(const Key('nav-company')), findsNothing);
-    expect(find.text('آخر تحديث'), findsOneWidget);
-    await _goToSettings(tester);
-    for (final section in [
-      'contracts',
-      'company',
-      'employees',
-      'permissions',
-    ]) {
-      expect(find.byKey(ValueKey('settings-$section')), findsOneWidget);
-    }
-    await _openSetting(tester, 'contracts');
-    expect(find.byType(ContractsPage), findsOneWidget);
-    expect(find.text('INS-0007-A'), findsOneWidget);
-    expect(find.text('INS-0006-B'), findsOneWidget);
-    final back = find.byKey(const Key('settings-back'));
-    final pane = find.byKey(const Key('feature-content'));
-    expect(
-      tester.getRect(back).top - tester.getRect(pane).top,
-      greaterThanOrEqualTo(16),
-    );
-    expect(
-      tester.getRect(pane).right - tester.getRect(back).right,
-      greaterThanOrEqualTo(18),
-    );
+      expect(find.byKey(const Key('nav-contracts')), findsNothing);
+      expect(find.byKey(const Key('nav-company')), findsNothing);
+      expect(find.text('آخر تحديث'), findsNothing);
+      expect(find.text('الملخص التنفيذي'), findsNothing);
+      expect(find.text('إنشاء قيد يدوي'), findsOneWidget);
+      expect(
+        Theme.of(
+          tester.element(find.text('إنشاء قيد يدوي')),
+        ).colorScheme.primary,
+        financeOlive,
+      );
+      await tester.tap(find.text('AP'));
+      await tester.pumpAndSettle();
+      expect(find.text('الترحيل إلى دفتر الأستاذ العام'), findsOneWidget);
+      expect(find.text('إنشاء قيد يدوي'), findsNothing);
+      await _goToSettings(tester);
+      for (final section in [
+        'contracts',
+        'company',
+        'employees',
+        'permissions',
+      ]) {
+        expect(find.byKey(ValueKey('settings-$section')), findsOneWidget);
+      }
+      await _openSetting(tester, 'contracts');
+      expect(find.byType(ContractsPage), findsOneWidget);
+      expect(
+        Theme.of(
+          tester.element(find.byType(ContractsPage)),
+        ).colorScheme.primary,
+        financeOlive,
+      );
+      expect(find.byKey(const Key('account-menu')), findsOneWidget);
+      expect(find.byType(LanguageButton), findsOneWidget);
+      expect(find.text('INS-0007-A'), findsOneWidget);
+      expect(find.text('INS-0006-B'), findsOneWidget);
+      final back = find.byKey(const Key('settings-back'));
+      final pane = find.byKey(const Key('feature-content'));
+      expect(
+        tester.getRect(back).top - tester.getRect(pane).top,
+        greaterThanOrEqualTo(16),
+      );
+      expect(
+        tester.getRect(pane).right - tester.getRect(back).right,
+        greaterThanOrEqualTo(18),
+      );
 
-    final search = find.byType(TextField);
-    await tester.enterText(search, 'INS-0007');
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('settings-back')));
-    await tester.pumpAndSettle();
-    await _openSetting(tester, 'company');
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    final companyLink = tester.widget<ListTile>(
-      find.byKey(const Key('settings-company')),
-    );
-    expect(companyLink.focusNode!.hasFocus, isTrue);
-    await _openSetting(tester, 'contracts');
-    expect(find.text('INS-0007'), findsOneWidget);
-    expect(find.text('INS-0006-B'), findsNothing);
+      final search = find.byType(TextField);
+      await tester.enterText(search, 'INS-0007');
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settings-back')));
+      await tester.pumpAndSettle();
+      await _openSetting(tester, 'company');
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      final companyLink = tester.widget<ListTile>(
+        find.byKey(const Key('settings-company')),
+      );
+      expect(companyLink.focusNode!.hasFocus, isTrue);
+      await _openSetting(tester, 'contracts');
+      expect(find.text('INS-0007'), findsOneWidget);
+      expect(find.text('INS-0006-B'), findsNothing);
 
-    final overviewNav = find.byKey(const Key('nav-overview'));
-    await tester.tap(overviewNav);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('آخر تحديث'), findsOneWidget);
-    await tester.tap(find.text('العقود النشطة'));
-    await tester.pumpAndSettle();
-    expect(find.text('INS-0007-A'), findsOneWidget);
-    expect(find.text('INS-0006-B'), findsNothing);
+      final overviewNav = find.byKey(const Key('nav-overview'));
+      await tester.tap(overviewNav);
+      await tester.pumpAndSettle();
+      expect(find.text('الفواتير'), findsOneWidget);
+      await tester.tap(find.text('المشروعات'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('العقود النشطة'));
+      await tester.pumpAndSettle();
+      expect(find.text('INS-0007-A'), findsOneWidget);
+      expect(find.text('INS-0006-B'), findsNothing);
 
-    await tester.tap(overviewNav);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('مسودات العقود'));
-    await tester.pumpAndSettle();
-    expect(find.text('INS-0006-B'), findsOneWidget);
-    expect(find.text('INS-0007-A'), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
+      await tester.tap(find.text('العودة إلى الرئيسية'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('مسودات العقود'));
+      await tester.pumpAndSettle();
+      expect(find.text('INS-0006-B'), findsOneWidget);
+      expect(find.text('INS-0007-A'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
-    'Overview separates report context and counts on a narrow phone with large type',
+    'Home tabs and actions remain accessible on a narrow phone with large type',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(320, 720));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -387,16 +826,23 @@ void main() {
       await tester.tap(find.byKey(const Key('nav-overview')));
       await tester.pumpAndSettle();
 
-      final title = tester.getRect(find.text('الملخص التنفيذي'));
-      final period = tester.getRect(find.text('الفترة'));
-      final periodValue = tester.getRect(find.text('كل التواريخ'));
-      final updated = tester.getRect(find.text('آخر تحديث'));
-      expect(period.top, greaterThan(title.bottom));
-      expect(periodValue.top, greaterThanOrEqualTo(period.bottom));
-      expect(updated.top, greaterThan(periodValue.bottom));
+      expect(find.text('الملخص التنفيذي'), findsNothing);
+      expect(find.text('إنشاء قيد يدوي'), findsOneWidget);
+      for (final module in ['AR', 'AP', 'FA', 'CM', 'المشروعات']) {
+        await tester.tap(find.byTooltip('الوحدة التالية'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(ValueKey('finance-$module')), findsOneWidget);
+      }
       final active = tester.getRect(find.text('العقود النشطة'));
       final draft = tester.getRect(find.text('مسودات العقود'));
       expect(draft.top, greaterThan(active.bottom));
+      await tester.tap(find.byTooltip('الوحدة السابقة'));
+      await tester.pumpAndSettle();
+      expect(find.text('إنشاء البنوك'), findsOneWidget);
+      expect(find.text('كشوف البنك والمطابقة البنكية'), findsOneWidget);
+      expect(find.text('الأرصدة النقدية'), findsNothing);
+      expect(find.text('حركات النقدية'), findsNothing);
+      expect(find.text('إنشاء قيد إيداع'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

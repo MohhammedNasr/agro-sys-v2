@@ -283,7 +283,7 @@ class _IntakeBodyState extends State<_IntakeBody> {
                               Semantics(
                                 header: true,
                                 child: Text(
-                                  _intakeStages[i].title,
+                                  ui(_intakeStages[i].title),
                                   style: Theme.of(context).textTheme.titleLarge,
                                 ),
                               ),
@@ -441,16 +441,18 @@ class _IntakeCertificateState extends State<_IntakeCertificate> {
             : pick,
         icon: const Icon(Icons.attach_file),
         label: Text(
-          widget.metadata.isEmpty
-              ? 'إرفاق شهادة COICO الموقّعة'
-              : widget.attached
-              ? _value(widget.metadata['filename'])
-              : 'إعادة اختيار ${widget.metadata['filename']}',
+          ui(
+            widget.metadata.isEmpty
+                ? 'إرفاق شهادة COICO الموقّعة'
+                : widget.attached
+                ? _value(widget.metadata['filename'])
+                : 'إعادة اختيار ${widget.metadata['filename']}',
+          ),
         ),
       ),
       if (widget.metadata.isNotEmpty) ...[
         Text(
-          'النقاط المشمولة: البيفوت الحالي',
+          ui('النقاط المشمولة: البيفوت الحالي'),
           style: Theme.of(context).textTheme.labelLarge,
         ),
         if (widget.editable)
@@ -488,12 +490,12 @@ class _IntakeCertificateState extends State<_IntakeCertificate> {
               search('');
               widget.onChange(null, null);
             },
-            child: const Text('إزالة الشهادة'),
+            child: Text(ui('إزالة الشهادة')),
           ),
       ],
       if (_error != null)
         Text(
-          _error!,
+          ui(_error!),
           style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
     ],

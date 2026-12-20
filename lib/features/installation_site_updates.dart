@@ -132,11 +132,11 @@ class _SiteUpdatesState extends State<_SiteUpdates> {
       actions: [
         FilledButton(
           onPressed: _busy ? null : _openPivot,
-          child: Text(_busy ? 'جارٍ فتح النقطة' : 'فتح النقطة للتحديث'),
+          child: Text(ui(_busy ? 'جارٍ فتح النقطة' : 'فتح النقطة للتحديث')),
         ),
         OutlinedButton(
           onPressed: _busy ? null : _close,
-          child: const Text('إنهاء'),
+          child: Text(ui('إنهاء')),
         ),
       ],
       children: [
@@ -145,14 +145,16 @@ class _SiteUpdatesState extends State<_SiteUpdates> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Semantics(
               liveRegion: true,
-              child: Text('التحديثات المحفوظة: ${_number(context, _saved)}'),
+              child: Text(
+                ui('التحديثات المحفوظة: ${_number(context, _saved)}'),
+              ),
             ),
           ),
         if (_error case final error?)
           Semantics(
             liveRegion: true,
             child: Text(
-              error,
+              ui(error),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),

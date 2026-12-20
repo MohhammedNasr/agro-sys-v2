@@ -47,8 +47,9 @@ class CaravanInterior extends StatelessWidget {
       );
       return Semantics(
         image: true,
-        label:
-            'مخطط داخلي توضيحي، ${caravanUses[unit['use_kind']]}، السراير ${capacity ?? 'غير مسجلة'}، الحمامات ${unit['bathrooms'] ?? 'غير مسجلة'}',
+        label: uiOpt(
+          'مخطط داخلي توضيحي، ${caravanUses[unit['use_kind']]}، السراير ${capacity ?? 'غير مسجلة'}، الحمامات ${unit['bathrooms'] ?? 'غير مسجلة'}',
+        ),
         child: DecoratedBox(
           decoration: BoxDecoration(
             color: const Color(0xfff5f8f6),

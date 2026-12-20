@@ -222,10 +222,10 @@ class _UploadState extends State<_Upload> {
             OutlinedButton.icon(
               onPressed: sending ? null : choose,
               icon: const Icon(Icons.attach_file),
-              label: Text(file?.name ?? 'اختيار ملف PDF أو صورة'),
+              label: Text(ui(file?.name ?? 'اختيار ملف PDF أو صورة')),
             ),
             Text(
-              'النقاط المشمولة (${selected.length})',
+              ui('النقاط المشمولة (${selected.length})'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             Wrap(
@@ -247,8 +247,8 @@ class _UploadState extends State<_Upload> {
             TextField(
               enabled: !sending,
               onChanged: (text) => search(text, 0),
-              decoration: const InputDecoration(
-                labelText: 'إضافة نقطة بالكود أو السيريال',
+              decoration: InputDecoration(
+                labelText: uiOpt('إضافة نقطة بالكود أو السيريال'),
                 prefixIcon: Icon(Icons.search),
               ),
             ),
@@ -257,7 +257,7 @@ class _UploadState extends State<_Upload> {
                 !searching &&
                 rows.isEmpty &&
                 searchError.isEmpty)
-              const Text('لا توجد نقطة مطابقة لها تاريخ محضر'),
+              Text(ui('لا توجد نقطة مطابقة لها تاريخ محضر')),
             for (final row in rows)
               OutlinedButton.icon(
                 onPressed: sending
@@ -283,7 +283,7 @@ class _UploadState extends State<_Upload> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton(
-                    tooltip: 'السابق',
+                    tooltip: uiOpt('السابق'),
                     onPressed: offset > 0
                         ? () => search(query, offset - 8)
                         : null,
@@ -291,7 +291,7 @@ class _UploadState extends State<_Upload> {
                   ),
                   Text('${offset ~/ 8 + 1} / ${(total + 7) ~/ 8}'),
                   IconButton(
-                    tooltip: 'التالي',
+                    tooltip: uiOpt('التالي'),
                     onPressed: offset + 8 < total
                         ? () => search(query, offset + 8)
                         : null,
@@ -301,7 +301,7 @@ class _UploadState extends State<_Upload> {
               ),
             if (error.isNotEmpty)
               Text(
-                error,
+                ui(error),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
           ],
@@ -313,11 +313,13 @@ class _UploadState extends State<_Upload> {
         onPressed: sending || file == null || selected.isEmpty ? null : submit,
         icon: const Icon(Icons.upload_file),
         label: Text(
-          sending
-              ? 'جارٍ الحفظ…'
-              : widget.coico
-              ? 'تأكيد استلام الشهادة'
-              : 'حفظ المحضر',
+          ui(
+            sending
+                ? 'جارٍ الحفظ…'
+                : widget.coico
+                ? 'تأكيد استلام الشهادة'
+                : 'حفظ المحضر',
+          ),
         ),
       ),
     ],

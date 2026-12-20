@@ -1,8 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'workspace.dart';
 
 enum WorkspaceSection {
   overview('/'),
+  maintenance('/setup-and-maintenance'),
+  finance('/finance'),
   settings('/settings'),
   contracts('/settings/contracts'),
   company('/settings/company'),
@@ -19,9 +22,13 @@ enum WorkspaceSection {
   const WorkspaceSection(this.path, [this.relation, this.registerTitle]);
   final String path;
   final String? relation, registerTitle;
-  bool get managerOnly => this == overview || relation != null;
+  bool get managerOnly =>
+      this == overview || this == finance || relation != null;
+  bool canOpen(WorkspaceController controller) => this == maintenance
+      ? controller.canAdmin
+      : !managerOnly || controller.canManage;
   WorkspaceSection? get parent => switch (this) {
-    overview || settings || attendance => null,
+    overview || settings || attendance || finance || maintenance => null,
     attendanceHistory => attendance,
     residents || matches => housing,
     _ => settings,

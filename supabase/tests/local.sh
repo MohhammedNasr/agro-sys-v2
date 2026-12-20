@@ -64,6 +64,15 @@ if [[ $(<"$test_dir/rebootstrap.log") != *'Bootstrap is only for the first one'*
   exit 1
 fi
 
+"${db[@]}" -f "$supabase_dir/tests/finance.sql"
+"${db[@]}" -f "$supabase_dir/tests/ap_fx.sql"
+"${db[@]}" -f "$supabase_dir/tests/asset_books.sql"
+"${db[@]}" -f "$supabase_dir/tests/asset_integrity.sql"
+"${db[@]}" -f "$supabase_dir/tests/projects.sql"
+"${db[@]}" -f "$supabase_dir/tests/project_draft_links.sql"
+"${db[@]}" -f "$supabase_dir/tests/project_finance.sql"
+"${db[@]}" -f "$supabase_dir/tests/project_planning.sql"
+"${db[@]}" -f "$supabase_dir/tests/ppm.sql"
 "${db[@]}" -f "$supabase_dir/tests/phase_1.sql"
 "${db[@]}" -f "$supabase_dir/tests/contract_register.sql"
 "${db[@]}" -f "$supabase_dir/tests/workspace_pages.sql"

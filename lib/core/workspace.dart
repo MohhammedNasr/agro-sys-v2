@@ -151,7 +151,7 @@ class WorkspaceRepository {
     final index = page < 0 ? 0 : page;
     try {
       final result = await fetch(index);
-      if (index > 0 && result.records.isEmpty) return fetch(0);
+      if (index > 0 && result.records.isEmpty) return await fetch(0);
       return result;
     } on PostgrestException catch (error) {
       // A concurrent change can remove the requested page.

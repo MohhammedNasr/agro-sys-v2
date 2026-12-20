@@ -261,7 +261,7 @@ class _WorkforceState extends State<SiteWorkforcePage>
       if (mounted && id == generation) {
         if (result.isEmpty && page > 0) {
           page = 0;
-          return _load();
+          return await _load();
         }
         setState(() {
           rows = result.take(20).toList();
@@ -555,7 +555,7 @@ class _WorkforceState extends State<SiteWorkforcePage>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('الصلاحية ١٥ دقيقة. أدخل الرمز على جهاز الموقع.'),
+              Text(ui('الصلاحية ١٥ دقيقة. أدخل الرمز على جهاز الموقع.')),
               const SizedBox(height: 12),
               SelectableText(
                 value,
@@ -572,7 +572,7 @@ class _WorkforceState extends State<SiteWorkforcePage>
               if (ctx.mounted) showFeedback(ctx, 'تم نسخ الرمز');
             },
             icon: const Icon(Icons.copy),
-            label: const Text('نسخ الرمز'),
+            label: Text(ui('نسخ الرمز')),
           ),
         ],
       ),
@@ -1166,8 +1166,12 @@ class _WorkforceState extends State<SiteWorkforcePage>
   }) {
     final glyph = Icon(icon, size: 18);
     return primary
-        ? FilledButton.icon(onPressed: fn, icon: glyph, label: Text(text))
-        : OutlinedButton.icon(onPressed: fn, icon: glyph, label: Text(text));
+        ? FilledButton.icon(onPressed: fn, icon: glyph, label: Text(ui(text)))
+        : OutlinedButton.icon(
+            onPressed: fn,
+            icon: glyph,
+            label: Text(ui(text)),
+          );
   }
 
   @override
@@ -1186,7 +1190,7 @@ class _WorkforceState extends State<SiteWorkforcePage>
               container: true,
               headingLevel: 1,
               child: Text(
-                widget.section.registerTitle!,
+                ui(widget.section.registerTitle!),
                 style: theme.textTheme.headlineMedium,
               ),
             ),
@@ -1223,7 +1227,9 @@ class _WorkforceState extends State<SiteWorkforcePage>
               alignment: AlignmentDirectional.centerStart,
               child: InputChip(
                 label: Text(
-                  "${table == 'wf_unmatched' ? 'مطابقة الكشف' : 'المقيمون'} · ${currentUnit!['name']}",
+                  ui(
+                    "${table == 'wf_unmatched' ? 'مطابقة الكشف' : 'المقيمون'} · ${currentUnit!['name']}",
+                  ),
                 ),
                 onDeleted: () => _open(widget.section),
               ),
@@ -1238,8 +1244,8 @@ class _WorkforceState extends State<SiteWorkforcePage>
                 width: 255,
                 child: TextField(
                   controller: searchBox,
-                  decoration: const InputDecoration(
-                    labelText: 'بحث في السجل',
+                  decoration: InputDecoration(
+                    labelText: uiOpt('بحث في السجل'),
                     prefixIcon: Icon(Icons.search),
                   ),
                   onChanged: (v) {
@@ -1339,7 +1345,7 @@ class _WorkforceState extends State<SiteWorkforcePage>
                       page = 0;
                       _load();
                     },
-                    child: const Text('مسح الفترة'),
+                    child: Text(ui('مسح الفترة')),
                   ),
               ],
               if (table == 'wf_devices') ...[
@@ -1352,7 +1358,7 @@ class _WorkforceState extends State<SiteWorkforcePage>
                 _button('فتح محطة الحضور', Icons.open_in_new, _openKiosk),
               ],
               IconButton(
-                tooltip: 'تحديث السجل',
+                tooltip: uiOpt('تحديث السجل'),
                 onPressed: _load,
                 icon: const Icon(Icons.refresh),
               ),
@@ -1392,13 +1398,13 @@ class _WorkforceState extends State<SiteWorkforcePage>
                           columns: [
                             DataColumn(
                               label: Text(
-                                table == 'wf_homes' ? 'المخطط' : 'إجراءات',
+                                ui(table == 'wf_homes' ? 'المخطط' : 'إجراءات'),
                               ),
                             ),
                             for (final h in _headers)
                               DataColumn(
                                 label: Text(
-                                  h,
+                                  ui(h),
                                   style: theme.textTheme.titleSmall,
                                 ),
                               ),
@@ -1414,9 +1420,11 @@ class _WorkforceState extends State<SiteWorkforcePage>
                                     _choices(r).isEmpty
                                         ? const SizedBox.shrink()
                                         : CompactIconAction(
-                                            tooltip: table == 'wf_homes'
-                                                ? 'مخطط ${r['name']}'
-                                                : 'إجراءات ${r['source_name'] ?? r['name']}',
+                                            tooltip: uiOpt(
+                                              table == 'wf_homes'
+                                                  ? 'مخطط ${r['name']}'
+                                                  : 'إجراءات ${r['source_name'] ?? r['name']}',
+                                            ),
                                             onPressed: () => _actions(r),
                                             icon: table == 'wf_homes'
                                                 ? Icons.map_outlined
@@ -1451,9 +1459,9 @@ class _WorkforceState extends State<SiteWorkforcePage>
                     ),
             ),
           if (!loading && problem == null && rows.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(24),
-              child: Text('لا توجد سجلات'),
+              child: Text(ui('لا توجد سجلات')),
             ),
           WorkspacePager(
             page: page,
@@ -1465,9 +1473,9 @@ class _WorkforceState extends State<SiteWorkforcePage>
             },
           ),
         ] else if (!loading && problem == null)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
-            child: Text('أضف أول موقع لتسجيل العاملين.'),
+            child: Text(ui('أضف أول موقع لتسجيل العاملين.')),
           ),
         if (loading) const LinearProgressIndicator(),
         if (problem != null)
@@ -1476,7 +1484,7 @@ class _WorkforceState extends State<SiteWorkforcePage>
                 site == null || (widget.unitId != null && currentUnit == null)
                 ? _start
                 : _load,
-            child: Text('$problem إعادة المحاولة'),
+            child: Text(ui('$problem إعادة المحاولة')),
           ),
       ],
     );
@@ -1515,7 +1523,7 @@ class _MobileRecord extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text(title, style: t.titleMedium)),
+                  Expanded(child: Text(ui(title), style: t.titleMedium)),
                   if (status != null)
                     _Badge(_states[status] ?? status!, status!),
                   if (onTap != null) const Icon(Icons.chevron_right),
@@ -1564,7 +1572,7 @@ class _Badge extends StatelessWidget {
     ),
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      child: Text(text),
+      child: Text(ui(text)),
     ),
   );
 }
@@ -1722,13 +1730,15 @@ class _EditState extends State<_Edit> {
                                 initialValue: values[f.key],
                                 isExpanded: true,
                                 barrierDismissible: false,
-                                decoration: InputDecoration(labelText: f.label),
+                                decoration: InputDecoration(
+                                  labelText: uiOpt(f.label),
+                                ),
                                 items: [
                                   popupCloseMenuItem<String>(),
                                   for (final e in f.choices!.entries)
                                     DropdownMenuItem(
                                       value: e.key,
-                                      child: Text(e.value),
+                                      child: Text(ui(e.value)),
                                     ),
                                 ],
                                 onChanged: busy
@@ -1738,7 +1748,9 @@ class _EditState extends State<_Edit> {
                             : TextFormField(
                                 controller: controls[f.key],
                                 enabled: !busy,
-                                decoration: InputDecoration(labelText: f.label),
+                                decoration: InputDecoration(
+                                  labelText: uiOpt(f.label),
+                                ),
                                 maxLength: f.key == 'reason' ? 600 : null,
                                 keyboardType: f.number
                                     ? TextInputType.number
@@ -1767,7 +1779,7 @@ class _EditState extends State<_Edit> {
                       ),
                     if (error != null)
                       Text(
-                        error!,
+                        ui(error!),
                         style: TextStyle(
                           color: Theme.of(context).colorScheme.error,
                         ),
@@ -1781,11 +1793,11 @@ class _EditState extends State<_Edit> {
           actions: [
             TextButton(
               onPressed: busy ? null : () => Navigator.pop(context),
-              child: const Text('إغلاق'),
+              child: Text(ui('إغلاق')),
             ),
             FilledButton(
               onPressed: busy || !ready ? null : _save,
-              child: Text(busy ? 'جارٍ الحفظ' : 'حفظ'),
+              child: Text(ui(busy ? 'جارٍ الحفظ' : 'حفظ')),
             ),
           ],
         ),
@@ -1859,7 +1871,7 @@ class _RecordPickerState extends State<_RecordPicker> {
       if (mounted && current == seq) {
         if (results.isEmpty && page > 0) {
           page = 0;
-          return load();
+          return await load();
         }
         setState(() {
           rows = results.take(15).toList();
@@ -1912,8 +1924,8 @@ class _RecordPickerState extends State<_RecordPicker> {
           children: [
             TextField(
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'بحث بالاسم أو الكود',
+              decoration: InputDecoration(
+                labelText: uiOpt('بحث بالاسم أو الكود'),
               ),
               onChanged: (v) {
                 final query = v.trim();
@@ -1933,7 +1945,8 @@ class _RecordPickerState extends State<_RecordPicker> {
               },
             ),
             if (busy) const LinearProgressIndicator(),
-            if (error != null) TextButton(onPressed: load, child: Text(error!)),
+            if (error != null)
+              TextButton(onPressed: load, child: Text(ui(error!))),
             Expanded(
               child: ListView(
                 children: [
@@ -2010,9 +2023,9 @@ class _DayLogState extends State<_DayLog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('الحركات')),
-              ButtonSegment(value: true, label: Text('القرارات')),
+            segments: [
+              ButtonSegment(value: false, label: Text(ui('الحركات'))),
+              ButtonSegment(value: true, label: Text(ui('القرارات'))),
             ],
             selected: {reviews},
             onSelectionChanged: (s) {
@@ -2028,25 +2041,29 @@ class _DayLogState extends State<_DayLog> {
               if (s.hasError) {
                 return TextButton(
                   onPressed: update,
-                  child: Text(_error(s.error!)),
+                  child: Text(ui(_error(s.error!))),
                 );
               }
               if (!s.hasData) return const LinearProgressIndicator();
               final rows = s.data!;
               return Column(
                 children: [
-                  if (rows.isEmpty) const Text('لا توجد سجلات'),
+                  if (rows.isEmpty) Text(ui('لا توجد سجلات')),
                   for (final r in rows.take(15))
                     ListTile(
                       title: Text(
-                        reviews
-                            ? (_states[r['status']] ?? 'قرار')
-                            : (r['direction'] == 'in' ? 'حضور' : 'انصراف'),
+                        ui(
+                          reviews
+                              ? (_states[r['status']] ?? 'قرار')
+                              : (r['direction'] == 'in' ? 'حضور' : 'انصراف'),
+                        ),
                       ),
                       subtitle: Text(
-                        reviews
-                            ? '${_localStamp(r['reviewed_at'])} · ${r['reason']}'
-                            : '${_localStamp(r['happened'])} · ${r['wf_devices']?['name'] ?? 'تسجيل يدوي'} ${r['note'] ?? ''}',
+                        ui(
+                          reviews
+                              ? '${_localStamp(r['reviewed_at'])} · ${r['reason']}'
+                              : '${_localStamp(r['happened'])} · ${r['wf_devices']?['name'] ?? 'تسجيل يدوي'} ${r['note'] ?? ''}',
+                        ),
                       ),
                     ),
                   WorkspacePager(

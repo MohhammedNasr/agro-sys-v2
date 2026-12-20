@@ -144,7 +144,7 @@ class _CaravanEditorState extends State<_CaravanEditor> {
       autofocus: key == 'name',
       textInputAction: TextInputAction.next,
       keyboardType: min != null ? TextInputType.number : TextInputType.text,
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(labelText: uiOpt(label)),
       onChanged: (_) => changed(),
       validator: (raw) {
         final v = raw?.trim() ?? '';
@@ -199,15 +199,15 @@ class _CaravanEditorState extends State<_CaravanEditor> {
                           initialValue: kind,
                           isExpanded: true,
                           barrierDismissible: false,
-                          decoration: const InputDecoration(
-                            labelText: 'نوع الاستخدام',
+                          decoration: InputDecoration(
+                            labelText: uiOpt('نوع الاستخدام'),
                           ),
                           items: [
                             popupCloseMenuItem<String>(),
                             for (final e in caravanUses.entries)
                               DropdownMenuItem(
                                 value: e.key,
-                                child: Text(e.value),
+                                child: Text(ui(e.value)),
                               ),
                           ],
                           onChanged: busy
@@ -227,11 +227,16 @@ class _CaravanEditorState extends State<_CaravanEditor> {
                           initialValue: length,
                           isExpanded: true,
                           barrierDismissible: false,
-                          decoration: const InputDecoration(labelText: 'الطول'),
+                          decoration: InputDecoration(
+                            labelText: uiOpt('الطول'),
+                          ),
                           items: [
                             popupCloseMenuItem<int>(),
                             for (final n in [6, 9, 10, 12])
-                              DropdownMenuItem(value: n, child: Text('$n م')),
+                              DropdownMenuItem(
+                                value: n,
+                                child: Text(ui('$n م')),
+                              ),
                           ],
                           validator: (v) => v == null ? 'اختر الطول' : null,
                           onChanged: busy
@@ -267,7 +272,7 @@ class _CaravanEditorState extends State<_CaravanEditor> {
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: Text(
-                                error!,
+                                ui(error!),
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
                                 ),
@@ -285,12 +290,12 @@ class _CaravanEditorState extends State<_CaravanEditor> {
             actions: [
               TextButton(
                 onPressed: busy ? null : close,
-                child: const Text('إغلاق'),
+                child: Text(ui('إغلاق')),
               ),
               FilledButton.icon(
                 onPressed: busy || !ready ? null : save,
                 icon: const Icon(Icons.check),
-                label: Text(busy ? 'جارٍ الحفظ' : 'حفظ'),
+                label: Text(ui(busy ? 'جارٍ الحفظ' : 'حفظ')),
               ),
             ],
           ),
@@ -384,19 +389,21 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
             onClose: () => Navigator.pop(ctx),
           ),
           content: Text(
-            "حذف «${u['name']}» من سجل الموقع؟ يبقى سجل الإقامات السابقة محفوظًا.",
+            ui(
+              "حذف «${u['name']}» من سجل الموقع؟ يبقى سجل الإقامات السابقة محفوظًا.",
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء'),
+              child: Text(ui('إلغاء')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(ctx).colorScheme.error,
               ),
-              child: const Text('تأكيد الحذف'),
+              child: Text(ui('تأكيد الحذف')),
             ),
           ],
         ),
@@ -460,10 +467,10 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                           if (waiting) const LinearProgressIndicator(),
                           if (snap.hasError) ...[
                             const SizedBox(height: 12),
-                            Text(_error(snap.error!)),
+                            Text(ui(_error(snap.error!))),
                             OutlinedButton(
                               onPressed: () => turn(page),
-                              child: const Text('إعادة المحاولة'),
+                              child: Text(ui('إعادة المحاولة')),
                             ),
                           ],
                           if (u != null && !snap.hasError) ...[
@@ -494,7 +501,7 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                             ),
                             const SizedBox(height: 16),
                             Text(
-                              'المخطط الداخلي',
+                              ui('المخطط الداخلي'),
                               style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: 6),
@@ -509,7 +516,9 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                               ),
                             const SizedBox(height: 5),
                             Text(
-                              'رسم توضيحي، أماكن التجهيزات والسراير تقريبية.',
+                              ui(
+                                'رسم توضيحي، أماكن التجهيزات والسراير تقريبية.',
+                              ),
                               style: Theme.of(
                                 context,
                               ).textTheme.bodySmall?.copyWith(color: mutedInk),
@@ -539,10 +548,12 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                               ],
                             ),
                             if (!live && occupied > 0)
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.only(top: 10),
                                 child: Text(
-                                  'يوجد تسكين سابق في وحدة غير سكنية. راجع المقيمين للنقل.',
+                                  ui(
+                                    'يوجد تسكين سابق في وحدة غير سكنية. راجع المقيمين للنقل.',
+                                  ),
                                   style: TextStyle(color: Color(0xff8a4716)),
                                 ),
                               ),
@@ -579,7 +590,9 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                                         ? Icons.expand_less
                                         : Icons.expand_more,
                                   ),
-                                  label: Text('أسماء قيد المطابقة ($pending)'),
+                                  label: Text(
+                                    ui('أسماء قيد المطابقة ($pending)'),
+                                  ),
                                 ),
                               ),
                               if (showPending)
@@ -591,9 +604,7 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                                         onPressed: () => setState(
                                           () => pendingNames = readPending(),
                                         ),
-                                        child: const Text(
-                                          'إعادة تحميل الأسماء',
-                                        ),
+                                        child: Text(ui('إعادة تحميل الأسماء')),
                                       );
                                     }
                                     if (!matches.hasData) {
@@ -616,7 +627,7 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                                           TextButton(
                                             onPressed: () =>
                                                 choose('pending', u),
-                                            child: const Text('عرض بقية الكشف'),
+                                            child: Text(ui('عرض بقية الكشف')),
                                           ),
                                       ],
                                     );
@@ -633,7 +644,7 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                                       ? null
                                       : () => openEditor(u, widget.edit),
                                   icon: const Icon(Icons.edit_outlined),
-                                  label: const Text('تعديل الكرفان'),
+                                  label: Text(ui('تعديل الكرفان')),
                                 ),
                                 if (live)
                                   OutlinedButton.icon(
@@ -644,26 +655,26 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                                         ? null
                                         : () => openEditor(u, widget.assign),
                                     icon: const Icon(Icons.person_add_outlined),
-                                    label: const Text('تسكين عامل هنا'),
+                                    label: Text(ui('تسكين عامل هنا')),
                                   ),
                                 if (occupied > 0)
                                   OutlinedButton(
                                     onPressed: deleting
                                         ? null
                                         : () => choose('residents', u),
-                                    child: const Text('عرض المقيمين'),
+                                    child: Text(ui('عرض المقيمين')),
                                   ),
                                 if (pending > 0)
                                   OutlinedButton(
                                     onPressed: deleting
                                         ? null
                                         : () => choose('pending', u),
-                                    child: Text('مطابقة الكشف ($pending)'),
+                                    child: Text(ui('مطابقة الكشف ($pending)')),
                                   ),
                                 OutlinedButton.icon(
                                   onPressed: deleting ? null : () => remove(u),
                                   icon: const Icon(Icons.delete_outline),
-                                  label: const Text('حذف الكرفان'),
+                                  label: Text(ui('حذف الكرفان')),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: Theme.of(
                                       context,
@@ -674,7 +685,7 @@ class _CaravanPlanState extends State<_CaravanPlanDialog> {
                             ),
                             if (error != null)
                               Text(
-                                error!,
+                                ui(error!),
                                 style: TextStyle(
                                   color: Theme.of(context).colorScheme.error,
                                 ),

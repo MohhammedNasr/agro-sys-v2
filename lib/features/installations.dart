@@ -133,6 +133,7 @@ bool _rejectedInstallationWrite(Object error) =>
 class InstallationRegister extends StatefulWidget {
   const InstallationRegister({
     super.key,
+    this.heading,
     required this.contractId,
     required this.client,
     this.followups = false,
@@ -146,6 +147,7 @@ class InstallationRegister extends StatefulWidget {
     this.onOpenDocument,
   });
 
+  final Widget? heading;
   final String contractId;
   final SupabaseClient client;
   final bool followups;
@@ -451,7 +453,7 @@ class _InstallationRegisterState extends State<InstallationRegister>
                           style: Theme.of(context).textTheme.labelMedium
                               ?.copyWith(
                                 color: _filter == filter
-                                    ? actionBlue
+                                    ? Theme.of(context).colorScheme.primary
                                     : mutedInk,
                               ),
                         ),
@@ -485,11 +487,11 @@ class _InstallationRegisterState extends State<InstallationRegister>
               OutlinedButton.icon(
                 onPressed: _pending ? null : _siteUpdates,
                 icon: const Icon(Icons.edit_note, size: 18),
-                label: const Text('تسجيل تحديثات الموقع'),
+                label: Text(ui('تسجيل تحديثات الموقع')),
               ),
             CompactIconAction(
               icon: Icons.refresh,
-              tooltip: 'تحديث',
+              tooltip: uiOpt('تحديث'),
               onPressed: _pending ? null : _requestPage,
             ),
           ],
@@ -508,7 +510,9 @@ class _InstallationRegisterState extends State<InstallationRegister>
                     key: ValueKey(_filter),
                     isExpanded: true,
                     initialValue: _filter,
-                    decoration: const InputDecoration(labelText: 'حالة النقطة'),
+                    decoration: InputDecoration(
+                      labelText: uiOpt('حالة النقطة'),
+                    ),
                     items: [
                       for (final filter in selections)
                         DropdownMenuItem(
@@ -528,19 +532,21 @@ class _InstallationRegisterState extends State<InstallationRegister>
                   onPressed: () => _pickRange(start),
                   icon: const Icon(Icons.calendar_today_outlined, size: 16),
                   label: Text(
-                    start
-                        ? _from == null
-                              ? 'تاريخ $_dateScope من'
-                              : 'من ${_dateLabel(context, _iso(_from!))}'
-                        : _to == null
-                        ? 'تاريخ $_dateScope إلى'
-                        : 'إلى ${_dateLabel(context, _iso(_to!))}',
+                    ui(
+                      start
+                          ? _from == null
+                                ? 'تاريخ $_dateScope من'
+                                : 'من ${_dateLabel(context, _iso(_from!))}'
+                          : _to == null
+                          ? 'تاريخ $_dateScope إلى'
+                          : 'إلى ${_dateLabel(context, _iso(_to!))}',
+                    ),
                   ),
                 ),
               if (active > 0 || _search.text.isNotEmpty)
                 TextButton(
                   onPressed: _clearFilters,
-                  child: const Text('مسح التصفيات'),
+                  child: Text(ui('مسح التصفيات')),
                 ),
             ],
           ),
@@ -560,7 +566,7 @@ class _InstallationRegisterState extends State<InstallationRegister>
         controller: controller,
         textInputAction: TextInputAction.search,
         decoration: InputDecoration(
-          labelText: label,
+          labelText: uiOpt(label),
           floatingLabelBehavior: FloatingLabelBehavior.always,
           prefixIcon: identical(controller, _search)
               ? const Icon(Icons.search)
@@ -605,7 +611,7 @@ class _InstallationRegisterState extends State<InstallationRegister>
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         child: Text(
-          _installationStatus(record),
+          ui(_installationStatus(record)),
           style: Theme.of(context).textTheme.labelMedium?.copyWith(
             color: complete
                 ? colors.onPrimaryContainer
@@ -627,7 +633,7 @@ class _InstallationRegisterState extends State<InstallationRegister>
           )
         : null;
     Widget text(String value, {bool identifier = false}) => Text(
-      value,
+      header ? ui(value) : value,
       textDirection: identifier ? TextDirection.ltr : null,
       style: style,
     );
@@ -660,7 +666,7 @@ class _InstallationRegisterState extends State<InstallationRegister>
     final widths = _worklist ? const [2, 5, 3, 2] : const [2, 1, 3, 3, 3, 3];
     return Container(
       decoration: BoxDecoration(
-        color: header ? controlFill : Colors.white,
+        color: header ? financeSoft : Colors.white,
         border: const Border(bottom: BorderSide(color: hairline)),
       ),
       constraints: BoxConstraints(minHeight: header ? 40 : 50),
@@ -704,7 +710,7 @@ class _InstallationRegisterState extends State<InstallationRegister>
                 label: 'موعد المتابعة',
                 value: _issueDateLabel(context, record),
               ),
-              if (record['blocking'] == true) const Text('يعطّل العمل'),
+              if (record['blocking'] == true) Text(ui('يعطّل العمل')),
             ] else ...[
               RecordValue(
                 label: 'الزون',
@@ -747,6 +753,10 @@ class _InstallationRegisterState extends State<InstallationRegister>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    if (widget.heading case final banner?) ...[
+                      banner,
+                      const SizedBox(height: 16),
+                    ],
                     SizedBox(
                       width: double.infinity,
                       child: OverflowBar(
@@ -758,9 +768,11 @@ class _InstallationRegisterState extends State<InstallationRegister>
                           Semantics(
                             header: true,
                             child: Text(
-                              widget.followups
-                                  ? 'متابعة التركيبات'
-                                  : 'سجل نقاط التركيب',
+                              ui(
+                                widget.followups
+                                    ? 'متابعة التركيبات'
+                                    : 'سجل نقاط التركيب',
+                              ),
                               style: Theme.of(context).textTheme.headlineMedium
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
@@ -777,7 +789,17 @@ class _InstallationRegisterState extends State<InstallationRegister>
                       ),
                     ),
                     const SizedBox(height: 16),
-                    _criteria(),
+                    Card(
+                      margin: EdgeInsets.zero,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: const BorderSide(color: hairline),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
+                        child: _criteria(),
+                      ),
+                    ),
                     if (_pending) ...[
                       const SizedBox(height: 12),
                       LinearProgressIndicator(
@@ -793,7 +815,7 @@ class _InstallationRegisterState extends State<InstallationRegister>
                       ),
                       OutlinedButton(
                         onPressed: _requestPage,
-                        child: const Text('إعادة المحاولة'),
+                        child: Text(ui('إعادة المحاولة')),
                       ),
                     ],
                     if (result != null && _error == null) ...[
@@ -807,8 +829,14 @@ class _InstallationRegisterState extends State<InstallationRegister>
                             liveRegion: !_pending,
                             child: Text(
                               _worklist
-                                  ? 'بنود مفتوحة: ${_number(context, total)}'
-                                  : 'عدد النقاط: ${_number(context, total)}',
+                                  ? bi(
+                                      'Open items · ${_number(context, total)}',
+                                      'بنود مفتوحة: ${_number(context, total)}',
+                                    )
+                                  : bi(
+                                      'Pivots · ${_number(context, total)}',
+                                      'عدد النقاط: ${_number(context, total)}',
+                                    ),
                             ),
                           ),
                         ],

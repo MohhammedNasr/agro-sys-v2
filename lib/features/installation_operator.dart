@@ -26,7 +26,7 @@ class InstallationOperatorButton extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
     child: OutlinedButton.icon(
       icon: const Icon(Icons.manage_accounts_outlined),
-      label: const Text('مسؤولة تسجيل التركيبات'),
+      label: Text(ui('مسؤولة تسجيل التركيبات')),
       onPressed: () async {
         final ok = await selectInstallationOperator(context, client, contract);
         if (ok == true && context.mounted) {
@@ -138,10 +138,10 @@ class _OperatorDialogState extends State<_OperatorDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 8,
           children: [
-            Text('الحساب الحالي: $current'),
+            Text(ui('الحساب الحالي: $current')),
             TextField(
-              decoration: const InputDecoration(
-                labelText: 'بحث عن حساب فاطمة',
+              decoration: InputDecoration(
+                labelText: uiOpt('بحث عن حساب فاطمة'),
                 prefixIcon: Icon(Icons.search),
               ),
               onChanged: (s) {
@@ -163,15 +163,13 @@ class _OperatorDialogState extends State<_OperatorDialog> {
                 label: Text('${e.name} · ${e.email}'),
               ),
             if (rows.isEmpty)
-              const Text(
-                'أضف حساب فاطمة من الإعدادات ← الموظفون، ثم اختره هنا.',
-              ),
+              Text(ui('أضف حساب فاطمة من الإعدادات ← الموظفون، ثم اختره هنا.')),
             if (total > 8)
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   IconButton(
-                    tooltip: 'السابق',
+                    tooltip: uiOpt('السابق'),
                     onPressed: page == 0
                         ? null
                         : () {
@@ -182,7 +180,7 @@ class _OperatorDialogState extends State<_OperatorDialog> {
                   ),
                   Text('${page + 1}'),
                   IconButton(
-                    tooltip: 'التالي',
+                    tooltip: uiOpt('التالي'),
                     onPressed: (page + 1) * 8 >= total
                         ? null
                         : () {
@@ -193,7 +191,7 @@ class _OperatorDialogState extends State<_OperatorDialog> {
                   ),
                 ],
               ),
-            if (error.isNotEmpty) Text(error),
+            if (error.isNotEmpty) Text(ui(error)),
           ],
         ),
       ),
@@ -201,7 +199,7 @@ class _OperatorDialogState extends State<_OperatorDialog> {
     actions: [
       FilledButton(
         onPressed: selected == null || busy ? null : save,
-        child: const Text('حفظ مسؤولة التسجيل'),
+        child: Text(ui('حفظ مسؤولة التسجيل')),
       ),
     ],
   );

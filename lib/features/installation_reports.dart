@@ -49,12 +49,14 @@ class InstallationReports extends StatefulWidget {
     required this.contractId,
     required this.client,
     required this.report,
+    this.heading,
     this.employeeId,
   });
 
   final String contractId;
   final SupabaseClient client;
   final String report;
+  final Widget? heading;
   final String? employeeId;
 
   @override
@@ -185,13 +187,13 @@ class _InstallationReportsState extends State<InstallationReports> {
       initialValue: options.contains(value) ? value : null,
       isExpanded: true,
       hint: const Text(_all),
-      decoration: InputDecoration(labelText: label),
+      decoration: InputDecoration(labelText: uiOpt(label)),
       items: [
         const DropdownMenuItem<String>(child: Text(_all)),
         for (final option in options)
           DropdownMenuItem(
             value: option,
-            child: Text(option, overflow: TextOverflow.ellipsis),
+            child: Text(ui(option), overflow: TextOverflow.ellipsis),
           ),
       ],
       onChanged: onChanged,
@@ -202,7 +204,9 @@ class _InstallationReportsState extends State<InstallationReports> {
       OutlinedButton.icon(
         onPressed: action,
         icon: const Icon(Icons.calendar_today_outlined, size: 18),
-        label: Text(date == null ? label : '$label · ${_date(context, date)}'),
+        label: Text(
+          ui(date == null ? label : '$label · ${_date(context, date)}'),
+        ),
       );
 
   Widget _filters(_Json data, double width) {
@@ -246,11 +250,11 @@ class _InstallationReportsState extends State<InstallationReports> {
           _dateFilter('إلى تاريخ', _to, () => _pickDate(today, from: false)),
           OutlinedButton(
             onPressed: () => _quickPeriod(today, month: false),
-            child: const Text('اليوم'),
+            child: Text(ui('اليوم')),
           ),
           OutlinedButton(
             onPressed: () => _quickPeriod(today, month: true),
-            child: const Text('هذا الشهر'),
+            child: Text(ui('هذا الشهر')),
           ),
           if (_period || _zone != null || _contractor != null)
             OutlinedButton(
@@ -258,23 +262,25 @@ class _InstallationReportsState extends State<InstallationReports> {
                 _from = _to = null;
                 _zone = _contractor = null;
               }),
-              child: const Text('مسح التصفيات'),
+              child: Text(ui('مسح التصفيات')),
             ),
         ],
         if (!_filtersExpanded &&
             (_zone != null || _contractor != null || _period))
           Text(
-            [
-              ?_zone,
-              ?_contractor,
-              if (_from != null) 'من ${_date(context, _from!)}',
-              if (_to != null) 'إلى ${_date(context, _to!)}',
-            ].join('  ·  '),
+            ui(
+              [
+                ?_zone,
+                ?_contractor,
+                if (_from != null) 'من ${_date(context, _from!)}',
+                if (_to != null) 'إلى ${_date(context, _to!)}',
+              ].join('  ·  '),
+            ),
             style: Theme.of(context).textTheme.bodySmall,
           ),
         CompactIconAction(
           icon: Icons.refresh_rounded,
-          tooltip: 'تحديث التقرير',
+          tooltip: uiOpt('تحديث التقرير'),
           onPressed: () => _change(() {}),
         ),
       ],
@@ -314,7 +320,7 @@ class _InstallationReportsState extends State<InstallationReports> {
         ? null
         : () => _drill(metric, title, zone: zone, contractor: contractor),
     child: Semantics(
-      label: '$title · ${_number(context, count)}',
+      label: uiOpt('$title · ${_number(context, count)}'),
       excludeSemantics: true,
       child: Text(_number(context, count)),
     ),
@@ -338,12 +344,19 @@ class _InstallationReportsState extends State<InstallationReports> {
         return ListView(
           padding: const EdgeInsetsDirectional.fromSTEB(18, 18, 18, 32),
           children: [
+            if (widget.heading case final banner?) ...[
+              banner,
+              const SizedBox(height: 16),
+            ],
             Wrap(
               spacing: 18,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text(heading, style: Theme.of(context).textTheme.headlineSmall),
+                Text(
+                  ui(heading),
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
                 if (_summary)
                   InstallationEntryButton(
                     client: widget.client,
@@ -355,7 +368,7 @@ class _InstallationReportsState extends State<InstallationReports> {
             ),
             if (generated != null)
               Text(
-                'تاريخ عرض الرصيد · ${_date(context, generated)}',
+                ui('تاريخ عرض الرصيد · ${_date(context, generated)}'),
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: mutedInk),
@@ -373,10 +386,10 @@ class _InstallationReportsState extends State<InstallationReports> {
                 spacing: 12,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text('تعذّر تحميل تقرير التركيبات'),
+                  Text(ui('تعذّر تحميل تقرير التركيبات')),
                   OutlinedButton(
                     onPressed: () => _change(() {}),
-                    child: const Text('إعادة المحاولة'),
+                    child: Text(ui('إعادة المحاولة')),
                   ),
                 ],
               ),
@@ -384,9 +397,11 @@ class _InstallationReportsState extends State<InstallationReports> {
               const SizedBox(height: 18),
               if (_period)
                 Text(
-                  _summary
-                      ? 'تُحسب أحداث التنفيذ والتسليم والاختبارات المؤرخة ضمن الفترة. مؤشرات الرصيد تعرض الحالة الحالية.'
-                      : 'أعداد الفترة تعتمد على تاريخ التركيب الفعلي وتاريخ المحضر الموقّع.',
+                  ui(
+                    _summary
+                        ? 'تُحسب أحداث التنفيذ والتسليم والاختبارات المؤرخة ضمن الفترة. مؤشرات الرصيد تعرض الحالة الحالية.'
+                        : 'أعداد الفترة تعتمد على تاريخ التركيب الفعلي وتاريخ المحضر الموقّع.',
+                  ),
                 ),
               if (_summary)
                 _summaryContent(data, constraints.maxWidth - 36)
@@ -398,7 +413,7 @@ class _InstallationReportsState extends State<InstallationReports> {
                     alignment: AlignmentDirectional.centerStart,
                     child: OutlinedButton(
                       onPressed: () => _editMappings(data),
-                      child: const Text('ربط أسماء المقاولين بالمجموعات'),
+                      child: Text(ui('ربط أسماء المقاولين بالمجموعات')),
                     ),
                   ),
                 _matrix(data),
@@ -423,7 +438,7 @@ class _InstallationReportsState extends State<InstallationReports> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'تقدّم التركيب$contractScope',
+          ui('تقدّم التركيب$contractScope'),
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 10),
@@ -447,7 +462,10 @@ class _InstallationReportsState extends State<InstallationReports> {
           ],
         ),
         const SizedBox(height: 24),
-        Text('إجماليات النقاط', style: Theme.of(context).textTheme.titleLarge),
+        Text(
+          ui('إجماليات النقاط'),
+          style: Theme.of(context).textTheme.titleLarge,
+        ),
         const SizedBox(height: 10),
         Table(
           columnWidths: const {0: FlexColumnWidth(), 1: IntrinsicColumnWidth()},
@@ -477,7 +495,7 @@ class _InstallationReportsState extends State<InstallationReports> {
         ),
         const SizedBox(height: 24),
         Text(
-          'التركيب بالزون والمقاول',
+          ui('التركيب بالزون والمقاول'),
           style: Theme.of(context).textTheme.titleLarge,
         ),
         const SizedBox(height: 10),
@@ -507,7 +525,7 @@ class _InstallationReportsState extends State<InstallationReports> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(label, style: Theme.of(context).textTheme.titleMedium),
+            Text(ui(label), style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -525,7 +543,7 @@ class _InstallationReportsState extends State<InstallationReports> {
                   child: Text(
                     valueText,
                     style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: actionBlue,
+                      color: Theme.of(context).colorScheme.primary,
                       decoration: TextDecoration.underline,
                       decorationThickness: 1,
                     ),
@@ -533,9 +551,11 @@ class _InstallationReportsState extends State<InstallationReports> {
                 ),
                 if (contractual)
                   Text(
-                    total == 0
-                        ? 'المستهدف غير محدد'
-                        : 'من ${_number(context, total)}',
+                    ui(
+                      total == 0
+                          ? 'المستهدف غير محدد'
+                          : 'من ${_number(context, total)}',
+                    ),
                   )
                 else
                   OutlinedButton(
@@ -547,7 +567,7 @@ class _InstallationReportsState extends State<InstallationReports> {
                             'النقاط المسجلة في العقد',
                             entireContract: true,
                           ),
-                    child: Text('من ${_number(context, total)}'),
+                    child: Text(ui('من ${_number(context, total)}')),
                   ),
                 if (ratio != null) Text(percent),
               ],
@@ -586,7 +606,7 @@ class _InstallationReportsState extends State<InstallationReports> {
         .where((row) => _count(row, 'installed') > 0)
         .map((row) => row['contractor'] as String)
         .toList();
-    if (zones.isEmpty) return const Text('لا توجد تركيبات ضمن التصفية الحالية');
+    if (zones.isEmpty) return Text(ui('لا توجد تركيبات ضمن التصفية الحالية'));
     final cells = {
       for (final row in _rows(data, 'cells'))
         (row['zone'], row['contractor']): _count(row, 'installed'),
@@ -700,7 +720,7 @@ class _InstallationReportsState extends State<InstallationReports> {
   Widget _matrix(_Json data) {
     final zones = _rows(data, 'zone_totals');
     final contractors = _rows(data, 'contractor_totals');
-    if (zones.isEmpty) return const Text('لا توجد نقاط ضمن التصفية الحالية');
+    if (zones.isEmpty) return Text(ui('لا توجد نقاط ضمن التصفية الحالية'));
     final totals = data['totals'] as _Json;
     final cells = {
       for (final row in _rows(data, 'cells'))
@@ -724,20 +744,22 @@ class _InstallationReportsState extends State<InstallationReports> {
           horizontalInside: BorderSide(color: hairline),
         ),
         columns: [
-          const DataColumn(label: Text('الزون')),
+          DataColumn(label: Text(ui('الزون'))),
           for (final contractor in contractors)
             for (final event in events)
               DataColumn(
                 label: Text(
-                  _handover
-                      ? "${contractor['contractor']}\n${eventLabels[event]}"
-                      : contractor['contractor'] as String,
+                  ui(
+                    _handover
+                        ? "${contractor['contractor']}\n${eventLabels[event]}"
+                        : contractor['contractor'] as String,
+                  ),
                 ),
               ),
           for (final event in events)
             DataColumn(
               label: Text(
-                _handover ? 'الإجمالي\n${eventLabels[event]}' : 'الإجمالي',
+                ui(_handover ? 'الإجمالي\n${eventLabels[event]}' : 'الإجمالي'),
               ),
             ),
         ],
@@ -748,7 +770,7 @@ class _InstallationReportsState extends State<InstallationReports> {
                   ? const WidgetStatePropertyAll(controlFill)
                   : null,
               cells: [
-                DataCell(Text(zoneTotal['zone'] as String? ?? 'الإجمالي')),
+                DataCell(Text(ui(zoneTotal['zone'] as String? ?? 'الإجمالي'))),
                 for (final contractorTotal in contractors)
                   for (final event in events)
                     DataCell(
@@ -853,20 +875,20 @@ class _ReportPointsState extends State<_ReportPoints> {
                   children: [
                     Expanded(
                       child: Text(
-                        widget.title,
+                        ui(widget.title),
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
                     CompactIconAction(
                       icon: Icons.close_rounded,
-                      tooltip: 'إغلاق',
+                      tooltip: uiOpt('إغلاق'),
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                   ],
                 ),
                 if (widget.scope.isNotEmpty) Text(widget.scope),
                 if (!loading && snapshot.hasData)
-                  Text('عدد النقاط · ${_number(context, total)}'),
+                  Text(ui('عدد النقاط · ${_number(context, total)}')),
                 if (loading) const LinearProgressIndicator(),
                 Expanded(child: _pointList(context, snapshot, points)),
                 if (snapshot.hasData && !snapshot.hasError)
@@ -898,17 +920,17 @@ class _ReportPointsState extends State<_ReportPoints> {
           spacing: 12,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            const Text('تعذّر تحميل النقاط'),
+            Text(ui('تعذّر تحميل النقاط')),
             OutlinedButton(
               onPressed: () => _showPage(_page),
-              child: const Text('إعادة المحاولة'),
+              child: Text(ui('إعادة المحاولة')),
             ),
           ],
         ),
       );
     }
     if (points.isEmpty && snapshot.connectionState == ConnectionState.done) {
-      return const Center(child: Text('لا توجد نقاط مطابقة'));
+      return Center(child: Text(ui('لا توجد نقاط مطابقة')));
     }
     return ListView.separated(
       key: ValueKey(_page),
@@ -1002,13 +1024,13 @@ class _ContractorMappingState extends State<_ContractorMapping> {
                 children: [
                   Expanded(
                     child: Text(
-                      'ربط مقاول بمجموعة',
+                      ui('ربط مقاول بمجموعة'),
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
                   CompactIconAction(
                     icon: Icons.close_rounded,
-                    tooltip: 'إغلاق',
+                    tooltip: uiOpt('إغلاق'),
                     onPressed: _saving
                         ? null
                         : () => Navigator.of(context).pop(),
@@ -1017,8 +1039,8 @@ class _ContractorMappingState extends State<_ContractorMapping> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                decoration: const InputDecoration(
-                  labelText: 'اسم المقاول في السجل',
+                decoration: InputDecoration(
+                  labelText: uiOpt('اسم المقاول في السجل'),
                 ),
                 isExpanded: true,
                 initialValue: _name,
@@ -1039,13 +1061,13 @@ class _ContractorMappingState extends State<_ContractorMapping> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 key: ValueKey(_name),
-                decoration: const InputDecoration(
-                  labelText: 'المجموعة المعتمدة',
+                decoration: InputDecoration(
+                  labelText: uiOpt('المجموعة المعتمدة'),
                 ),
                 isExpanded: true,
                 initialValue: _group,
                 items: [
-                  const DropdownMenuItem(child: Text('عرض الاسم كما في السجل')),
+                  DropdownMenuItem(child: Text(ui('عرض الاسم كما في السجل'))),
                   for (final group in _groups.entries)
                     DropdownMenuItem(
                       value: group.key,
@@ -1061,7 +1083,7 @@ class _ContractorMappingState extends State<_ContractorMapping> {
                   padding: const EdgeInsets.only(top: 10),
                   child: Semantics(
                     liveRegion: true,
-                    child: const Text('تعذّر حفظ الربط. أعد المحاولة.'),
+                    child: Text(ui('تعذّر حفظ الربط. أعد المحاولة.')),
                   ),
                 ),
               const SizedBox(height: 12),
@@ -1073,11 +1095,11 @@ class _ContractorMappingState extends State<_ContractorMapping> {
                     onPressed: _saving
                         ? null
                         : () => Navigator.of(context).pop(),
-                    child: const Text('إلغاء'),
+                    child: Text(ui('إلغاء')),
                   ),
                   FilledButton(
                     onPressed: _saving || _name == null ? null : _save,
-                    child: Text(_saving ? 'جارٍ الحفظ' : 'حفظ'),
+                    child: Text(ui(_saving ? 'جارٍ الحفظ' : 'حفظ')),
                   ),
                 ],
               ),

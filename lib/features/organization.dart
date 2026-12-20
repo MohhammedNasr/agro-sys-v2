@@ -384,7 +384,9 @@ class _EmployeesPageState extends State<EmployeesPage>
                         for (final role in _roles)
                           DropdownMenuItem(
                             value: role,
-                            child: Text(organizationRoleLabel(context, role)),
+                            child: Text(
+                              ui(organizationRoleLabel(context, role)),
+                            ),
                           ),
                       ],
                       onChanged: (value) {
@@ -554,14 +556,16 @@ class _EmployeesPageState extends State<EmployeesPage>
     return OutlinedButton.icon(
       icon: const Icon(Icons.calendar_today_outlined),
       label: Text(
-        date == null
-            ? label
-            : l10n.orgDateFilterValue(
-                label,
-                DateFormat.yMMMd(
-                  Localizations.localeOf(context).toString(),
-                ).format(date),
-              ),
+        ui(
+          date == null
+              ? label
+              : l10n.orgDateFilterValue(
+                  label,
+                  DateFormat.yMMMd(
+                    Localizations.localeOf(context).toString(),
+                  ).format(date),
+                ),
+        ),
       ),
       onPressed: () => _pickDate(from: from, title: label, current: date),
     );
@@ -689,7 +693,7 @@ class PermissionsPage extends StatelessWidget {
                           Semantics(
                             header: true,
                             child: Text(
-                              organizationRoleLabel(context, role),
+                              ui(organizationRoleLabel(context, role)),
                               style: theme.textTheme.titleLarge,
                             ),
                           ),
@@ -730,7 +734,7 @@ class _OrganizationPage extends StatelessWidget {
         final wide = constraints.maxWidth >= 600;
         final heading = Semantics(
           header: true,
-          child: Text(title, style: theme.textTheme.headlineMedium),
+          child: Text(ui(title), style: theme.textTheme.headlineMedium),
         );
         return SingleChildScrollView(
           padding: EdgeInsets.all(wide ? 32 : 16),
@@ -897,7 +901,7 @@ class _RosterRow extends StatelessWidget {
         ],
       ),
     );
-    final role = Text(organizationRoleLabel(context, employee.role));
+    final role = Text(ui(organizationRoleLabel(context, employee.role)));
     final status = _StatusLabel(
       employee.active ? l10n.orgActive : l10n.orgInactive,
       muted: !employee.active,
@@ -968,7 +972,7 @@ class _StatusLabel extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         child: Text(
-          label,
+          ui(label),
           style: theme.textTheme.labelMedium?.copyWith(
             color: muted ? const Color(0xff812d23) : colors.onPrimaryContainer,
           ),
@@ -1385,7 +1389,7 @@ class _EmployeeFormState extends State<_EmployeeForm>
             for (final role in _roles)
               DropdownMenuItem(
                 value: role,
-                child: Text(organizationRoleLabel(context, role)),
+                child: Text(ui(organizationRoleLabel(context, role))),
               ),
           ],
           onChanged: !_editable
@@ -1727,7 +1731,7 @@ mixin _OrganizationForm<T extends StatefulWidget> on State<T> {
             Semantics(
               liveRegion: true,
               child: Text(
-                message,
+                ui(message),
                 style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
@@ -1755,7 +1759,7 @@ mixin _OrganizationForm<T extends StatefulWidget> on State<T> {
             ? null
             : () => submit(save),
         child: Text(
-          _error == l10n.networkFailure ? l10n.orgRetry : submitLabel,
+          ui(_error == l10n.networkFailure ? l10n.orgRetry : submitLabel),
         ),
       ),
     ];

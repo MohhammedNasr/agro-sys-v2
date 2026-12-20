@@ -162,7 +162,7 @@ class _InstallationDetailState extends State<_InstallationDetail> {
             child: OutlinedButton.icon(
               onPressed: _loading || _busy ? null : _openIssue,
               icon: const Icon(Icons.add),
-              label: const Text('إضافة بند متابعة'),
+              label: Text(ui('إضافة بند متابعة')),
             ),
           ),
         if (issues.isEmpty) const EmptyNotice('لا توجد بنود متابعة.'),
@@ -177,7 +177,7 @@ class _InstallationDetailState extends State<_InstallationDetail> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _display(issue['title']),
+                      ui(_display(issue['title'])),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: 6),
@@ -204,7 +204,7 @@ class _InstallationDetailState extends State<_InstallationDetail> {
                             ? null
                             : () => _openIssue(issue),
                         icon: const Icon(Icons.edit_calendar_outlined),
-                        label: const Text('تعديل أو إغلاق'),
+                        label: Text(ui('تعديل أو إغلاق')),
                       ),
                     ],
                   ],
@@ -232,21 +232,21 @@ class _InstallationDetailState extends State<_InstallationDetail> {
                     ? () => _upload(false)
                     : null,
                 icon: const Icon(Icons.attach_file),
-                label: const Text('إرفاق محضر مستقبل مصر'),
+                label: Text(ui('إرفاق محضر مستقبل مصر')),
               ),
               OutlinedButton.icon(
                 onPressed: _busy || _loading ? null : () => _upload(true),
                 icon: const Icon(Icons.attach_file),
-                label: const Text('إرفاق شهادة COICO موقّعة'),
+                label: Text(ui('إرفاق شهادة COICO موقّعة')),
               ),
             ],
           ),
         if (_canEdit &&
             widget.onUpload != null &&
             _value(_pivot['foe_on']).isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 4),
-            child: Text('سجّل تاريخ المحضر الموقّع لإرفاق ملفه.'),
+            child: Text(ui('سجّل تاريخ المحضر الموقّع لإرفاق ملفه.')),
           ),
         if (docs.isEmpty) const EmptyNotice('لا توجد مستندات مرفقة.'),
         for (final doc in docs) ...[
@@ -268,7 +268,7 @@ class _InstallationDetailState extends State<_InstallationDetail> {
                       ? null
                       : () => _openDocument(_value(doc['id'])),
                   icon: const Icon(Icons.description_outlined),
-                  label: const Text('فتح المستند'),
+                  label: Text(ui('فتح المستند')),
                 ),
             ],
           ),
@@ -345,11 +345,11 @@ class _InstallationDetailState extends State<_InstallationDetail> {
             FilledButton.icon(
               onPressed: _busy || _loading ? null : _openUpdate,
               icon: const Icon(Icons.edit_outlined),
-              label: const Text('تسجيل تحديث الموقع'),
+              label: Text(ui('تسجيل تحديث الموقع')),
             ),
           OutlinedButton(
             onPressed: _busy ? null : _close,
-            child: const Text('إغلاق'),
+            child: Text(ui('إغلاق')),
           ),
         ],
         children: [
@@ -372,7 +372,7 @@ class _InstallationDetailState extends State<_InstallationDetail> {
               alignment: AlignmentDirectional.centerStart,
               child: OutlinedButton(
                 onPressed: _load,
-                child: const Text('إعادة المحاولة'),
+                child: Text(ui('إعادة المحاولة')),
               ),
             ),
           ],
@@ -430,8 +430,10 @@ class _InstallationDetailState extends State<_InstallationDetail> {
                 title: 'تواريخ واردة تحتاج مراجعة',
                 children: [
                   if (data['install_date_review'] == true)
-                    const Text(
-                      'استكمل تاريخ التركيب من دليل يحدد اليوم والشهر والسنة.',
+                    Text(
+                      ui(
+                        'استكمل تاريخ التركيب من دليل يحدد اليوم والشهر والسنة.',
+                      ),
                     ),
                   Wrap(
                     spacing: 16,
@@ -557,7 +559,7 @@ class _InstallationSection extends StatelessWidget {
       Semantics(
         header: true,
         child: Text(
-          title,
+          ui(title),
           style: Theme.of(
             context,
           ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -1032,9 +1034,9 @@ class _PivotEditState extends State<_PivotEdit> {
           decoration: _installationInput(field.label),
           items: [
             if (canUnset)
-              const DropdownMenuItem(value: unset, child: Text('غير مسجّل')),
-            const DropdownMenuItem(value: 'true', child: Text('نعم')),
-            const DropdownMenuItem(value: 'false', child: Text('لا')),
+              DropdownMenuItem(value: unset, child: Text(ui('غير مسجّل'))),
+            DropdownMenuItem(value: 'true', child: Text(ui('نعم'))),
+            DropdownMenuItem(value: 'false', child: Text(ui('لا'))),
           ],
           onChanged: _saving || _submitted != null
               ? null
@@ -1057,7 +1059,7 @@ class _PivotEditState extends State<_PivotEdit> {
     List<_FieldSpec> fields, {
     bool expanded = false,
   }) => ExpansionTile(
-    title: Text(title),
+    title: Text(ui(title)),
     initiallyExpanded: expanded,
     maintainState: true,
     tilePadding: EdgeInsets.zero,
@@ -1283,7 +1285,7 @@ class _PivotEditState extends State<_PivotEdit> {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  _error!,
+                  ui(_error!),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
@@ -1301,18 +1303,20 @@ class _PivotEditState extends State<_PivotEdit> {
                 ? _keepDraft
                 : _attemptSave,
             child: Text(
-              _saving
-                  ? 'جارٍ الحفظ'
-                  : widget.draftOnly
-                  ? 'حفظ مسودة على الجهاز'
-                  : _submitted != null
-                  ? 'إعادة المحاولة'
-                  : 'حفظ',
+              ui(
+                _saving
+                    ? 'جارٍ الحفظ'
+                    : widget.draftOnly
+                    ? 'حفظ مسودة على الجهاز'
+                    : _submitted != null
+                    ? 'إعادة المحاولة'
+                    : 'حفظ',
+              ),
             ),
           ),
           OutlinedButton(
             onPressed: _saving ? null : _close,
-            child: const Text('إلغاء'),
+            child: Text(ui('إلغاء')),
           ),
         ],
       ),
@@ -1352,16 +1356,18 @@ class _PivotEditState extends State<_PivotEdit> {
                     ? null
                     : _attemptSave,
                 child: Text(
-                  _saving
-                      ? 'جارٍ الحفظ'
-                      : _submitted == null
-                      ? 'حفظ'
-                      : 'إعادة المحاولة',
+                  ui(
+                    _saving
+                        ? 'جارٍ الحفظ'
+                        : _submitted == null
+                        ? 'حفظ'
+                        : 'إعادة المحاولة',
+                  ),
                 ),
               ),
               OutlinedButton(
                 onPressed: _saving ? null : _close,
-                child: const Text('إلغاء'),
+                child: Text(ui('إلغاء')),
               ),
             ],
             children: [
@@ -1373,7 +1379,7 @@ class _PivotEditState extends State<_PivotEdit> {
                 Semantics(
                   liveRegion: true,
                   child: Text(
-                    error,
+                    ui(error),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -1424,12 +1430,12 @@ class _PivotEditState extends State<_PivotEdit> {
                       ),
                   OutlinedButton(
                     onPressed: _saving ? null : _acceptLatest,
-                    child: const Text('اعتماد المراجعة'),
+                    child: Text(ui('اعتماد المراجعة')),
                   ),
                 ] else
                   OutlinedButton(
                     onPressed: _saving ? null : _loadLatest,
-                    child: const Text('إعادة تحميل القيم الحالية'),
+                    child: Text(ui('إعادة تحميل القيم الحالية')),
                   ),
               ],
               if (!_loading) ...[
@@ -1466,7 +1472,7 @@ class _PivotEditState extends State<_PivotEdit> {
 
 InputDecoration _installationInput(String label, {Widget? suffixIcon}) =>
     InputDecoration(
-      labelText: label,
+      labelText: uiOpt(label),
       floatingLabelBehavior: FloatingLabelBehavior.always,
       suffixIcon: suffixIcon,
     );
@@ -1504,7 +1510,7 @@ class _InstallationInput extends StatelessWidget {
           required ? '${field.label} (مطلوب)' : field.label,
           suffixIcon: date
               ? IconButton(
-                  tooltip: 'اختيار ${field.label}',
+                  tooltip: uiOpt('اختيار ${field.label}'),
                   onPressed: !enabled
                       ? null
                       : () async {
@@ -1523,11 +1529,11 @@ class _InstallationInput extends StatelessWidget {
               ? null
               : PopupMenuButton<String>(
                   enabled: enabled,
-                  tooltip: 'اختيار ${field.label}',
+                  tooltip: uiOpt('اختيار ${field.label}'),
                   icon: const Icon(Icons.expand_more),
                   itemBuilder: (_) => [
                     for (final item in options!)
-                      PopupMenuItem(value: item, child: Text(item)),
+                      PopupMenuItem(value: item, child: Text(ui(item))),
                   ],
                   onSelected: (value) {
                     controller.text = value;
@@ -1567,7 +1573,7 @@ class _DraftNotice extends StatelessWidget {
           ? const SizedBox.shrink()
           : Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Semantics(liveRegion: true, child: Text(message)),
+              child: Semantics(liveRegion: true, child: Text(ui(message))),
             );
     },
   );
@@ -1587,16 +1593,16 @@ Future<bool?> _confirmInstallationDraft(
     actions: [
       FilledButton(
         onPressed: () => Navigator.of(context).pop(true),
-        child: const Text('الاحتفاظ بالمسودة'),
+        child: Text(ui('الاحتفاظ بالمسودة')),
       ),
       if (!pending)
         OutlinedButton(
           onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('تجاهل المسودة'),
+          child: Text(ui('تجاهل المسودة')),
         ),
     ],
-    children: const [
-      Text('يمكنك الاحتفاظ بالتعديلات على هذا الجهاز وإكمالها لاحقًا.'),
+    children: [
+      Text(ui('يمكنك الاحتفاظ بالتعديلات على هذا الجهاز وإكمالها لاحقًا.')),
     ],
   ),
 );
@@ -1783,16 +1789,18 @@ class _IssueEditState extends State<_IssueEdit> {
         FilledButton(
           onPressed: _loading || _saving || !_changed ? null : _save,
           child: Text(
-            _saving
-                ? 'جارٍ الحفظ'
-                : _submitted
-                ? 'إعادة المحاولة'
-                : 'حفظ',
+            ui(
+              _saving
+                  ? 'جارٍ الحفظ'
+                  : _submitted
+                  ? 'إعادة المحاولة'
+                  : 'حفظ',
+            ),
           ),
         ),
         OutlinedButton(
           onPressed: _saving ? null : _close,
-          child: const Text('إلغاء'),
+          child: Text(ui('إلغاء')),
         ),
       ],
       children: [
@@ -1800,7 +1808,7 @@ class _IssueEditState extends State<_IssueEdit> {
           Semantics(
             liveRegion: true,
             child: Text(
-              error,
+              ui(error),
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           ),
@@ -1826,7 +1834,7 @@ class _IssueEditState extends State<_IssueEdit> {
                 ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('يعطّل العمل الحالي'),
+                  title: Text(ui('يعطّل العمل الحالي')),
                   value: _blocking,
                   onChanged: _saving || _submitted
                       ? null
@@ -1853,7 +1861,7 @@ class _IssueEditState extends State<_IssueEdit> {
                 if (widget.issue != null)
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('إغلاق البند بعد تأكيد الموقع'),
+                    title: Text(ui('إغلاق البند بعد تأكيد الموقع')),
                     value: _resolved,
                     onChanged: _saving || _submitted
                         ? null

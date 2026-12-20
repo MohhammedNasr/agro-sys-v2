@@ -1,0 +1,357 @@
+{
+  "@@locale": "en",
+  "ctrRegisterLoading": "Loading contracts",
+  "ctrRegisterLoadError": "Unable to load contracts.",
+  "ctrAddContract": "Add contract",
+  "ctrRegistered": "Contract added.",
+  "ctrSearch": "Search contracts",
+  "ctrSearchHint": "Search by number, name or customer",
+  "ctrClearSearch": "Clear search",
+  "ctrStatus": "Status",
+  "ctrAllStatuses": "All statuses",
+  "ctrEmpty": "No contracts",
+  "ctrNoResults": "No results",
+  "ctrNoResultsHelp": "Try another search or status.",
+  "ctrRegister": "Contracts",
+  "ctrReference": "Contract number",
+  "ctrContract": "Contract",
+  "ctrActive": "Active",
+  "ctrClosed": "Closed",
+  "ctrDraft": "Draft",
+  "ctrClient": "Customer",
+  "ctrStartDate": "Start date",
+  "ctrFile": "Contract file",
+  "ctrReload": "Refresh contract",
+  "ctrUnavailable": "This contract is unavailable.",
+  "ctrSaved": "Contract saved.",
+  "ctrLoading": "Loading contract",
+  "ctrRetryLoad": "Retry",
+  "ctrEventAdded": "Event added.",
+  "ctrGoalAdded": "Goal added.",
+  "ctrEdit": "Edit contract",
+  "ctrPendingValue": "Not entered",
+  "ctrKind": "Contract type",
+  "ctrInstallation": "Installation",
+  "ctrUnspecified": "Unspecified",
+  "ctrEndDate": "End date",
+  "ctrScope": "Scope",
+  "ctrGoals": "Goals",
+  "ctrAddGoal": "Add goal",
+  "ctrNoGoals": "No goals",
+  "ctrHistory": "History",
+  "ctrAddEvent": "Add event",
+  "ctrNoEvents": "No events",
+  "ctrSource": "Source",
+  "ctrTitle": "Title",
+  "ctrSave": "Save",
+  "ctrSaveDraft": "Save draft",
+  "ctrInvalidEndDate": "End date must be on or after start date.",
+  "ctrAddHistory": "Add history entry",
+  "ctrSaveEvent": "Save event",
+  "ctrSaveGoal": "Save goal",
+  "ctrEventDate": "Event date",
+  "ctrDueDate": "Due date",
+  "ctrSourceHint": "Source or reference",
+  "ctrNotes": "Notes",
+  "ctrWriteDenied": "You do not have permission to edit this contract.",
+  "ctrCancel": "Cancel",
+  "ctrSaving": "Saving…",
+  "ctrSelectDate": "Select date",
+  "ctrRequired": "Required",
+  "ctrClearDate": "Clear date",
+  "ctrName": "Contract name",
+  "ctrMore": "More",
+  "ctrData": "Details",
+  "ctrLoadError": "Unable to load the contract.",
+  "ctrWriteError": "Unable to save your changes.",
+  "ctrRetry": "Retry",
+  "ctrDuplicate": "This contract number already exists.",
+  "ctrOpenExisting": "Open existing contract",
+  "ctrReview": "Review changes",
+  "ctrConflict": "Someone else changed this record. Review the latest version.",
+  "ctrCurrentValue": "Current value",
+  "ctrProposedValue": "Your changes",
+  "ctrKeepChanges": "Keep changes",
+  "ctrDiscard": "Discard changes",
+  "ctrDiscardQuestion": "Discard unsaved changes?",
+  "ctrContinueEditing": "Continue editing",
+  "ctrAscending": "Ascending",
+  "ctrDescending": "Descending",
+  "ctrNext": "Next",
+  "ctrPrevious": "Previous",
+  "ctrInvalidFields": "Check the highlighted fields.",
+  "ctrLatestUnavailable": "Latest version unavailable.",
+  "ctrPage": "Page",
+  "ctrDue": "Due {date}",
+  "@ctrDue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrRecorded": "Recorded on {date} at {time}",
+  "@ctrRecorded": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrCount": "{count} contracts",
+  "@ctrCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrPageCount": "Page {page} of {total}",
+  "@ctrPageCount": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrInvalidDate": "Enter a valid date.",
+  "ctrSearchKeyboard": "Search with the keyboard",
+  "appName": "AgroNova",
+  "connectTitle": "Connect to Supabase",
+  "connectInstructions": "Configure the project URL and publishable key in the environment file and restart AgroNova.",
+  "workspaceUnavailable": "Workspace unavailable",
+  "waitingForAccess": "Waiting for access",
+  "waitingHelp": "Ask your company administrator to activate your membership.",
+  "retry": "Retry",
+  "signOut": "Sign out",
+  "signinTitle": "Sign in to AgroNova",
+  "workEmail": "Work email",
+  "password": "Password",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "invalidEmail": "Enter a valid email address.",
+  "passwordRequired": "Enter your password.",
+  "signinAction": "Sign in",
+  "signingIn": "Signing in…",
+  "badCredentials": "Check your email and password.",
+  "emailUnconfirmed": "Confirm your email before signing in.",
+  "authExpired": "Session expired. Please sign in again.",
+  "rateLimit": "Too many requests. Try again later.",
+  "forbidden": "Access denied.",
+  "duplicate": "This record already exists.",
+  "invalidValues": "Check the entered values.",
+  "lastAdmin": "Keep at least one active administrator.",
+  "conflict": "The record changed. Refresh and review it.",
+  "networkFailure": "Unable to connect. Please try again.",
+  "sessionRefreshFailed": "Could not refresh your session.",
+  "loadingWorkspace": "Loading workspace",
+  "closePopup": "Close",
+  "orgRoleAdmin": "Company administrator",
+  "orgRoleManager": "Manager",
+  "orgRoleEmployee": "Employee",
+  "orgRoleViewer": "Viewer",
+  "orgRequired": "Required",
+  "orgCompany": "Company",
+  "orgCompanyCreated": "Company created.",
+  "orgAddCompany": "Add company",
+  "orgCompanySaved": "Company saved.",
+  "orgEditCompany": "Edit company",
+  "orgCompanyName": "Company name",
+  "orgCompanyCode": "Company code",
+  "orgYourRole": "Your role",
+  "orgEmployees": "Employees",
+  "orgMembership": "My membership",
+  "orgAddEmployee": "Add employee",
+  "orgSearchEmployees": "Search employees",
+  "orgNoResults": "No results",
+  "orgNoEmployees": "No employees",
+  "orgMembershipUnavailable": "Membership unavailable.",
+  "orgPermissions": "Permissions",
+  "orgRole": "Role",
+  "orgAccess": "Access",
+  "orgActive": "Active",
+  "orgInactive": "Inactive",
+  "orgSave": "Save",
+  "orgConfirmAccess": "Confirm access change",
+  "orgCancel": "Cancel",
+  "orgApply": "Apply",
+  "orgRestoreAccess": "Restore access",
+  "orgRemoveAccess": "Remove access",
+  "orgEmployeeAdded": "Employee added.",
+  "orgEmployeeSaved": "Employee saved.",
+  "orgEditEmployee": "Edit employee",
+  "orgFullName": "Full name",
+  "orgWorkEmail": "Work email",
+  "orgEmailHint": "The employee signs in with this email.",
+  "orgEmailInvalid": "Enter a valid email address.",
+  "orgCompanyAccess": "Company access",
+  "orgRecordUnavailable": "This employee record is no longer available.",
+  "orgReviewDraft": "Review your entries before saving.",
+  "orgReview": "Review changes",
+  "orgSaving": "Saving…",
+  "orgUnassignedRole": "Unassigned role",
+  "orgReadPermissions": "View contract files and personal membership details.",
+  "orgAdminPermissions": "Manage companies, employee access, the directory and installation contracts.",
+  "orgManagerPermissions": "View the employee directory and manage installation contracts.",
+  "orgEditEmployeeNamed": "Edit {name}",
+  "@orgEditEmployeeNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "orgRoleChange": "Role will change from {previous} to {next}.",
+  "@orgRoleChange": {
+    "placeholders": {
+      "previous": {
+        "type": "String"
+      },
+      "next": {
+        "type": "String"
+      }
+    }
+  },
+  "orgEmployeeName": "Employee name",
+  "orgWorkspaceChanged": "Company access changed. Reopen this form in the intended company.",
+  "orgClearSearch": "Clear search",
+  "orgCurrentValues": "Currently saved values",
+  "orgDiscardTitle": "Discard unsaved changes?",
+  "orgContinueEditing": "Keep editing",
+  "orgDiscard": "Discard changes",
+  "orgRetry": "Retry",
+  "scopePicker": "Select contract",
+  "scopeCompany": "Company workspace",
+  "scopeDetails": "Contract details",
+  "scopeInstallation": "Installation workflow",
+  "scopeUnavailable": "Check the link or select a contract from the company workspace.",
+  "flowSite": "Site and foundation",
+  "flowSiteNote": "Identify the installation point, sector and contractor. Check the foundation and record any obstacles.",
+  "flowInstall": "Preparation, installation and power",
+  "flowInstallNote": "Record each stage separately. Equipment can await electrical connection after mechanical installation.",
+  "flowInspect": "Inspections and tests",
+  "flowInspectNote": "Track UG, Zimmatic and Future of Egypt inspections, wet and dry tests, supervisors and documents.",
+  "flowAccept": "Final handover",
+  "flowAcceptNote": "Verify the signed Future of Egypt handover and match the equipment number.",
+  "shSettings": "Settings",
+  "shBackToSettings": "Back to settings",
+  "shOverview": "Overview",
+  "shCompany": "Company",
+  "shContracts": "Contracts",
+  "shEmployees": "Employees",
+  "shMembership": "My membership",
+  "shPermissions": "Permissions",
+  "shMenu": "Menu",
+  "shSwitchCompany": "Switch company",
+  "shSignOut": "Sign out",
+  "shRefresh": "Refresh",
+  "shRetry": "Retry",
+  "shRefreshError": "Could not refresh the workspace.",
+  "shPeriodLabel": "Period",
+  "shPeriodAll": "All periods",
+  "shLastUpdatedLabel": "Last updated",
+  "shDateAndTime": "{date} · {time}",
+  "@shDateAndTime": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "shActiveContracts": "Active contracts",
+  "shDraftContracts": "Draft contracts",
+  "shOpenRegister": "Open register",
+  "ctrStartDateFilter": "Filter start date",
+  "ctrStartFrom": "Starting from",
+  "ctrStartTo": "Starting through",
+  "ctrApplyDateFilter": "Apply dates",
+  "ctrClearDateFilter": "Clear dates",
+  "ctrInvalidDateRange": "End date must be on or after start date.",
+  "ctrStartFromValue": "From {date}",
+  "@ctrStartFromValue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrStartToValue": "To {date}",
+  "@ctrStartToValue": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "ctrDueDateFilter": "Filter due date",
+  "ctrEventDateFilter": "Filter event date",
+  "ctrRangeFrom": "From",
+  "ctrRangeTo": "To",
+  "ctrSearchGoals": "Search goals",
+  "ctrSearchHistory": "Search history",
+  "ctrNoSectionResults": "No matching entries",
+  "wsCompanySearch": "Search companies",
+  "wsNoCompanies": "No companies",
+  "wsPrevious": "Previous",
+  "wsNext": "Next",
+  "wsUpdated": "Workspace refreshed.",
+  "wsPage": "Page {page} of {pages}",
+  "@wsPage": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "draftChecking": "Checking for saved drafts…",
+  "draftLocallySaved": "Draft saved on this device.",
+  "draftLocallyRestored": "Draft restored from this device.",
+  "draftLocalUnavailable": "Local draft storage unavailable.",
+  "draftLocalClearFailed": "Could not clear the local draft.",
+  "draftCloseQuestion": "Keep your unsaved changes?",
+  "draftKeepLocal": "Save draft on device",
+  "orgSearchHint": "Search by name or email",
+  "orgAllRoles": "All roles",
+  "orgAllMemberships": "All memberships",
+  "orgClearFilters": "Clear filters",
+  "orgEmployeesLoading": "Loading employees",
+  "orgEmployeesLoadError": "Could not load employees.",
+  "orgCreatedFrom": "Created from",
+  "orgCreatedTo": "Created through",
+  "orgDateFilterValue": "{label} · {date}",
+  "@orgDateFilterValue": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "orgEmployeeCount": "{count} employees",
+  "@orgEmployeeCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "orgApplyFilter": "Apply",
+  "orgKeepLocalDraft": "Keep draft and close",
+  "orgLocalDraftRestored": "Draft restored from this device.",
+  "orgLocalDraftSaved": "Draft saved on this device.",
+  "orgLocalDraftUnavailable": "Unable to save the draft on this device."
+}

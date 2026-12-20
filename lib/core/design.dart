@@ -3,16 +3,34 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart' show NumberFormat;
 import '../l10n/l10n.dart';
+import '../l10n/language.dart';
+export '../l10n/language.dart';
 
 const actionBlue = Color(0xff2156A0),
     ink = Color(0xff202936),
     selectionFill = Color(0xffE7EFFB),
-    paper = Color(0xffF7F8FA),
-    hairline = Color(0xffDDE2E9),
+    paper = Color(0xffF5F7F6),
+    hairline = Color(0xffDBE2DE),
     mutedInk = Color(0xff526071),
     controlBorder = Color(0xff8290A0),
     keyboardFocus = Color(0xff165DC0);
 const controlFill = Color(0xffF2F4F7);
+
+// Finance uses the same layout and typography with an olive accent.
+const financeOlive = Color(0xff50662B),
+    financeOliveDark = Color(0xff324522),
+    financeSelection = Color(0xffe6efd6),
+    financeSoft = Color(0xfff1f5e9),
+    financeCanvas = Color(0xfff3f6f1);
+
+const workspaceCard = BoxDecoration(
+  color: Colors.white,
+  border: Border.fromBorderSide(BorderSide(color: hairline)),
+  borderRadius: BorderRadius.all(Radius.circular(14)),
+  boxShadow: [
+    BoxShadow(color: Color(0x070e2918), blurRadius: 8, offset: Offset(0, 3)),
+  ],
+);
 const bundledArabicFont = 'Noto Sans Arabic UI';
 const bundledLatinFont = 'DM Sans';
 
@@ -87,13 +105,18 @@ Future<T?> showWorkspaceDialog<T>({
       context: context,
       useRootNavigator: useRootNavigator,
       barrierDismissible: false,
-      barrierColor: parent == null
+      barrierColor: parent == null || parent.widget.isPage
           ? const Color(0x66182030)
           : Colors.transparent,
       animationStyle: interactionMotion(context),
       builder: (popup) => CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.escape): () {
+            if (ModalRoute.isCurrentOf(popup) == true) {
+              Navigator.of(popup).maybePop();
+            }
+          },
+          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () {
             if (ModalRoute.isCurrentOf(popup) == true) {
               Navigator.of(popup).maybePop();
             }
@@ -115,9 +138,13 @@ class WorkspaceDialogSurface extends StatefulWidget {
   const WorkspaceDialogSurface({
     super.key,
     this.nested = false,
+    this.isPage = false,
     required this.child,
   });
   final bool nested;
+  // A full-screen page stays visible behind its dialogs. Hide only an
+  // intermediate dialog, so multiple modal cards never stack visually.
+  final bool isPage;
   final Widget child;
   @override
   State<WorkspaceDialogSurface> createState() => _WorkspaceDialogSurfaceState();
@@ -128,7 +155,42 @@ class _WorkspaceDialogSurfaceState extends State<WorkspaceDialogSurface> {
   void cover(bool value) => setState(() => covered = value);
   @override
   Widget build(BuildContext context) =>
-      Offstage(offstage: covered, child: widget.child);
+      Offstage(offstage: covered && !widget.isPage, child: widget.child);
+}
+
+/// Give the platform Back intent and keyboard the same behavior as the
+/// visible control, including any confirmation required by the current form.
+class WorkspaceBackScope extends StatelessWidget {
+  const WorkspaceBackScope({
+    super.key,
+    required this.onBack,
+    required this.child,
+  });
+  final VoidCallback onBack;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = TickerMode.valuesOf(context).enabled;
+    void goBack() {
+      if (active && ModalRoute.isCurrentOf(context) == true) onBack();
+    }
+
+    return PopScope<Object?>(
+      canPop: !active,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) goBack();
+      },
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): goBack,
+          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true):
+              goBack,
+        },
+        child: FocusScope(autofocus: true, child: child),
+      ),
+    );
+  }
 }
 
 /// A small outlined face inside a full-size pointer and keyboard target.
@@ -146,7 +208,7 @@ class CompactIconAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: tooltip,
+    tooltip: uiOpt(tooltip),
     onPressed: onPressed,
     style:
         IconButton.styleFrom(
@@ -159,7 +221,10 @@ class CompactIconAction extends StatelessWidget {
         ).copyWith(
           side: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.focused)
-                ? const BorderSide(color: keyboardFocus, width: 2)
+                ? BorderSide(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 2,
+                  )
                 : BorderSide.none,
           ),
         ),
@@ -221,10 +286,15 @@ class WorkspacePager extends StatelessWidget {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  label ??
-                      (totalPages == null
-                          ? 'صفحة $current'
-                          : t.ctrPageCount(current, number.format(totalPages))),
+                  ui(
+                    label ??
+                        (totalPages == null
+                            ? 'صفحة $current'
+                            : t.ctrPageCount(
+                                current,
+                                number.format(totalPages),
+                              )),
+                  ),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.labelMedium,
                 ),
@@ -263,7 +333,7 @@ ButtonStyle workspaceDataLinkStyle(BuildContext context) =>
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       backgroundColor: Colors.transparent,
       disabledBackgroundColor: Colors.transparent,
-      foregroundColor: actionBlue,
+      foregroundColor: Theme.of(context).colorScheme.primary,
       disabledForegroundColor: mutedInk,
     ).copyWith(
       textStyle: WidgetStateProperty.resolveWith(
@@ -276,7 +346,7 @@ ButtonStyle workspaceDataLinkStyle(BuildContext context) =>
       ),
       side: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.focused)
-            ? const BorderSide(color: keyboardFocus, width: 2)
+            ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2)
             : BorderSide.none,
       ),
     );
@@ -301,9 +371,11 @@ class WorkspaceFilterToggle extends StatelessWidget {
       expanded: expanded,
       child: OutlinedButton.icon(
         icon: const Icon(Icons.tune, size: 18),
-        label: Text(count == 0 ? 'تصفية' : 'تصفية ($countText)'),
+        label: Text(ui(count == 0 ? 'تصفية' : 'تصفية ($countText)')),
         style: OutlinedButton.styleFrom(
-          backgroundColor: expanded || count > 0 ? selectionFill : Colors.white,
+          backgroundColor: expanded || count > 0
+              ? Theme.of(context).colorScheme.secondaryContainer
+              : Colors.white,
         ),
         onPressed: onPressed,
       ),
@@ -311,14 +383,18 @@ class WorkspaceFilterToggle extends StatelessWidget {
   }
 }
 
-ThemeData agronovaTheme({bool reduceMotion = false}) {
+ThemeData agronovaTheme({bool reduceMotion = false, bool finance = false}) {
+  final accent = finance ? financeOlive : actionBlue;
+  final focus = finance ? financeOliveDark : keyboardFocus;
+  final selection = finance ? financeSelection : selectionFill;
   final buttonDuration = reduceMotion ? Duration.zero : _interactionDuration;
   final colors = ColorScheme.fromSeed(
-    seedColor: actionBlue,
-    primary: actionBlue,
-    secondary: const Color(0xff46586F),
-    primaryContainer: const Color(0xffDDF3E6),
-    onPrimaryContainer: const Color(0xff215D3D),
+    seedColor: accent,
+    primary: accent,
+    secondary: finance ? financeOliveDark : const Color(0xff46586F),
+    secondaryContainer: selection,
+    primaryContainer: finance ? financeSelection : const Color(0xffDDF3E6),
+    onPrimaryContainer: finance ? financeOliveDark : const Color(0xff215D3D),
     tertiaryContainer: const Color(0xffFFF0D2),
     onTertiaryContainer: const Color(0xff704909),
     surfaceContainerHighest: const Color(0xffE8ECF2),
@@ -338,7 +414,7 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
     colorScheme: colors,
     fontFamily: arabicFont,
     fontFamilyFallback: interfaceFontFallback,
-    scaffoldBackgroundColor: paper,
+    scaffoldBackgroundColor: finance ? financeCanvas : paper,
     dividerColor: hairline,
     visualDensity: VisualDensity.standard,
   );
@@ -357,14 +433,15 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
     letterSpacing: 0,
     color: ink,
   );
+  final titleColor = finance ? financeOliveDark : ink;
   final border = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(7),
+    borderRadius: BorderRadius.circular(10),
     borderSide: const BorderSide(color: controlBorder),
   );
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(7));
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
   final focusRing = WidgetStateProperty.resolveWith<BorderSide?>(
     (states) => states.contains(WidgetState.focused)
-        ? const BorderSide(color: keyboardFocus, width: 2)
+        ? BorderSide(color: focus, width: 2)
         : null,
   );
   final controlSide = WidgetStateProperty.resolveWith<BorderSide>((states) {
@@ -372,22 +449,24 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
       return const BorderSide(color: hairline);
     }
     if (states.contains(WidgetState.focused)) {
-      return const BorderSide(color: keyboardFocus, width: 2);
+      return BorderSide(color: focus, width: 2);
     }
     if (states.contains(WidgetState.hovered) ||
         states.contains(WidgetState.pressed)) {
-      return const BorderSide(color: actionBlue, width: 1.5);
+      return BorderSide(color: accent, width: 1.5);
     }
-    return const BorderSide(color: controlBorder);
+    return BorderSide(
+      color: finance ? const Color(0xffabb9a0) : const Color(0xffadbac6),
+    );
   });
   return theme.copyWith(
     textTheme: text.copyWith(
       headlineLarge: type(30, FontWeight.w700),
       headlineMedium: type(28, FontWeight.w700),
       headlineSmall: type(23, FontWeight.w700),
-      titleLarge: type(20, FontWeight.w700),
-      titleMedium: type(17, FontWeight.w700),
-      titleSmall: type(16, FontWeight.w500),
+      titleLarge: type(20, FontWeight.w700).copyWith(color: titleColor),
+      titleMedium: type(17, FontWeight.w700).copyWith(color: titleColor),
+      titleSmall: type(16, FontWeight.w500).copyWith(color: titleColor),
       bodyLarge: type(16, FontWeight.w400),
       bodyMedium: type(16, FontWeight.w400),
       bodySmall: type(14, FontWeight.w400),
@@ -395,7 +474,13 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
       labelMedium: type(14, FontWeight.w500),
       labelSmall: type(14, FontWeight.w500),
     ),
-    focusColor: keyboardFocus.withValues(alpha: .12),
+    focusColor: focus.withValues(alpha: .12),
+    hoverColor: accent.withValues(alpha: .06),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: accent,
+      selectionColor: accent.withValues(alpha: .18),
+      selectionHandleColor: accent,
+    ),
     inputDecorationTheme: InputDecorationTheme(
       isDense: true,
       floatingLabelBehavior: FloatingLabelBehavior.always,
@@ -407,7 +492,7 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
           color: states.contains(WidgetState.error)
               ? colors.error
               : states.contains(WidgetState.focused)
-              ? actionBlue
+              ? accent
               : mutedInk,
         ),
       ),
@@ -417,7 +502,7 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
       border: border,
       enabledBorder: border,
       focusedBorder: border.copyWith(
-        borderSide: const BorderSide(color: keyboardFocus, width: 2),
+        borderSide: BorderSide(color: focus, width: 2),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       errorMaxLines: 3,
@@ -439,7 +524,7 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         animationDuration: buttonDuration,
         shape: shape,
-        foregroundColor: ink,
+        foregroundColor: finance ? financeOliveDark : ink,
         backgroundColor: Colors.white,
         disabledBackgroundColor: paper,
         textStyle: type(15, FontWeight.w500),
@@ -451,7 +536,7 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
         tapTargetSize: MaterialTapTargetSize.padded,
         animationDuration: buttonDuration,
         shape: shape,
-        foregroundColor: actionBlue,
+        foregroundColor: accent,
         textStyle: type(
           15,
           FontWeight.w500,
@@ -464,8 +549,8 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
         tapTargetSize: MaterialTapTargetSize.padded,
         animationDuration: buttonDuration,
         shape: shape,
-        foregroundColor: mutedInk,
-        backgroundColor: controlFill,
+        foregroundColor: finance ? financeOlive : mutedInk,
+        backgroundColor: finance ? financeSoft : controlFill,
       ).copyWith(side: focusRing),
     ),
     cardTheme: CardThemeData(
@@ -473,7 +558,7 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
       color: Colors.white,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: hairline),
       ),
     ),
@@ -483,7 +568,10 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
       space: 1,
     ),
     dataTableTheme: DataTableThemeData(
-      headingRowColor: const WidgetStatePropertyAll(controlFill),
+      dataRowColor: const WidgetStatePropertyAll(Colors.white),
+      headingRowColor: WidgetStatePropertyAll(
+        finance ? financeSoft : controlFill,
+      ),
       headingTextStyle: type(15, FontWeight.w700),
       dataTextStyle: type(16, FontWeight.w400),
       horizontalMargin: 16,
@@ -494,24 +582,21 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
       shape: shape,
       side: WidgetStateBorderSide.resolveWith(
         (states) => states.contains(WidgetState.focused)
-            ? const BorderSide(color: keyboardFocus, width: 2)
+            ? BorderSide(color: focus, width: 2)
             : BorderSide(
                 color: states.contains(WidgetState.selected)
-                    ? actionBlue
+                    ? accent
                     : controlBorder,
               ),
       ),
-      selectedColor: selectionFill,
-      checkmarkColor: actionBlue,
+      selectedColor: selection,
+      checkmarkColor: accent,
       backgroundColor: Colors.white,
       labelStyle: type(14, FontWeight.w600),
-      secondaryLabelStyle: type(
-        14,
-        FontWeight.w600,
-      ).copyWith(color: actionBlue),
+      secondaryLabelStyle: type(14, FontWeight.w600).copyWith(color: accent),
     ),
     dialogTheme: DialogThemeData(
-      elevation: 8,
+      elevation: 10,
       shadowColor: const Color(0x33202A38),
       clipBehavior: Clip.antiAlias,
       backgroundColor: Colors.white,
@@ -519,7 +604,7 @@ ThemeData agronovaTheme({bool reduceMotion = false}) {
       titleTextStyle: type(22, FontWeight.w700),
       contentTextStyle: type(16, FontWeight.w400),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(16),
         side: const BorderSide(color: hairline),
       ),
     ),
@@ -618,9 +703,11 @@ class _WorkspaceDateDialogState extends State<WorkspaceDateDialog> {
                       Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: IconButton(
-                          tooltip: _typing
-                              ? labels.calendarModeButtonLabel
-                              : labels.inputDateModeButtonLabel,
+                          tooltip: uiOpt(
+                            _typing
+                                ? labels.calendarModeButtonLabel
+                                : labels.inputDateModeButtonLabel,
+                          ),
                           onPressed: _switchMode,
                           icon: Icon(
                             _typing
@@ -665,7 +752,7 @@ class _WorkspaceDateDialogState extends State<WorkspaceDateDialog> {
                   ),
                   FilledButton(
                     onPressed: _opening ? null : _confirm,
-                    child: Text(labels.okButtonLabel),
+                    child: Text(ui(labels.okButtonLabel)),
                   ),
                 ],
               ),
@@ -675,6 +762,43 @@ class _WorkspaceDateDialogState extends State<WorkspaceDateDialog> {
       ),
     );
   }
+}
+
+/// Shared masthead for the Projects and Contracts workspaces.
+class WorkspaceBanner extends StatelessWidget {
+  const WorkspaceBanner({super.key, required this.child, this.compact = false});
+
+  final Widget child;
+  final bool compact;
+
+  static ButtonStyle get iconStyle =>
+      IconButton.styleFrom(
+        foregroundColor: Colors.white,
+        disabledForegroundColor: Colors.white60,
+        backgroundColor: Colors.transparent,
+      ).copyWith(
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.focused)
+              ? const BorderSide(color: Colors.white, width: 2)
+              : const BorderSide(color: Colors.white60),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xff283e25), financeOlive],
+        begin: AlignmentDirectional.centerStart,
+        end: AlignmentDirectional.centerEnd,
+      ),
+      borderRadius: BorderRadius.circular(compact ? 14 : 18),
+    ),
+    padding: compact
+        ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
+        : const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
+    child: child,
+  );
 }
 
 class Brand extends StatelessWidget {
@@ -693,6 +817,73 @@ class Brand extends StatelessWidget {
       color: light ? Colors.white : ink,
     ),
   );
+}
+
+/// The leaf and wordmark share a single click and keyboard target.
+class BrandHomeButton extends StatelessWidget {
+  const BrandHomeButton({
+    super.key,
+    required this.onPressed,
+    this.compact = false,
+    this.light = false,
+  });
+  final VoidCallback onPressed;
+  final bool compact, light;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = bi('AgroNova · Home', 'AgroNova · الرئيسية');
+    final leaf = Icon(
+      Icons.eco_rounded,
+      color: light ? Colors.white : financeOlive,
+      size: compact ? 24 : 28,
+    );
+    if (compact) {
+      return IconButton.outlined(
+        tooltip: label,
+        onPressed: onPressed,
+        style: light ? WorkspaceBanner.iconStyle : null,
+        icon: leaf,
+      );
+    }
+    return Tooltip(
+      message: label,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style:
+            OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              backgroundColor: Colors.transparent,
+            ).copyWith(
+              side: WidgetStateProperty.resolveWith((states) {
+                final focused = states.contains(WidgetState.focused);
+                return BorderSide(
+                  color: light
+                      ? Colors.white70
+                      : focused
+                      ? financeOlive
+                      : hairline,
+                  width: focused ? 2 : 1,
+                );
+              }),
+            ),
+        child: Row(
+          textDirection: TextDirection.ltr,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            leaf,
+            const SizedBox(width: 6),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Brand(light: light),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class PopupCloseButton extends StatelessWidget {
@@ -734,7 +925,7 @@ class PopupHeading extends StatelessWidget {
     final heading = Semantics(
       header: true,
       child: Text(
-        title,
+        ui(title),
         style: (style ?? theme.textTheme.headlineSmall)?.copyWith(
           fontWeight: FontWeight.w700,
           height: 1.35,
@@ -745,7 +936,7 @@ class PopupHeading extends StatelessWidget {
     final back = OutlinedButton.icon(
       onPressed: onClose,
       icon: const Icon(Icons.arrow_back_rounded, size: 17),
-      label: const Text('رجوع'),
+      label: Text(ui('رجوع')),
       style: OutlinedButton.styleFrom(
         padding: const EdgeInsets.symmetric(horizontal: 8),
       ),
@@ -781,6 +972,7 @@ class PopupHeading extends StatelessWidget {
 class WorkspaceOption extends StatelessWidget {
   const WorkspaceOption({
     super.key,
+    this.focusNode,
     required this.label,
     required this.onPressed,
     this.icon,
@@ -789,6 +981,7 @@ class WorkspaceOption extends StatelessWidget {
     this.destructive = false,
   });
 
+  final FocusNode? focusNode;
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
@@ -804,15 +997,18 @@ class WorkspaceOption extends StatelessWidget {
     final foreground = destructive
         ? colors.error
         : selected == true
-        ? actionBlue
+        ? colors.primary
         : ink;
     return Semantics(
       selected: selected,
       child: OutlinedButton(
+        focusNode: focusNode,
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: foreground,
-          backgroundColor: selected == true ? selectionFill : Colors.white,
+          backgroundColor: selected == true
+              ? colors.secondaryContainer
+              : Colors.white,
           alignment: AlignmentDirectional.centerStart,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         ),
@@ -827,7 +1023,7 @@ class WorkspaceOption extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label),
+                  Text(ui(label)),
                   if (detail != null) ...[const SizedBox(height: 4), detail!],
                 ],
               ),
@@ -860,7 +1056,7 @@ class EmptyNotice extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              message,
+              ui(message),
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: mutedInk),
@@ -902,7 +1098,7 @@ class RecordValue extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: text.labelMedium?.copyWith(color: mutedInk)),
+          Text(ui(label), style: text.labelMedium?.copyWith(color: mutedInk)),
           const SizedBox(height: 4),
           selectable ? SelectionArea(child: content) : content,
         ],
@@ -975,7 +1171,9 @@ void showFeedback(BuildContext context, String message, {bool error = false}) {
     SnackBar(
       behavior: SnackBarBehavior.floating,
       duration: const Duration(seconds: 3),
-      backgroundColor: error ? Theme.of(context).colorScheme.error : actionBlue,
+      backgroundColor: error
+          ? Theme.of(context).colorScheme.error
+          : Theme.of(context).colorScheme.primary,
       content: Row(
         children: [
           ExcludeSemantics(
@@ -987,7 +1185,10 @@ void showFeedback(BuildContext context, String message, {bool error = false}) {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(message, style: const TextStyle(color: Colors.white)),
+            child: Text(
+              ui(message),
+              style: const TextStyle(color: Colors.white),
+            ),
           ),
         ],
       ),

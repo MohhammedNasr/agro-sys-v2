@@ -37,10 +37,14 @@ class ContractsPage extends StatefulWidget {
     required this.controller,
     this.initialStatus = 'all',
     this.onOpenContract,
+    this.onBack,
+    this.backLabel,
   });
 
   final String initialStatus;
   final ValueChanged<ContractRecord>? onOpenContract;
+  final VoidCallback? onBack;
+  final String? backLabel;
   final WorkspaceController controller;
 
   @override
@@ -185,6 +189,14 @@ class _ContractsPageState extends State<ContractsPage>
   void _changeCriteria({bool debounce = false}) {
     _page = 0;
     _requestPage(debounce: debounce);
+  }
+
+  void _clearFilters() {
+    _search.clear();
+    _status = 'all';
+    _dates = _noDateRange;
+    _changeCriteria();
+    _searchFocus.requestFocus();
   }
 
   void _submitSearch(String _) {
@@ -375,6 +387,10 @@ class _ContractsPageState extends State<ContractsPage>
         _search.text.trim().isEmpty && _status == 'all' && !hasDates;
     final add = controller.canManage
         ? FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.white,
+              foregroundColor: financeOliveDark,
+            ),
             onPressed: _addContract,
             icon: const Icon(Icons.add),
             label: Text(l10n.ctrAddContract),
@@ -392,7 +408,10 @@ class _ContractsPageState extends State<ContractsPage>
         final table =
             constraints.maxWidth >= _tableBreakpoint &&
             MediaQuery.textScalerOf(context).scale(15) <= 22;
-        final inset = table ? 32.0 : 16.0;
+        final inset = ((constraints.maxWidth - 1392) / 2).clamp(
+          constraints.maxWidth < 600 ? 16.0 : 24.0,
+          double.infinity,
+        );
         return FocusTraversalGroup(
           policy: OrderedTraversalPolicy(
             secondary: WidgetOrderTraversalPolicy(),
@@ -401,25 +420,67 @@ class _ContractsPageState extends State<ContractsPage>
             controller: _scroll,
             slivers: [
               SliverPadding(
-                padding: EdgeInsets.fromLTRB(inset, inset, inset, 16),
+                padding: EdgeInsets.fromLTRB(inset, table ? 24 : 16, inset, 12),
                 sliver: SliverList.list(
                   children: [
                     FocusTraversalOrder(
                       order: const NumericFocusOrder(0),
-                      child: _SectionHeading(
-                        title: l10n.ctrRegister,
-                        action: add,
+                      child: WorkspaceBanner(
+                        compact: constraints.maxWidth < 600,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (widget.onBack != null) ...[
+                              OutlinedButton.icon(
+                                key: const ValueKey('settings-back'),
+                                style: WorkspaceBanner.iconStyle,
+                                onPressed: widget.onBack,
+                                icon: const Icon(
+                                  Icons.arrow_back_rounded,
+                                  size: 19,
+                                ),
+                                label: Text(
+                                  widget.backLabel ?? l10n.shBackToSettings,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
+                            SizedBox(
+                              width: double.infinity,
+                              child: OverflowBar(
+                                alignment: MainAxisAlignment.spaceBetween,
+                                overflowAlignment: OverflowBarAlignment.start,
+                                spacing: 12,
+                                overflowSpacing: 8,
+                                children: [
+                                  Semantics(
+                                    header: true,
+                                    child: Text(
+                                      l10n.ctrRegister,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .headlineMedium
+                                          ?.copyWith(color: Colors.white),
+                                    ),
+                                  ),
+                                  ?add,
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 12),
                     FocusTraversalOrder(
                       order: const NumericFocusOrder(1),
                       child: _ContractFilterGroup(
+                        inline: !hasDates,
                         children: [
                           Align(
                             alignment: AlignmentDirectional.centerStart,
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 670),
+                              constraints: const BoxConstraints(maxWidth: 880),
                               child: _AdaptivePair(
                                 first: Semantics(
                                   hint: l10n.ctrSearchKeyboard,
@@ -450,21 +511,18 @@ class _ContractsPageState extends State<ContractsPage>
                                   ),
                                 ),
                                 second: DropdownButtonFormField<String>(
-                                  key: ValueKey((
-                                    _companyId,
-                                    widget.initialStatus,
-                                  )),
+                                  key: ValueKey((_companyId, _status)),
                                   initialValue: _status,
                                   barrierDismissible: false,
                                   isExpanded: true,
                                   decoration: InputDecoration(
-                                    labelText: l10n.ctrStatus,
+                                    labelText: uiOpt(l10n.ctrStatus),
                                   ),
                                   items: [
                                     popupCloseMenuItem<String>(),
                                     DropdownMenuItem(
                                       value: 'all',
-                                      child: Text(l10n.ctrAllStatuses),
+                                      child: Text(ui(l10n.ctrAllStatuses)),
                                     ),
                                     for (final status in [
                                       'draft',
@@ -474,12 +532,13 @@ class _ContractsPageState extends State<ContractsPage>
                                       DropdownMenuItem(
                                         value: status,
                                         child: Text(
-                                          _statusLabel(context, status),
+                                          ui(_statusLabel(context, status)),
                                         ),
                                       ),
                                   ],
                                   onChanged: (value) {
-                                    _status = value!;
+                                    if (value == null) return;
+                                    _status = value;
                                     _changeCriteria();
                                   },
                                 ),
@@ -522,7 +581,7 @@ class _ContractsPageState extends State<ContractsPage>
                     child: _EmptyPanel(
                       title: l10n.ctrRegisterLoadError,
                       description: context.errorText(_loadError!),
-                      action: TextButton(
+                      action: OutlinedButton(
                         onPressed: _requestPage,
                         child: Text(l10n.ctrRetryLoad),
                       ),
@@ -539,105 +598,126 @@ class _ContractsPageState extends State<ContractsPage>
                     child: _EmptyPanel(
                       title: unfiltered ? l10n.ctrEmpty : l10n.ctrNoResults,
                       description: unfiltered ? null : l10n.ctrNoResultsHelp,
+                      action: unfiltered ? null : _resetButton(),
                     ),
                   ),
                 ),
               if (records.isNotEmpty)
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(inset, 0, inset, 24),
-                  sliver: SliverMainAxisGroup(
-                    slivers: [
-                      if (table)
-                        SliverToBoxAdapter(
-                          child: FocusTraversalOrder(
-                            order: const NumericFocusOrder(2),
-                            child: _RegisterColumns(
-                              sort: _sort,
-                              ascending: _ascending,
-                              onSort: (column) {
-                                _ascending = _sort == column
-                                    ? !_ascending
-                                    : true;
-                                _sort = column;
-                                _changeCriteria();
+                  sliver: DecoratedSliver(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: hairline),
+                    ),
+                    sliver: SliverMainAxisGroup(
+                      slivers: [
+                        if (table)
+                          SliverToBoxAdapter(
+                            child: FocusTraversalOrder(
+                              order: const NumericFocusOrder(2),
+                              child: _RegisterColumns(
+                                sort: _sort,
+                                ascending: _ascending,
+                                onSort: (column) {
+                                  _ascending = _sort == column
+                                      ? !_ascending
+                                      : true;
+                                  _sort = column;
+                                  _changeCriteria();
+                                },
+                              ),
+                            ),
+                          ),
+                        FocusTraversalOrder(
+                          order: const NumericFocusOrder(3),
+                          child: Focus(
+                            focusNode: _rowsFocus,
+                            includeSemantics: false,
+                            onFocusChange: (focused) {
+                              setState(() {
+                                if (focused) _selectedId = selectedId;
+                              });
+                              if (focused && selectedId != null) {
+                                _showSelected(selectedId);
+                                final selected = records
+                                    .where((record) => record.id == selectedId)
+                                    .firstOrNull;
+                                if (selected != null) {
+                                  _announceSelection(selected);
+                                }
+                              }
+                            },
+                            onKeyEvent: (_, event) =>
+                                _handleRows(event, records),
+                            child: SliverList.builder(
+                              itemCount: records.length,
+                              itemBuilder: (context, index) {
+                                final record = records[index];
+                                return _RegisterRow(
+                                  key: _rowKeys.putIfAbsent(
+                                    record.id,
+                                    GlobalKey.new,
+                                  ),
+                                  record: record,
+                                  table: table,
+                                  focused:
+                                      _rowsFocus.hasPrimaryFocus &&
+                                      selectedId == record.id,
+                                  onOpen: () => _open(record),
+                                );
                               },
                             ),
                           ),
                         ),
-                      FocusTraversalOrder(
-                        order: const NumericFocusOrder(3),
-                        child: Focus(
-                          focusNode: _rowsFocus,
-                          includeSemantics: false,
-                          onFocusChange: (focused) {
-                            setState(() {
-                              if (focused) _selectedId = selectedId;
-                            });
-                            if (focused && selectedId != null) {
-                              _showSelected(selectedId);
-                              final selected = records
-                                  .where((record) => record.id == selectedId)
-                                  .firstOrNull;
-                              if (selected != null) {
-                                _announceSelection(selected);
-                              }
-                            }
-                          },
-                          onKeyEvent: (_, event) => _handleRows(event, records),
-                          child: SliverList.builder(
-                            itemCount: records.length,
-                            itemBuilder: (context, index) {
-                              final record = records[index];
-                              return _RegisterRow(
-                                key: _rowKeys.putIfAbsent(
-                                  record.id,
-                                  GlobalKey.new,
-                                ),
-                                record: record,
-                                table: table,
-                                focused:
-                                    _rowsFocus.hasPrimaryFocus &&
-                                    selectedId == record.id,
-                                onOpen: () => _open(record),
-                              );
-                            },
-                          ),
-                        ),
-                      ),
-                      SliverToBoxAdapter(
-                        child: FocusTraversalOrder(
-                          order: const NumericFocusOrder(4),
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Wrap(
-                              spacing: 16,
-                              runSpacing: 8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Semantics(
-                                  liveRegion: true,
-                                  child: Text(
-                                    l10n.ctrCount(number.format(total)),
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
-                                        ),
+                        SliverToBoxAdapter(
+                          child: FocusTraversalOrder(
+                            order: const NumericFocusOrder(4),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 12,
+                              ),
+                              child: Wrap(
+                                spacing: 16,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Text(
+                                      total == 1 &&
+                                              Localizations.localeOf(
+                                                    context,
+                                                  ).languageCode ==
+                                                  'en'
+                                          ? '1 contract'
+                                          : l10n.ctrCount(number.format(total)),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(
+                                              context,
+                                            ).colorScheme.onSurfaceVariant,
+                                          ),
+                                    ),
                                   ),
-                                ),
-                                _ContractPagination(
-                                  page: page,
-                                  total: total,
-                                  enabled: !_pending,
-                                  onChanged: changePage,
-                                ),
-                              ],
+                                  if (!unfiltered) _resetButton(),
+                                  _ContractPagination(
+                                    page: page,
+                                    total: total,
+                                    enabled: !_pending,
+                                    onChanged: changePage,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
             ],
@@ -646,6 +726,13 @@ class _ContractsPageState extends State<ContractsPage>
       },
     );
   }
+
+  Widget _resetButton() => OutlinedButton.icon(
+    key: const ValueKey('contract-clear-filters'),
+    onPressed: _clearFilters,
+    icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
+    label: Text(bi('Clear filters', 'مسح التصفيات')),
+  );
 }
 
 typedef _DateRange = ({DateTime? from, DateTime? to});
@@ -653,25 +740,40 @@ typedef _DateRange = ({DateTime? from, DateTime? to});
 const _noDateRange = (from: null, to: null);
 
 class _ContractFilterGroup extends StatelessWidget {
-  const _ContractFilterGroup({required this.children});
+  const _ContractFilterGroup({required this.children, this.inline = false});
 
   final List<Widget> children;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+        color: colors.surface,
         border: Border.all(color: colors.outlineVariant),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 16, 12, 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 4,
-          children: children,
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 14),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+            if (inline && constraints.maxWidth >= 754 * scale) {
+              return Row(
+                spacing: 16,
+                children: [
+                  Expanded(child: children.first),
+                  children.last,
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: children,
+            );
+          },
         ),
       ),
     );
@@ -699,10 +801,10 @@ class _ContractDateFilter extends StatelessWidget {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        TextButton.icon(
+        OutlinedButton.icon(
           onPressed: onPressed,
           icon: const Icon(Icons.date_range_outlined),
-          label: Text(label),
+          label: Text(ui(label)),
         ),
         if (range.from case final from?)
           Text(l10n.ctrStartFromValue(_date(context, from))),
@@ -815,7 +917,7 @@ class _DateRangeDialogState extends State<_DateRangeDialog> {
   }
 }
 
-const _columnFlex = [4, 5, 4, 3, 4];
+const _columnFlex = [5, 5, 4, 3, 4];
 
 class _RegisterColumns extends StatelessWidget {
   const _RegisterColumns({
@@ -838,8 +940,13 @@ class _RegisterColumns extends StatelessWidget {
       l10n.ctrStatus,
       l10n.ctrStartDate,
     ];
-    return ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainer,
+    return Container(
+      decoration: const BoxDecoration(
+        color: financeSoft,
+        border: Border(bottom: BorderSide(color: hairline)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(10, 2, 38, 2),
       child: Row(
         children: [
           for (final (index, column) in ContractSort.values.indexed)
@@ -855,12 +962,24 @@ class _RegisterColumns extends StatelessWidget {
                   onPressed: () => onSort(column),
                   style: TextButton.styleFrom(
                     alignment: AlignmentDirectional.centerStart,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 6,
+                    ),
+                    foregroundColor: sort == column
+                        ? financeOliveDark
+                        : mutedInk,
+                    textStyle: Theme.of(context).textTheme.labelMedium
+                        ?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.none,
+                        ),
                   ),
                   child: Wrap(
                     spacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Text(labels[index]),
+                      Text(ui(labels[index])),
                       Icon(
                         sort == column
                             ? (ascending
@@ -904,7 +1023,7 @@ class _RegisterRow extends StatelessWidget {
     final reference = DecoratedBox(
       decoration: BoxDecoration(
         border: Border.all(
-          color: focused ? keyboardFocus : Colors.transparent,
+          color: focused ? colors.secondary : Colors.transparent,
           width: 2,
         ),
         borderRadius: BorderRadius.circular(4),
@@ -918,6 +1037,7 @@ class _RegisterRow extends StatelessWidget {
               (table ? theme.textTheme.titleSmall : theme.textTheme.titleMedium)
                   ?.copyWith(
                     color: colors.primary,
+                    fontWeight: FontWeight.w700,
                     decoration: TextDecoration.underline,
                   ),
         ),
@@ -938,11 +1058,10 @@ class _RegisterRow extends StatelessWidget {
     );
     final columns = [reference, title, client, status, date];
     return Material(
-      color: theme.colorScheme.surface,
-      shape: Border(
-        bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
+      color: focused ? financeSelection : Colors.transparent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       child: InkWell(
+        hoverColor: financeSoft,
         canRequestFocus: false,
         onTap: onOpen,
         child: Semantics(
@@ -950,47 +1069,67 @@ class _RegisterRow extends StatelessWidget {
           focused: focused,
           selected: focused,
           child: Container(
-            constraints: BoxConstraints(minHeight: table ? 44 : 48),
-            padding: EdgeInsets.symmetric(
-              horizontal: table ? 8 : 12,
-              vertical: table ? 8 : 12,
+            constraints: const BoxConstraints(minHeight: 60),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: hairline)),
             ),
-            child: DefaultTextStyle.merge(
-              style: TextStyle(fontSize: table ? 15 : 16),
-              child: table
-                  ? Row(
-                      children: [
-                        for (final (index, column) in columns.indexed)
-                          Expanded(
-                            flex: _columnFlex[index],
-                            child: Padding(
-                              padding: const EdgeInsetsDirectional.only(end: 8),
-                              child: Align(
-                                alignment: AlignmentDirectional.centerStart,
-                                child: column,
+            padding: EdgeInsets.symmetric(
+              horizontal: table ? 10 : 14,
+              vertical: 12,
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: DefaultTextStyle.merge(
+                    style: TextStyle(fontSize: table ? 15 : 16),
+                    child: table
+                        ? Row(
+                            children: [
+                              for (final (index, column) in columns.indexed)
+                                Expanded(
+                                  flex: _columnFlex[index],
+                                  child: Padding(
+                                    padding: EdgeInsetsDirectional.only(
+                                      start: index == 0 ? 0 : 6,
+                                      end: 6,
+                                    ),
+                                    child: Align(
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: column,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 4,
+                            children: [
+                              reference,
+                              title,
+                              if (record.client.isNotEmpty) client,
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  status,
+                                  if (record.startDate != null) date,
+                                ],
                               ),
-                            ),
+                            ],
                           ),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 4,
-                      children: [
-                        reference,
-                        title,
-                        if (record.client.isNotEmpty) client,
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            status,
-                            if (record.startDate != null) date,
-                          ],
-                        ),
-                      ],
-                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.arrow_forward_ios_rounded,
+                  size: 16,
+                  color: financeOlive,
+                ),
+                const SizedBox(width: 4),
+              ],
             ),
           ),
         ),
@@ -1007,9 +1146,13 @@ class ContractFilePage extends StatefulWidget {
     required this.contractId,
     this.page,
     this.workspaceBuilder,
+    this.onSelectPage,
+    this.onBackToContracts,
   });
 
   final ContractPage? page;
+  final ValueChanged<ContractPage>? onSelectPage;
+  final VoidCallback? onBackToContracts;
   final Widget Function(
     ContractRecord? record,
     Widget content,
@@ -1394,6 +1537,7 @@ class _ContractFilePageState extends State<ContractFilePage>
       spacing: 12,
       children: [
         _ContractFilterGroup(
+          inline: resource.dates == _noDateRange,
           children: [
             Align(
               alignment: AlignmentDirectional.centerStart,
@@ -1405,7 +1549,7 @@ class _ContractFilePageState extends State<ContractFilePage>
                   onSubmitted: (_) => resetPage(),
                   onChanged: (_) => _queueSearch(resource, resetPage),
                   decoration: InputDecoration(
-                    labelText: searchLabel,
+                    labelText: uiOpt(searchLabel),
                     prefixIcon: const Icon(Icons.search),
                     suffixIcon: resource.query.text.isEmpty
                         ? null
@@ -1454,7 +1598,7 @@ class _ContractFilePageState extends State<ContractFilePage>
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final refreshButton = IconButton(
+    final refreshButton = IconButton.outlined(
       onPressed: _record.pending || !_scoped ? null : _refresh,
       tooltip: l10n.ctrReload,
       icon: const Icon(Icons.refresh),
@@ -1510,6 +1654,12 @@ class _ContractFilePageState extends State<ContractFilePage>
       );
     }
     final page = widget.page;
+    final heading = _ContractHeading(
+      record: record,
+      inFile: page == null || page.index < ContractPage.installation.index,
+      onBack: widget.onBackToContracts,
+      onSelect: widget.onSelectPage,
+    );
     if (page != null && page.index >= ContractPage.installation.index) {
       if (record.kind != 'installation') {
         return Center(child: Text(l10n.ctrUnavailable));
@@ -1529,6 +1679,7 @@ class _ContractFilePageState extends State<ContractFilePage>
             Expanded(
               child: InstallationRegister(
                 key: ValueKey((record.id, page)),
+                heading: heading,
                 contractId: record.id,
                 client: client,
                 followups: page == ContractPage.followups,
@@ -1550,6 +1701,7 @@ class _ContractFilePageState extends State<ContractFilePage>
       }
       return InstallationReports(
         key: ValueKey((record.id, page)),
+        heading: heading,
         contractId: record.id,
         client: client,
         report: page.name,
@@ -1557,12 +1709,12 @@ class _ContractFilePageState extends State<ContractFilePage>
       );
     }
     return ListView(
-      padding: const EdgeInsets.all(_gutter),
+      padding: EdgeInsets.all(MediaQuery.sizeOf(context).width < 600 ? 16 : 24),
       children: [
         Align(
-          alignment: AlignmentDirectional.topStart,
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1060),
+            constraints: const BoxConstraints(maxWidth: 1392),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 16,
@@ -1571,28 +1723,8 @@ class _ContractFilePageState extends State<ContractFilePage>
                   LinearProgressIndicator(semanticsLabel: l10n.ctrLoading),
                 if (_record.error != null)
                   _loadNotice(error: true, retry: _refresh),
-                if (widget.page == null) _SectionHeading(title: record.title),
-                if (widget.page == null || widget.page == ContractPage.details)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Wrap(
-                      spacing: 20,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        RecordValue(
-                          label: l10n.ctrReference,
-                          value: record.reference,
-                          identifier: true,
-                          selectable: true,
-                        ),
-                        _StatusPill(status: record.status),
-                      ],
-                    ),
-                  ),
-                if (widget.page == null || widget.page == ContractPage.details)
-                  const Divider(height: 1),
-                if (widget.page == null)
+                heading,
+                if (widget.page == null || widget.onSelectPage != null)
                   Wrap(
                     spacing: 8,
                     runSpacing: 4,
@@ -1603,9 +1735,16 @@ class _ContractFilePageState extends State<ContractFilePage>
                         l10n.ctrHistory,
                       ].indexed)
                         ChoiceChip(
-                          label: Text(label),
+                          label: Text(ui(label)),
                           selected: index == _tab,
-                          onSelected: (_) => _selectTab(index),
+                          onSelected: (_) {
+                            final navigate = widget.onSelectPage;
+                            if (navigate == null) {
+                              _selectTab(index);
+                            } else {
+                              navigate(ContractPage.values[index]);
+                            }
+                          },
                         ),
                     ],
                   ),
@@ -1648,6 +1787,108 @@ class _ContractFilePageState extends State<ContractFilePage>
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ContractHeading extends StatelessWidget {
+  const _ContractHeading({
+    required this.record,
+    required this.inFile,
+    this.onBack,
+    this.onSelect,
+  });
+
+  final ContractRecord record;
+  final bool inFile;
+  final VoidCallback? onBack;
+  final ValueChanged<ContractPage>? onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final text = Theme.of(context).textTheme;
+    final target = inFile ? ContractPage.installation : ContractPage.details;
+    final link = onSelect == null || record.kind != 'installation'
+        ? null
+        : OutlinedButton.icon(
+            key: const ValueKey('contract-switch-view'),
+            onPressed: () => onSelect!(target),
+            icon: Icon(
+              inFile
+                  ? Icons.format_list_bulleted_rounded
+                  : Icons.description_outlined,
+              size: 19,
+            ),
+            label: Text(
+              inFile
+                  ? bi('Installation register', 'سجل التركيبات')
+                  : l10n.ctrFile,
+            ),
+          );
+    final identity = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 10,
+          runSpacing: 4,
+          children: [
+            Semantics(
+              label: l10n.ctrReference,
+              child: SelectableText(
+                record.reference,
+                textDirection: TextDirection.ltr,
+                style: text.titleSmall?.copyWith(color: Colors.white),
+              ),
+            ),
+            _StatusPill(status: record.status),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Semantics(
+          header: true,
+          child: Text(
+            record.title,
+            style: (inFile ? text.headlineSmall : text.titleMedium)?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
+    );
+    return WorkspaceBanner(
+      compact: true,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final stacked =
+              constraints.maxWidth <
+              570 * MediaQuery.textScalerOf(context).scale(16) / 16;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                spacing: 12,
+                children: [
+                  if (onBack != null)
+                    IconButton.outlined(
+                      key: const ValueKey('back-to-contracts'),
+                      style: WorkspaceBanner.iconStyle,
+                      onPressed: onBack,
+                      tooltip: bi('Back to contracts', 'العودة إلى العقود'),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
+                  Expanded(child: identity),
+                  if (!stacked && link != null) link,
+                ],
+              ),
+              if (stacked && link != null) ...[const SizedBox(height: 8), link],
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -1772,7 +2013,7 @@ class _GoalsSection extends StatelessWidget {
             compact: true,
             action: onAdd == null
                 ? null
-                : TextButton.icon(
+                : FilledButton.icon(
                     onPressed: onAdd,
                     icon: const Icon(Icons.add),
                     label: Text(context.l10n.ctrAddGoal),
@@ -1787,7 +2028,7 @@ class _GoalsSection extends StatelessWidget {
             ),
           for (final (index, goal) in goals.indexed) ...[
             if (index > 0) const Divider(height: 28),
-            Text(goal.title, style: theme.textTheme.titleMedium),
+            Text(ui(goal.title), style: theme.textTheme.titleMedium),
             if (goal.dueDate != null) ...[
               const SizedBox(height: 4),
               Text(
@@ -1832,7 +2073,7 @@ class _HistorySection extends StatelessWidget {
             compact: true,
             action: onAdd == null
                 ? null
-                : TextButton.icon(
+                : FilledButton.icon(
                     onPressed: onAdd,
                     icon: const Icon(Icons.add),
                     label: Text(context.l10n.ctrAddEvent),
@@ -1847,7 +2088,7 @@ class _HistorySection extends StatelessWidget {
             ),
           for (final (index, entry) in history.indexed) ...[
             if (index > 0) const Divider(height: 28),
-            Text(entry.title, style: theme.textTheme.titleMedium),
+            Text(ui(entry.title), style: theme.textTheme.titleMedium),
             const SizedBox(height: 4),
             Text(
               _date(context, entry.eventDate),
@@ -1883,6 +2124,13 @@ class _HistorySection extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> createProjectContract(
+  BuildContext context,
+  WorkspaceController controller,
+) async {
+  await _showContractForm(context, controller);
 }
 
 Future<bool> _showContractForm(
@@ -2280,7 +2528,7 @@ class _ContractFormState extends State<_ContractForm>
                     children: [
                       const Divider(),
                       Text(
-                        label,
+                        ui(label),
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       RecordValue(
@@ -2366,13 +2614,13 @@ class _ContractFormState extends State<_ContractForm>
           initialValue: _status,
           isExpanded: true,
           barrierDismissible: false,
-          decoration: InputDecoration(labelText: l10n.ctrStatus),
+          decoration: InputDecoration(labelText: uiOpt(l10n.ctrStatus)),
           items: [
             popupCloseMenuItem<String>(),
             for (final status in ['draft', 'active', 'closed'])
               DropdownMenuItem(
                 value: status,
-                child: Text(_statusLabel(context, status)),
+                child: Text(ui(_statusLabel(context, status))),
               ),
           ],
           onChanged: (status) {
@@ -2832,7 +3080,7 @@ class _RecordDialogState extends State<_RecordDialog> {
     final error = _error;
     final l10n = context.l10n;
     final phone = MediaQuery.sizeOf(context).width < 500;
-    final cancel = TextButton(
+    final cancel = OutlinedButton(
       onPressed: _saving || _reviewing || !widget.ready ? null : _cancel,
       child: Text(l10n.ctrCancel),
     );
@@ -2856,11 +3104,13 @@ class _RecordDialogState extends State<_RecordDialog> {
             ),
           Flexible(
             child: Text(
-              _saving
-                  ? l10n.ctrSaving
-                  : error?.retry == true
-                  ? l10n.ctrRetry
-                  : widget.saveLabel,
+              ui(
+                _saving
+                    ? l10n.ctrSaving
+                    : error?.retry == true
+                    ? l10n.ctrRetry
+                    : widget.saveLabel,
+              ),
               textAlign: TextAlign.center,
             ),
           ),
@@ -2924,7 +3174,7 @@ class _RecordDialogState extends State<_RecordDialog> {
                                         onPressed: _reviewing
                                             ? null
                                             : () => _handleIssue(error),
-                                        child: Text(error.label!),
+                                        child: Text(ui(error.label!)),
                                       ),
                                   ],
                                 ),
@@ -2967,7 +3217,7 @@ class _LocalDraftFeedback extends StatelessWidget {
           : Semantics(
               liveRegion: true,
               child: Text(
-                message,
+                ui(message),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             );
@@ -3006,7 +3256,10 @@ class _TextField extends StatelessWidget {
       textInputAction: lines == 1
           ? TextInputAction.next
           : TextInputAction.newline,
-      decoration: InputDecoration(labelText: fieldLabel, hintText: hint),
+      decoration: InputDecoration(
+        labelText: uiOpt(fieldLabel),
+        hintText: uiOpt(hint),
+      ),
       validator: (value) => requiredText && (value ?? '').trim().isEmpty
           ? context.l10n.ctrRequired
           : null,
@@ -3098,7 +3351,7 @@ class _DateFieldState extends State<_DateField> {
         widget.onChanged(_parseDateInput(value));
       },
       decoration: InputDecoration(
-        labelText: label,
+        labelText: uiOpt(label),
         hintText: _dateInputExample,
         hintTextDirection: TextDirection.ltr,
         errorMaxLines: 4,
@@ -3201,7 +3454,7 @@ class _SectionHeading extends StatelessWidget {
         Semantics(
           header: true,
           child: Text(
-            title,
+            ui(title),
             style: compact
                 ? theme.textTheme.titleLarge
                 : theme.textTheme.headlineMedium,
@@ -3266,7 +3519,7 @@ class _EmptyPanel extends StatelessWidget {
         spacing: 8,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          Text(ui(title), style: Theme.of(context).textTheme.titleMedium),
           if (description != null) Text(description!),
           ?action,
         ],
@@ -3298,7 +3551,7 @@ class _StatusPill extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
         child: Text(
-          _statusLabel(context, status),
+          ui(_statusLabel(context, status)),
           style: theme.textTheme.labelMedium?.copyWith(
             color: active
                 ? colors.onPrimaryContainer
@@ -3328,7 +3581,7 @@ class _FormError extends StatelessWidget {
           color: colors.errorContainer,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Text(text, style: TextStyle(color: colors.onErrorContainer)),
+        child: Text(ui(text), style: TextStyle(color: colors.onErrorContainer)),
       ),
     );
   }

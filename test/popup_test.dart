@@ -96,6 +96,38 @@ void main() {
     },
   );
 
+  testWidgets('A full-screen workspace stays visible behind its modal', (
+    t,
+  ) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: WorkspaceDialogSurface(
+          isPage: true,
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showWorkspaceDialog<void>(
+                  context: context,
+                  builder: (_) =>
+                      const AlertDialog(content: Text('Review proposal')),
+                ),
+                child: const Text('Project workspace'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('Project workspace'));
+    await t.pumpAndSettle();
+    expect(find.text('Review proposal'), findsOneWidget);
+    expect(find.text('Project workspace'), findsOneWidget);
+    expect(find.text('Project workspace').hitTestable(), findsNothing);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.text('Project workspace').hitTestable(), findsOneWidget);
+  });
+
   testWidgets(
     'Closing a nested dialog one level at a time keeps the parent input',
     (tester) async {

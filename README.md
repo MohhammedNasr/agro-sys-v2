@@ -4,6 +4,8 @@ Agronova is a Flutter workspace for company administration and installation cont
 
 Follow the [Arabic interface design standard](docs/ARABIC_UI_UX_STANDARD.md) for Arabic copy, typography, navigation, forms, and keyboard operation.
 
+Choose a tab on **الرئيسية** for GL, AR, AP, FA, CM, projects, inventory, procurement, site operations or company administration. Select an icon below the tabs to open the task. See [Finance setup and journal posting](docs/FINANCE.md), the [Excel implementation template](assets/finance/AgroNova-GL.xlsx), [Inventory](docs/INVENTORY.md), [Project costs](docs/PROJECT_COSTS_QUICKSTART.md) and [Ask AgroNova](docs/WORKFLOW_ASSISTANT.md).
+
 ## Run on another device
 
 Anyone can clone the repository. This checkout was tested with Flutter 3.41.4 and Dart 3.11.1. Run `flutter doctor` to check the toolchain for your target. The Mac app requires macOS, Xcode and CocoaPods.
@@ -17,6 +19,8 @@ flutter run -d macos --dart-define-from-file=.env
 ```
 
 On Windows, use `Copy-Item .env.example .env` in PowerShell. On Windows or Linux, launch the web app with `flutter run -d chrome --dart-define-from-file=.env`. For Android or iOS, run `flutter devices` and substitute the device ID for `macos`. iOS development requires a Mac.
+
+For the Windows desktop shortcut, install Node.js 18 or newer. After creating `.env` and running `flutter pub get`, run `flutter build web --no-web-resources-cdn --dart-define-from-file=.env` from this folder. Double-click **Start AgroNova.cmd** to open [the local web app](http://127.0.0.1:55540/). Rebuild after changing the source or configuration. The launcher serves the compiled app on this PC and uses the Supabase connection configured at build time.
 
 The template contains the two public values required for the hosted app. Flutter reads them at build time through `--dart-define-from-file`. You can also pass `config/hosted.json` directly. Enter the employee email and password on the app’s sign-in screen. For a Mac used as an attendance station, start the web station with `./'Start AgroNova Cloud.command' --web` and enable the optional `KIOSK_WEB_URL` line in `.env` before running the native app.
 

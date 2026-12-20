@@ -60,6 +60,6 @@ class _InstallationEntryButtonState extends State<InstallationEntryButton> {
   Widget build(BuildContext context) => FilledButton.icon(
     onPressed: _add,
     icon: const Icon(Icons.add),
-    label: const Text('إضافة بيفوت'),
+    label: Text(ui('إضافة بيفوت')),
   );
 }
