@@ -14,7 +14,7 @@ const types = {
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.wasm': 'application/wasm', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.ico': 'image/x-icon', '.jpg': 'image/jpeg',
+  '.webp': 'image/webp', '.png': 'image/png', '.ico': 'image/x-icon', '.jpg': 'image/jpeg',
   '.ttf': 'font/ttf', '.otf': 'font/otf', '.woff2': 'font/woff2', '.txt': 'text/plain'
 };
 const files = new Map();
@@ -43,6 +43,7 @@ const server = http.createServer((req, res) => {
   try { key = decodeURIComponent(new URL(req.url, origin).pathname); }
   catch { return res.writeHead(400).end(); }
   if (key === '/kiosk') return res.writeHead(302, {Location: '/kiosk/'}).end();
+  if (key === '/download/windows' || key === '/download/windows/') key = '/download/windows.html';
   const file = files.get(key);
   if (!file) return res.writeHead(404).end();
   res.setHeader('Content-Type', types[path.extname(file)] || 'application/octet-stream');

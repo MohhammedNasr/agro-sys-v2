@@ -8,7 +8,7 @@ Choose a tab on **الرئيسية** for GL, AR, AP, FA, CM, projects, inventory
 
 ## Employee access
 
-[Open AgroNova](https://agro-sys-v2.vercel.app/) and sign in with your employee account. On Windows, [download AgroNova Setup](https://agro-sys-v2.vercel.app/download/windows) once. Running it adds AgroNova to the desktop and Start menu for the current user and opens the workspace in a dedicated Edge or Chrome window. Use the same browser profile on a shared device to preserve its local drafts and attendance queue. Sign out when switching employees.
+[Open AgroNova](https://agro-sys-v2.vercel.app/) and sign in with your employee account. On Windows, open [Install AgroNova on Windows](https://agro-sys-v2.vercel.app/download/windows) and select **تنزيل لنظام Windows** or **Download for Windows**. Open the downloaded `AgroNovaSetup.exe` once. Running it adds AgroNova to the desktop and Start menu for the current user and opens the workspace in a dedicated Edge or Chrome window. Use the same browser profile on a shared device to preserve its local drafts and attendance queue. Sign out when switching employees.
 
 Successful builds from GitHub’s `main` branch go live on the same address. Opening the app or refreshing loads the latest version. An open session checks for a new release every five minutes while visible and offers a reload. Finish your entry before selecting it. The Windows setup itself is unsigned, so Windows or your organization's software policy may require first-install approval.
 

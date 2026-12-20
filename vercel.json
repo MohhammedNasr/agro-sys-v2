@@ -17,11 +17,8 @@
       "headers": [{ "key": "Cache-Control", "value": "no-store" }]
     }
   ],
-  "redirects": [
-    {
-      "source": "/download/windows",
-      "destination": "https://github.com/MohhammedNasr/agro-sys-v2/releases/latest/download/AgroNovaSetup.exe",
-      "permanent": false
-    }
+  "rewrites": [
+    { "source": "/download/windows", "destination": "/download/windows.html" },
+    { "source": "/download/windows/", "destination": "/download/windows.html" }
   ]
 }
