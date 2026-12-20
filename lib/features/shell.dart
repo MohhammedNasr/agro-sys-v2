@@ -78,10 +78,25 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
 
   GuideSnapshot _guidance() {
     final section = _activeSection;
-    if (!widget.controller.hasCompany ||
-        widget.address != null ||
-        _overlay != null) {
-      return guide('AgroNova');
+    if (!widget.controller.hasCompany || _overlay != null) {
+      return guide('AgroNova', topic: GuideTopic.search);
+    }
+    final address = widget.address;
+    if (address != null) {
+      final topic = switch (address.page) {
+        ContractPage.details => GuideTopic.contracts,
+        ContractPage.goals || ContractPage.history => GuideTopic.goals,
+        ContractPage.installation => GuideTopic.pivot,
+        ContractPage.followups => GuideTopic.followups,
+        ContractPage.handover ||
+        ContractPage.matrix ||
+        ContractPage.summary => GuideTopic.reports,
+      };
+      return guide(
+        contractPageLabel(context, address.page),
+        topic: topic,
+        scope: (address.company, address.contract, address.page),
+      );
     }
     final state = switch (section) {
       WorkspaceSection.overview => _overview.currentState,
@@ -89,14 +104,29 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       WorkspaceSection.settings => _settingsFinance.currentState,
       _ => null,
     };
-    if (_navigators[section]?.currentState?.canPop() == true) {
-      return state?.dialogGuidance ?? guide('AgroNova');
+    if (_navigators[section]?.currentState?.canPop() == true && state != null) {
+      return state.dialogGuidance ??
+          guide('AgroNova', topic: GuideTopic.search);
     }
     if (state != null) return state.guidance;
     return guide(
       ui(_label(context, section)),
-      topic: GuideTopic.home,
-      scope: section,
+      topic: switch (section) {
+        WorkspaceSection.company => GuideTopic.company,
+        WorkspaceSection.employees => GuideTopic.employees,
+        WorkspaceSection.permissions => GuideTopic.permissions,
+        WorkspaceSection.contracts => GuideTopic.contracts,
+        WorkspaceSection.workforce => GuideTopic.workers,
+        WorkspaceSection.housing ||
+        WorkspaceSection.residents ||
+        WorkspaceSection.matches => GuideTopic.housing,
+        WorkspaceSection.attendance ||
+        WorkspaceSection.attendanceHistory => GuideTopic.attendance,
+        WorkspaceSection.devices => GuideTopic.device,
+        WorkspaceSection.settings => GuideTopic.settings,
+        _ => GuideTopic.search,
+      },
+      scope: (section, _location.queryParameters['site']),
     );
   }
 
@@ -336,6 +366,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
   Future<T?> _showOverlay<T>(
     WidgetBuilder builder, {
     bool isPage = false,
+    GuideTopic pickerTopic = GuideTopic.company,
   }) async {
     if (_overlay != null) return null;
     final navigator = Navigator.of(context);
@@ -353,7 +384,19 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
           skipTraversal: true,
           child: WorkspaceDialogSurface(
             isPage: isPage,
-            child: Builder(builder: builder),
+            child: isPage
+                ? Builder(builder: builder)
+                : GuideWorkspace(
+                    dialog: true,
+                    read: () => guide(
+                      pickerTopic == GuideTopic.contracts
+                          ? context.l10n.scopePicker
+                          : context.l10n.shSwitchCompany,
+                      topic: pickerTopic,
+                    ),
+                    directory: _guideDirectory,
+                    child: Builder(builder: builder),
+                  ),
           ),
         ),
       ),
@@ -457,7 +500,10 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         },
       ),
     );
-    final chosen = await _showOverlay<ContractRecord>(picker);
+    final chosen = await _showOverlay<ContractRecord>(
+      picker,
+      pickerTopic: GuideTopic.contracts,
+    );
     if (!mounted || !c.hasCompany || c.company.id != company) return;
     if (manageContracts) {
       _select(WorkspaceSection.contracts);
@@ -1035,6 +1081,29 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     );
   }
 
+  Iterable<(String, String)> _guideDirectory() sync* {
+    final controller = widget.controller;
+    if (!controller.hasCompany) return;
+    if (controller.canManage) {
+      final home = _overview.currentState ?? _finance.currentState;
+      if (home != null) yield* home.guideDirectory;
+    }
+    for (final section in _settingsGroups.values.expand((group) => group)) {
+      if (section.canOpen(controller)) {
+        yield (context.l10n.shSettings, ui(_label(context, section)));
+      }
+    }
+    final address = widget.address;
+    if (address != null) {
+      for (final page in ContractPage.values) {
+        if (page.index < ContractPage.installation.index ||
+            address.page.index >= ContractPage.installation.index) {
+          yield (context.l10n.ctrFile, contractPageLabel(context, page));
+        }
+      }
+    }
+  }
+
   Widget _layout(
     Widget content, {
     ContractRecord? record,
@@ -1050,11 +1119,16 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
           body: GuideWorkspace(
             key: ValueKey((controller.company.id, controller.role)),
             read: _guidance,
-            directory: () => widget.controller.canManage
-                ? (_overview.currentState ?? _finance.currentState)
-                          ?.guideDirectory ??
-                      const []
-                : const [],
+            directory: _guideDirectory,
+            resolvePath: (path) {
+              if (widget.address != null ||
+                  _overlay != null ||
+                  !controller.canManage ||
+                  _activeSection != WorkspaceSection.overview) {
+                return null;
+              }
+              return _overview.currentState?.resolveGuidePath(path);
+            },
             child: Column(
               children: [
                 if (!hidden)

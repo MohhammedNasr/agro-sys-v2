@@ -1444,6 +1444,7 @@ class _ContractFilePageState extends State<ContractFilePage>
     try {
       final saved = await showWorkspaceDialog<bool>(
         context: context,
+        inlineGuide: true,
         useRootNavigator: false,
         builder: (_) => _EntryForm(
           controller: _controller,
@@ -2179,6 +2180,7 @@ Future<bool> _showContractForm(
   final companyId = record?.companyId ?? controller.company.id;
   final saved = await showWorkspaceDialog<bool>(
     context: context,
+    inlineGuide: true,
     useRootNavigator: false,
     builder: (_) => _ContractForm(
       controller: controller,
@@ -3176,6 +3178,19 @@ class _RecordDialogState extends State<_RecordDialog> {
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                   child: PopupHeading(
                     title: widget.title,
+                    guideStep: () {
+                      for (final field
+                          in widget.fields.whereType<_TextField>()) {
+                        if (field.requiredText &&
+                            field.controller.text.trim().isEmpty) {
+                          return bi(
+                            'Complete ${field.label}.',
+                            'أكمل ${field.label}.',
+                          );
+                        }
+                      }
+                      return null;
+                    },
                     style: Theme.of(context).textTheme.headlineSmall,
                     onClose: _saving || _reviewing || !widget.ready
                         ? null

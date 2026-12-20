@@ -911,9 +911,12 @@ class _OperationsState extends State<_Operations>
               () => edit(view),
               primary: true,
             ),
-          if (assetList)
+          if (assetList || view == 'inquiry')
             button(opLabel('add'), () => edit('add'), primary: true),
-          if (assetList) button(opLabel('upload'), () => edit('upload')),
+          if (assetList || view == 'inquiry')
+            button(opLabel('upload'), () => edit('upload')),
+          if (view == 'inquiry')
+            button(bi('Pending additions', 'إضافات معلقة'), () => go('asset')),
           if (assetList) link('receipt'),
           ...batchActions(results),
           if (view == 'statement_line' && statementId != null)

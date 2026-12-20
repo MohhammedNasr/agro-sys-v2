@@ -24,7 +24,10 @@ class _AppFinderState extends State<_AppFinder> {
       final label = normalize(
         '${row.$1} ${row.$2} ${ui(row.$3.label)} ${row.$3.label}',
       );
-      return words.every(label.contains);
+      final keywords = row.$3.label == bi('Company assets', 'أصول الشركة')
+          ? '$label ${normalize(companyAssetKeywords)}'
+          : label;
+      return words.every(keywords.contains);
     }).toList();
     void choose(_AppResult hit) => Navigator.pop(context, hit);
     return Dialog(

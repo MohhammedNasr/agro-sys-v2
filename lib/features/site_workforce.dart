@@ -1707,6 +1707,17 @@ class _EditState extends State<_Edit> {
       scrollable: true,
       title: PopupHeading(
         title: widget.title,
+        guideStep: () {
+          for (final field in widget.fields) {
+            if (!field.readOnly &&
+                !field.optional &&
+                (values[field.key] ?? '').trim().isEmpty) {
+              final name = ui(field.label);
+              return bi('Complete $name.', 'أكمل $name.');
+            }
+          }
+          return null;
+        },
         onClose: busy ? null : () => Navigator.pop(context),
       ),
       content: SizedBox(

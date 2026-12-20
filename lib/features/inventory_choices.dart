@@ -32,6 +32,7 @@ class _StockChoice extends StatefulWidget {
 class _StockChoiceState extends State<_StockChoice> {
   final focus = FocusNode();
   final firstChoice = FocusNode();
+  final addChoice = FocusNode();
   late final text = TextEditingController(text: widget.initial);
   final local = <String, String>{};
   bool expanded = false, filter = false, storageError = false;
@@ -69,18 +70,19 @@ class _StockChoiceState extends State<_StockChoice> {
     }
   }
 
-  void select(String value) {
+  void select(String value, {bool refocus = true}) {
     text.value = TextEditingValue(
       text: value,
       selection: TextSelection.collapsed(offset: value.length),
     );
     widget.onChanged(value);
     setState(() => expanded = false);
+    if (refocus) focus.requestFocus();
   }
 
   Future<void> add() async {
     final value = typed;
-    if (value.isEmpty || match != null) return;
+    if (value.isEmpty || value.length > widget.limit || match != null) return;
     local[_choiceKey(value)] = value;
     select(value);
     final key = widget.storageKey;
@@ -112,6 +114,7 @@ class _StockChoiceState extends State<_StockChoice> {
   @override
   void dispose() {
     firstChoice.dispose();
+    addChoice.dispose();
     focus.dispose();
     text.dispose();
     super.dispose();
@@ -124,20 +127,28 @@ class _StockChoiceState extends State<_StockChoice> {
       ..sort((a, b) => a.key.compareTo(b.key));
     final canAdd = typed.isNotEmpty && match == null;
     final hint = bi(
-      'Select a match or press + to add this value.',
-      'اختر من القائمة أو اضغط + لإضافة القيمة.',
+      'Choose a match or select Add.',
+      'اختر من القائمة أو اضغط «إضافة».',
     );
     return TextFieldTapRegion(
       child: Focus(
         canRequestFocus: false,
         onFocusChange: (inside) {
           if (!inside && expanded) setState(() => expanded = false);
-          if (!inside && match != null && text.text != match) select(match!);
+          if (!inside && match != null && text.text != match) {
+            select(match!, refocus: false);
+          }
         },
         onKeyEvent: (_, event) {
           if (event is! KeyDownEvent) return KeyEventResult.ignored;
           if (event.logicalKey == LogicalKeyboardKey.escape && expanded) {
+            focus.requestFocus();
             setState(() => expanded = false);
+            return KeyEventResult.handled;
+          }
+          if (event.logicalKey == LogicalKeyboardKey.arrowUp &&
+              (firstChoice.hasFocus || addChoice.hasFocus && results.isEmpty)) {
+            focus.requestFocus();
             return KeyEventResult.handled;
           }
           if (event.logicalKey == LogicalKeyboardKey.arrowDown &&
@@ -146,6 +157,8 @@ class _StockChoiceState extends State<_StockChoice> {
               open();
             } else if (results.isNotEmpty) {
               firstChoice.requestFocus();
+            } else if (canAdd) {
+              addChoice.requestFocus();
             }
             return KeyEventResult.handled;
           }
@@ -166,32 +179,35 @@ class _StockChoiceState extends State<_StockChoice> {
                 counterText: '',
                 helperMaxLines: 3,
                 errorMaxLines: 2,
-                hintText: bi('Search or add', 'ابحث أو أضف'),
-                helperText: canAdd
-                    ? hint
-                    : storageError
+                floatingLabelBehavior: FloatingLabelBehavior.always,
+                hintText: bi(
+                  'Search or type a new name',
+                  'ابحث أو اكتب اسمًا جديدًا',
+                ),
+                prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                helperText: storageError
                     ? bi(
                         'Save the item to keep this choice.',
                         'احفظ الصنف للاحتفاظ بهذا الاختيار.',
                       )
                     : null,
-                suffixIcon: canAdd
-                    ? IconButton.filled(
-                        tooltip: bi('Add “$typed”', 'إضافة «$typed»'),
-                        onPressed: add,
-                        icon: const Icon(Icons.add),
-                      )
-                    : IconButton(
-                        tooltip: bi('Show choices', 'عرض الخيارات'),
-                        icon: Icon(
-                          expanded
-                              ? Icons.arrow_drop_up
-                              : Icons.arrow_drop_down,
-                        ),
-                        onPressed: expanded
-                            ? () => setState(() => expanded = false)
-                            : open,
-                      ),
+                suffixIcon: IconButton(
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: financeOliveDark,
+                    side: BorderSide.none,
+                  ),
+                  tooltip: expanded
+                      ? bi('Hide choices', 'إخفاء الخيارات')
+                      : bi('Show choices', 'عرض الخيارات'),
+                  icon: Icon(
+                    expanded ? Icons.expand_less : Icons.expand_more,
+                    size: 22,
+                  ),
+                  onPressed: expanded
+                      ? () => setState(() => expanded = false)
+                      : open,
+                ),
               ),
               onTap: () {
                 if (!expanded) open();
@@ -203,9 +219,17 @@ class _StockChoiceState extends State<_StockChoice> {
                   expanded = true;
                 });
               },
+              textInputAction: TextInputAction.search,
+              onEditingComplete: () {},
               onFieldSubmitted: (_) {
                 if (match != null) {
                   select(match!);
+                } else if (results.length == 1) {
+                  select(results.single.value);
+                } else if (canAdd && expanded) {
+                  addChoice.requestFocus();
+                } else {
+                  open();
                 }
               },
               validator: (_) => typed.isEmpty
@@ -214,34 +238,59 @@ class _StockChoiceState extends State<_StockChoice> {
                   ? hint
                   : null,
             ),
-            if (expanded && results.isNotEmpty)
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxHeight: 180),
-                child: ListView.separated(
-                  primary: false,
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.only(top: 4),
-                  itemCount: results.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 3),
-                  itemBuilder: (_, i) {
-                    final value = results[i].value;
-                    return WorkspaceOption(
-                      focusNode: i == 0 ? firstChoice : null,
-                      label: value,
-                      selected: value == match,
-                      onPressed: () => select(value),
-                    );
-                  },
+            if (expanded)
+              Container(
+                margin: const EdgeInsets.only(top: 5),
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: financeCanvas,
+                  border: Border.all(color: hairline),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-              )
-            else if (expanded && typed.isEmpty)
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text(
-                  bi(
-                    'Type a name, then press + to add it.',
-                    'اكتب الاسم ثم اضغط + لإضافته.',
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (results.isNotEmpty)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 176),
+                        child: ListView.separated(
+                          key: ValueKey(query),
+                          primary: false,
+                          shrinkWrap: true,
+                          padding: EdgeInsets.zero,
+                          itemCount: results.length,
+                          separatorBuilder: (_, _) => const SizedBox(height: 4),
+                          itemBuilder: (_, i) {
+                            final value = results[i].value;
+                            return WorkspaceOption(
+                              focusNode: i == 0 ? firstChoice : null,
+                              label: value,
+                              selected: value == match,
+                              onPressed: () => select(value),
+                            );
+                          },
+                        ),
+                      )
+                    else if (!canAdd)
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(
+                          bi(
+                            'Type a name to add the first option.',
+                            'اكتب اسمًا لإضافة أول اختيار.',
+                          ),
+                        ),
+                      ),
+                    if (canAdd) ...[
+                      if (results.isNotEmpty) const SizedBox(height: 6),
+                      FilledButton.tonalIcon(
+                        focusNode: addChoice,
+                        onPressed: add,
+                        icon: const Icon(Icons.add, size: 20),
+                        label: Text(bi('Add “$typed”', 'إضافة «$typed»')),
+                      ),
+                    ],
+                  ],
                 ),
               ),
           ],

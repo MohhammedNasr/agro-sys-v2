@@ -33,6 +33,88 @@ class _StockDialogState extends State<_StockDialog>
   String get error => _failure == null ? '' : _stockError(_failure!);
   bool busy = false;
   final token = const Uuid().v4();
+  final identifiers = <String, TextEditingController>{};
+  final usedCodes = <String>{};
+
+  @override
+  void dispose() {
+    for (final controller in identifiers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  // Internal EAN-13: 20 + ten random digits and the standard check digit.
+  String _newBarcode(math.Random random) {
+    final digits = [2, 0, for (var i = 0; i < 10; i++) random.nextInt(10)];
+    var sum = 0;
+    for (var i = 0; i < digits.length; i++) {
+      sum += digits[i] * (i.isEven ? 1 : 3);
+    }
+    return '${digits.join()}${(10 - sum % 10) % 10}';
+  }
+
+  void _generate(String key) {
+    if (busy) return;
+    final random = math.Random.secure();
+    const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+    String code;
+    do {
+      code = key == 'barcode'
+          ? _newBarcode(random)
+          : 'SKU-${List.generate(10, (_) => alphabet[random.nextInt(alphabet.length)]).join()}';
+    } while (usedCodes.contains(code) ||
+        identifiers.values.any((c) => c.text.trim().toUpperCase() == code));
+    setState(() {
+      x[key] = code;
+      identifiers[key]!.value = TextEditingValue(
+        text: code,
+        selection: TextSelection.collapsed(offset: code.length),
+      );
+      if (_failure case PostgrestException(message: 'inv_duplicate')) {
+        _failure = null;
+      }
+    });
+  }
+
+  Widget identifier(String key) {
+    final sku = key == 'code';
+    final input = field(
+      key,
+      sku ? bi('SKU', 'رمز الصنف (SKU)') : bi('Barcode', 'الباركود'),
+      focus: sku,
+      required: sku,
+      max: sku ? 48 : 80,
+    );
+    final label = sku
+        ? bi('Generate SKU', 'توليد رمز')
+        : bi('Generate barcode', 'توليد باركود');
+    final button = OutlinedButton.icon(
+      key: ValueKey('generate-$key'),
+      onPressed: busy ? null : () => _generate(key),
+      icon: Icon(sku ? Icons.tag_rounded : Icons.barcode_reader, size: 18),
+      label: Text(label),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth <
+            392 * MediaQuery.textScalerOf(context).scale(16) / 16) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [input, const SizedBox(height: 6), button],
+          );
+        }
+        return Row(
+          children: [
+            Expanded(child: input),
+            const SizedBox(width: 10),
+            button,
+          ],
+        );
+      },
+    );
+  }
+
   final today = dayKey(DateTime.now());
   final catalog = <String, Map<String, String>>{'category': {}, 'uom': {}};
   final _fieldKeys = <Object, GlobalKey<FormFieldState<dynamic>>>{};
@@ -58,6 +140,12 @@ class _StockDialogState extends State<_StockDialog>
       'delivery' ||
       'loss' => GuideTopic.stockTransfer,
       'receive' => GuideTopic.stockReceipt,
+      'opening' || 'import' => GuideTopic.opening,
+      'capitalize' => GuideTopic.stockAsset,
+      'count' || 'counted' || 'adjust' => GuideTopic.counts,
+      'loan' => GuideTopic.custody,
+      'pr' => GuideTopic.requisition,
+      'order' => GuideTopic.order,
       'issue' || 'project' || 'repair' => GuideTopic.stockIssue,
       _ => null,
     };
@@ -90,12 +178,22 @@ class _StockDialogState extends State<_StockDialog>
               'Complete or correct ${missing.join(", ")}.',
               'أكمل أو صحح ${missing.join("، ")}.',
             ),
+            if (a == 'item')
+              for (final key in ['code', 'barcode', 'pack'])
+                if ((x[key] ?? '').toString().isNotEmpty)
+                  ?itemError(key, x[key].toString()),
             if (a == 'item' && (x['category'] == null || x['uom'] == null))
               bi(
-                'Choose a match or press + to add a new choice.',
-                'اختر من القائمة أو اضغط + لإضافة قيمة جديدة.',
+                'Choose a match or select Add beside the new name.',
+                'اختر من القائمة أو اضغط «إضافة» بجوار الاسم الجديد.',
               ),
           ].join(' ')
+        : _failure is PostgrestException &&
+              (_failure as PostgrestException).message == 'inv_duplicate'
+        ? bi(
+            'Search for the existing code or barcode first. For a different item, generate a new identifier and save again.',
+            'ابحث بالكود أو الباركود أولًا. إذا كان صنفًا مختلفًا، ولّد رمزًا جديدًا وأعد الحفظ.',
+          )
         : error.isNotEmpty
         ? bi(
             'Review the error on the form before trying again.',
@@ -136,6 +234,16 @@ class _StockDialogState extends State<_StockDialog>
         'Use English letters, digits or . _ / -',
         'استخدم حروفاً إنجليزية أو أرقاماً أو الرموز . _ / -',
       );
+    }
+    if (identifiers.containsKey(key)) {
+      final other = key == 'code' ? 'barcode' : 'code';
+      if (usedCodes.contains(value.toUpperCase()) ||
+          value.toUpperCase() == x[other]?.toString().toUpperCase()) {
+        return bi(
+          'Already used. Enter or generate a different code.',
+          'الرمز مستخدم. اكتب رمزًا آخر أو ولّد رمزًا جديدًا.',
+        );
+      }
     }
     if (key == 'pack' && !RegExp(r'^[1-9][0-9]{0,5}$').hasMatch(value)) {
       return bi(
@@ -214,6 +322,13 @@ class _StockDialogState extends State<_StockDialog>
     if (a == 'final') x['journalVersion'] = row['journalVersion'];
     if (a == 'state') x['version'] = store['version'];
     if (a == 'item') {
+      for (final key in ['code', 'barcode']) {
+        identifiers[key] = TextEditingController();
+        for (final item in page.rows('items')) {
+          final code = item[key]?.toString().trim().toUpperCase();
+          if (code != null && code.isNotEmpty) usedCodes.add(code);
+        }
+      }
       final items =
           page
               .rows('items')
@@ -352,9 +467,13 @@ class _StockDialogState extends State<_StockDialog>
         x['item'],
         key == 'qty' && x['packs'] == true,
       ), title),
-      initialValue: x[key]?.toString(),
+      controller: identifiers[key],
+      initialValue: identifiers.containsKey(key) ? null : x[key]?.toString(),
+      autovalidateMode: AutovalidateMode.onUserInteractionIfError,
       autofocus: focus,
-      textDirection: number || cash ? TextDirection.ltr : null,
+      textDirection: number || cash || identifiers.containsKey(key)
+          ? TextDirection.ltr
+          : null,
       keyboardType: number || cash
           ? const TextInputType.numberWithOptions(decimal: true)
           : TextInputType.text,
@@ -365,7 +484,7 @@ class _StockDialogState extends State<_StockDialog>
       ),
       onChanged: (value) {
         x[key] =
-            (number || cash || a == 'item' && key == 'code'
+            (number || cash || identifiers.containsKey(key)
                     ? western(value)
                     : value)
                 .trim();
@@ -581,10 +700,10 @@ class _StockDialogState extends State<_StockDialog>
         ];
       case 'item':
         return [
-          field('code', bi('SKU', 'رمز الصنف'), focus: true, max: 48),
+          identifier('code'),
           name,
           field('arabic', bi('Arabic name', 'الاسم بالعربية'), required: false),
-          field('barcode', bi('Barcode', 'الباركود'), required: false, max: 80),
+          identifier('barcode'),
           choice('category', bi('Category', 'الفئة'), 70),
           choose('kind', bi('Ownership / use', 'الملكية والاستخدام'), [
             'stock',
@@ -790,7 +909,7 @@ class _StockDialogState extends State<_StockDialog>
           _table(
             [
               bi('Ref', 'المرجع'),
-              bi('SKU', 'رمز الصنف'),
+              bi('SKU', 'رمز الصنف (SKU)'),
               bi('Quantity', 'الكمية'),
               currency,
               bi('GL', 'الأستاذ العام'),
@@ -1182,12 +1301,25 @@ class _StockDialogState extends State<_StockDialog>
                   PopupHeading(title: title, onClose: close),
                   Flexible(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        0,
+                        14,
+                        12,
+                        14,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         spacing: 12,
                         children: [
-                          if (a != 'store')
+                          if (a == 'item')
+                            RecordValue(
+                              label: bi('Warehouse', 'المخزن'),
+                              value: [
+                                store['code'],
+                                store['name'],
+                              ].whereType<String>().join(' · '),
+                            )
+                          else if (a != 'store')
                             Text(
                               [
                                 store['code'],

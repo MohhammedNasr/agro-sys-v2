@@ -88,6 +88,97 @@ void main() {
     },
   );
 
+  test(
+    'Guide understands everyday terms and keeps the thread across questions',
+    () {
+      final screen = guide(
+        'مخزني',
+        topic: GuideTopic.inventoryItem,
+        step: 'أكمل الاسم',
+      );
+      for (final entry in {
+        'فين أسجل كراسي الشركة والكمبيوتر؟': GuideTopic.companyAssets,
+        'where can I enter our new office chairs?': GuideTopic.companyAssets,
+        'Where do I register a laptop?': GuideTopic.companyAssets,
+        'How do I move a laptop to another employee?': GuideTopic.assetMove,
+        'الأصول ولا المخزون؟': GuideTopic.assetOrStock,
+        'Do PCs go in inventory or assets?': GuideTopic.assetOrStock,
+        'how can i make a barocde': GuideTopic.barcode,
+        'ازاي اعمل باركود للصنف': GuideTopic.barcode,
+        'عايز أضيف بيفوت جديد': GuideTopic.pivot,
+        'فين الحضور اليومي': GuideTopic.attendance,
+        'ازاي اسكن عامل في كرفان': GuideTopic.housing,
+        'how do I record a signed FOE report': GuideTopic.handover,
+        'شهادة COICO': GuideTopic.certificate,
+        'How can I generate a unique SKU?': GuideTopic.sku,
+      }.entries) {
+        final result = model.reply(entry.key, screen);
+        expect(
+          result.topic,
+          entry.value,
+          reason: '${entry.key} → ${result.text}',
+        );
+        expect(result.text, entry.value.instructions);
+      }
+      expect(model.reply('ليه مش بيحفظ؟', screen).text, 'أكمل الاسم');
+      expect(model.reply('مش عارفة احفظ الصنف ده', screen).text, 'أكمل الاسم');
+      expect(
+        model.reply('How do I send COICO batch 1?', screen).topic,
+        GuideTopic.certificate,
+      );
+      expect(
+        model.reply('ازاي ارسل الدفعة ٣ كويكو؟', screen).topic,
+        GuideTopic.certificate,
+      );
+      expect(model.reply('هل تم إرسال الدفعة ٣ كويكو؟', screen).topic, isNull);
+      expect(
+        model
+            .reply(
+              'حفظته ومش لاقيه',
+              screen,
+              previous: GuideTopic.companyAssets,
+            )
+            .topic,
+        GuideTopic.assetPosting,
+      );
+      const menu = [('المخزون', 'مخزني')];
+      expect(
+        model
+            .reply(
+              'ألاقيه فين؟',
+              screen,
+              previous: GuideTopic.sku,
+              directory: menu,
+            )
+            .text,
+        'المخزون ← مخزني',
+      );
+      expect(model.paths('barcode', menu, topic: GuideTopic.barcode), [
+        'المخزون ← مخزني',
+      ]);
+      expect(
+        model.paths('barcode', const [], topic: GuideTopic.barcode),
+        isEmpty,
+      );
+      expect(
+        model.reply('وبعدين؟', screen, previous: GuideTopic.barcode).topic,
+        GuideTopic.itemApproval,
+      );
+      expect(model.reply('invoice', screen).choices, [
+        GuideTopic.apInvoice,
+        GuideTopic.arInvoice,
+      ]);
+      expect(
+        model.reply('هل تم اعتماد فاتورتي', screen).text,
+        contains('لا أستطيع'),
+      );
+      expect(
+        model.paths('purchase ord', [('Procurement', 'Purchase orders')]),
+        hasLength(1),
+      );
+    },
+  );
+
   testWidgets(
     'Live PR checks follow edits without transmitting questions or saving a form',
     (t) async {
@@ -154,16 +245,38 @@ void main() {
       final before = calls.toList();
       await tap(find.byTooltip('Ask AgroNova'));
       expect(find.text('Enter a reference.'), findsOneWidget);
+      await t.enterText(
+        find.byKey(const ValueKey('guide-question')),
+        "I'm stuck on this form",
+      );
+      await tap(find.byTooltip('Send question'));
+      expect(
+        find.textContaining('Enter a reference.', findRichText: true),
+        findsOneWidget,
+      );
       await t.enterText(find.byKey(const ValueKey('Reference *')), 'TEST-PR');
       await t.pumpAndSettle();
-      expect(find.text('Enter a reference.'), findsNothing);
-      expect(find.textContaining('Describe the requested'), findsOneWidget);
+      expect(
+        find.textContaining('Enter a reference.', findRichText: true),
+        findsNothing,
+      );
+      expect(find.text("I'm stuck on this form"), findsOneWidget);
+      expect(
+        find.textContaining('Describe the requested', findRichText: true),
+        findsOneWidget,
+      );
       await t.enterText(find.byKey(const ValueKey('Description *')), 'Pump');
       await t.pumpAndSettle();
-      expect(find.textContaining('positive unit price'), findsOneWidget);
+      expect(
+        find.textContaining('positive unit price', findRichText: true),
+        findsOneWidget,
+      );
       await t.enterText(find.byKey(const ValueKey('Unit price *')), '37.99');
       await t.pumpAndSettle();
-      expect(find.textContaining('Local checks passed'), findsOneWidget);
+      expect(
+        find.textContaining('Local checks passed', findRichText: true),
+        findsOneWidget,
+      );
       await t.enterText(
         find.byKey(const ValueKey('guide-question')),
         'Can I suggest a supplier?',

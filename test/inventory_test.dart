@@ -179,6 +179,27 @@ void main() {
         of: find.byType(Dialog),
         matching: find.byIcon(Icons.add),
       );
+      await tap(find.byKey(const ValueKey('generate-code')));
+      final code = field(ar ? 'رمز الصنف (SKU)' : 'SKU');
+      final first = t.widget<TextField>(code).controller!.text;
+      expect(first, matches(r'^SKU-[A-Z2-9]{10}$'));
+      await tap(find.byKey(const ValueKey('generate-code')));
+      expect(t.widget<TextField>(code).controller!.text, isNot(first));
+      await tap(find.byKey(const ValueKey('generate-barcode')));
+      final barcode = find.byWidgetPredicate(
+        (w) =>
+            w is TextField &&
+            w.decoration?.labelText == (ar ? 'الباركود' : 'Barcode'),
+      );
+      final number = t.widget<TextField>(barcode).controller!.text;
+      expect(number, matches(r'^20[0-9]{11}$'));
+      var checksum = 0;
+      for (var i = 0; i < number.length; i++) {
+        checksum += int.parse(number[i]) * (i.isEven ? 1 : 3);
+      }
+      expect(checksum % 10, 0);
+      await type(ar ? 'رمز الصنف (SKU)' : 'SKU', '5123456');
+      expect(snapshot().step, contains('SKU'));
       await type(category, 'wat');
       expect(find.text('Water'), findsOneWidget);
       expect(find.text('WATER'), findsNothing);
@@ -207,8 +228,10 @@ void main() {
       expect(finance.currentState!.dialogGuidance, isNull);
       expect(created, isEmpty);
       await tap(find.text(ar ? 'إضافة صنف' : 'Add item'));
-      await type(ar ? 'رمز الصنف' : 'SKU', 'P-123');
+      await type(ar ? 'رمز الصنف (SKU)' : 'SKU', 'P-123');
       await type(ar ? 'الاسم' : 'Name', 'private entry');
+      await tap(find.byKey(const ValueKey('generate-barcode')));
+      final savedBarcode = t.widget<TextField>(barcode).controller!.text;
       await type(category, 'new GROUP');
       expect(plus, findsNothing);
       if (ar) {
@@ -232,6 +255,8 @@ void main() {
       expect(created.single['category'], ar ? 'قطع غيار' : 'New Group');
       expect(created.single['uom'], 'Box');
       expect(created.single['pack'], '10');
+      expect(created.single['barcode'], savedBarcode);
+      expect(created.single['code'], 'P-123');
       await t.enterText(find.byType(TextField).first, '5123456');
       await t.testTextInput.receiveAction(TextInputAction.done);
       await t.pumpAndSettle();

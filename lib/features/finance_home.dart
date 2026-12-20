@@ -27,7 +27,21 @@ const _journalIcons = {
 extension _HomeActions on _FinancePageState {
   List<HomeTask> _tasksFor(String target) {
     final extra = widget.extraModules[target];
-    if (extra != null) return extra;
+    if (extra != null) {
+      if (target != 'الشركة') return extra;
+      return [
+        ...extra,
+        (
+          label: bi('Company assets', 'أصول الشركة'),
+          icon: Icons.computer_outlined,
+          open: () => _launchTask('FA', (
+            label: opLabel('inquiry'),
+            icon: Icons.manage_search,
+            open: () => operations('inquiry'),
+          )),
+        ),
+      ];
+    }
     if (target == 'INV') {
       return [
         for (final area in _StockArea.values)

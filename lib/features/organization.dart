@@ -43,6 +43,7 @@ class _CompanyPageState extends State<CompanyPage> {
     _editing = true;
     try {
       final saved = await showWorkspaceDialog<bool>(
+        inlineGuide: true,
         useRootNavigator: false,
         context: context,
         builder: (_) =>
@@ -282,6 +283,7 @@ class _EmployeesPageState extends State<EmployeesPage>
     _editing = true;
     try {
       final message = await showWorkspaceDialog<String>(
+        inlineGuide: true,
         useRootNavigator: false,
         context: context,
         builder: (_) =>
@@ -1107,6 +1109,7 @@ class _CompanyFormState extends State<_CompanyForm>
         ),
         const SizedBox(height: 16),
         TextFormField(
+          key: _secondField,
           focusNode: _secondFieldFocus,
           textDirection: TextDirection.ltr,
           autocorrect: false,
@@ -1347,6 +1350,7 @@ class _EmployeeFormState extends State<_EmployeeForm>
         const SizedBox(height: 16),
         if (creating)
           TextFormField(
+            key: _secondField,
             focusNode: _secondFieldFocus,
             textDirection: TextDirection.ltr,
             autocorrect: false,
@@ -1445,6 +1449,22 @@ mixin _OrganizationForm<T extends StatefulWidget> on State<T> {
   final _nameField = GlobalKey<FormFieldState<String>>();
   final _nameFocus = FocusNode();
   final _secondFieldFocus = FocusNode();
+  final _secondField = GlobalKey<FormFieldState<String>>();
+  String? _guideStep() {
+    final employee = widget is _EmployeeForm;
+    final labels = context.l10n;
+    if (_nameField.currentState?.isValid == false) {
+      final name = employee ? labels.orgFullName : labels.orgCompanyName;
+      return bi('Enter $name.', 'أدخل $name.');
+    }
+    if (_secondField.currentState?.isValid == false) {
+      return employee
+          ? labels.orgEmailInvalid
+          : bi('Enter the company code.', 'أدخل رمز الشركة.');
+    }
+    return null;
+  }
+
   bool _closing = false;
   bool _submitting = false;
   bool _canReview = false;
@@ -1780,6 +1800,7 @@ mixin _OrganizationForm<T extends StatefulWidget> on State<T> {
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                         child: PopupHeading(
                           title: title,
+                          guideStep: _guideStep,
                           onClose: busy ? null : _close,
                           style: Theme.of(context).textTheme.headlineMedium,
                         ),
@@ -1798,6 +1819,7 @@ mixin _OrganizationForm<T extends StatefulWidget> on State<T> {
             : AlertDialog(
                 title: PopupHeading(
                   title: title,
+                  guideStep: _guideStep,
                   onClose: busy ? null : _close,
                 ),
                 content: SingleChildScrollView(

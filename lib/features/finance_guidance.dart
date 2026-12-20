@@ -67,19 +67,24 @@ extension _FinanceGuidance on _FinancePageState {
     }
     if (page == _Page.home) {
       if (widget.settingsBuilder != null)
-        return guide(bi('Settings', 'الإعدادات'), topic: GuideTopic.home);
+        return guide(bi('Settings', 'الإعدادات'), topic: GuideTopic.settings);
       return guide(
         '$home · ${module == 'PO' ? _tabs['PO'] : ui(module)}',
         step: bi(
-          'Choose an app to check a form. For a saved item, open its details first.',
-          'اختر تطبيقاً لفحص نموذج. للتحقق من مستند محفوظ افتح تفاصيله أولاً.',
+          'Search for a task or select an app below.',
+          'ابحث عن مهمة أو اختر تطبيقًا من الصفحة.',
         ),
+        scope: module,
+        suggestCheck: false,
         topic: switch (module) {
           'AP' => GuideTopic.apInvoice,
           'AR' => GuideTopic.arInvoice,
           'CM' => GuideTopic.banks,
-          'FA' => GuideTopic.assets,
-          'PO' => GuideTopic.supplier,
+          'FA' => GuideTopic.companyAssets,
+          'الشركة' => GuideTopic.employees,
+          'الموقع' => GuideTopic.attendance,
+          'المشروعات' => GuideTopic.contracts,
+          'PO' => GuideTopic.requisition,
           'GL' => GuideTopic.journal,
           'INV' => GuideTopic.inventoryItem,
           _ => GuideTopic.proposal,
@@ -165,12 +170,15 @@ extension _FinanceGuidance on _FinancePageState {
         topic: GuideTopic.journal,
         step: GuideTopic.journal.instructions,
       );
-    return guide(switch (page) {
-      _Page.setup => ui('الهيكل المالي'),
-      _Page.exchangeRates => _fxTitle,
-      _Page.balance => ui('ميزان المراجعة'),
-      _ => ui('المالية'),
-    });
+    return switch (page) {
+      _Page.setup => guide(ui('الهيكل المالي'), topic: GuideTopic.financeSetup),
+      _Page.exchangeRates => guide(_fxTitle, topic: GuideTopic.exchange),
+      _Page.balance => guide(
+        ui('ميزان المراجعة'),
+        topic: GuideTopic.trialBalance,
+      ),
+      _ => guide(ui('المالية'), topic: GuideTopic.search),
+    };
   }
 }
 
@@ -441,6 +449,7 @@ extension _OperationGuidance on _OperationsState {
       return guide(
         opLabel(form.isEmpty ? view : form),
         scope: (form, incident, analysis),
+        topic: GuideTopic.repairs,
         step: switch (form) {
           'repair_create' => bi(
             'Choose a posted asset and check the driver, fault and odometer. Saving a report creates no journal.',
@@ -463,11 +472,14 @@ extension _OperationGuidance on _OperationsState {
       );
     }
     final topic = switch (view) {
-      'pr' => GuideTopic.supplier,
+      'pr' => GuideTopic.requisition,
       'order' => GuideTopic.order,
       'receipt' => GuideTopic.receipt,
       'bank_setup' => GuideTopic.banks,
-      _ => fa ? GuideTopic.assets : GuideTopic.reconciliation,
+      'book' => GuideTopic.assetBook,
+      'source' => GuideTopic.assets,
+      'move' => GuideTopic.assetMove,
+      _ => fa ? GuideTopic.companyAssets : GuideTopic.reconciliation,
     };
     String? step;
     if (purchasing && form.isNotEmpty) {
@@ -527,12 +539,14 @@ extension _OperationGuidance on _OperationsState {
                   'راجع الدفتر والعملة والحسابات قبل تأكيد التفعيل.',
                 ));
     } else if (fa && scope.isEmpty && view != 'book') {
-      step = bi(
-        'Activate a corporate book first.',
-        'فعّل دفتراً مؤسسياً أولاً.',
-      );
+      step = GuideTopic.assetBook.instructions;
     } else if (form.isNotEmpty) {
       step = _entryStep();
+    } else if (fa && view == 'inquiry') {
+      step = bi(
+        'Search by employee, location or serial number. Open Pending additions for assets still awaiting posting.',
+        'ابحث بالموظف أو الموقع أو المسلسل. افتح «إضافات معلقة» للأصول التي تنتظر الترحيل.',
+      );
     } else if (!fa && scope.isEmpty) {
       step = GuideTopic.banks.instructions;
     } else if (form.isEmpty &&

@@ -215,6 +215,7 @@ abstract class FinanceHomeState extends State<FinancePage> {
   GuideSnapshot get guidance;
   GuideSnapshot? get dialogGuidance;
   Iterable<(String, String)> get guideDirectory;
+  VoidCallback? resolveGuidePath(String path);
 }
 
 class _FinancePageState extends FinanceHomeState {
@@ -243,6 +244,27 @@ class _FinancePageState extends FinanceHomeState {
         continue;
       yield (label, ui(task.label));
     }
+  }
+
+  @override
+  VoidCallback? resolveGuidePath(String path) {
+    if (page != _Page.home || busy || widget.settingsBuilder != null) {
+      return null;
+    }
+    for (final (module, area, task) in _finderEntries(_tabs)) {
+      final name = ui(task.label);
+      if (bi('$area → $name', '$area ← $name') == path) {
+        return () {
+          if (mounted &&
+              !busy &&
+              page == _Page.home &&
+              ModalRoute.isCurrentOf(context) == true) {
+            _launchTask(module, task);
+          }
+        };
+      }
+    }
+    return null;
   }
 
   final _editorKey = GlobalKey<_EditorState>();

@@ -1395,7 +1395,7 @@ class _InventoryState extends State<_Inventory>
       ]);
     }
     return _table([
-      bi('SKU', 'رمز الصنف'),
+      bi('SKU', 'رمز الصنف (SKU)'),
       bi('Item', 'الصنف'),
       bi('Unit', 'الوحدة'),
       if (!reorder) ...[

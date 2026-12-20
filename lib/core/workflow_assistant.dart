@@ -1,6 +1,15 @@
 import 'dart:math' as math;
 import '../l10n/language.dart';
 
+part 'guide_content.dart';
+part 'guide_search.dart';
+
+const _equipmentNames =
+    'computer computers pc pcs laptop laptops monitor desk desks table tables chair chairs furniture '
+    'كمبيوتر حاسب لابتوب لاب توب شاشة مكاتب مكتب ترابيزة طاولة طاولات كراسي كرسي أثاث';
+const companyAssetKeywords =
+    '$_equipmentNames office equipment company assets fixed assets أجهزة أصول الشركة الأصول الثابتة';
+
 /// A read-only projection of a screen. Keep user-entered data, server messages
 /// and financial amounts out of this type. Scope only invalidates old turns.
 typedef GuideSnapshot = ({
@@ -8,6 +17,7 @@ typedef GuideSnapshot = ({
   String? step,
   GuideTopic? topic,
   Object? scope,
+  bool suggestCheck,
 });
 
 GuideSnapshot guide(
@@ -15,7 +25,14 @@ GuideSnapshot guide(
   String? step,
   GuideTopic? topic,
   Object? scope,
-}) => (screen: screen, step: step, topic: topic, scope: scope);
+  bool suggestCheck = true,
+}) => (
+  screen: screen,
+  step: step,
+  topic: topic,
+  scope: scope,
+  suggestCheck: suggestCheck,
+);
 
 enum GuideTopic {
   next,
@@ -43,6 +60,42 @@ enum GuideTopic {
   stockTransfer,
   stockReceipt,
   stockIssue,
+  companyAssets,
+  assetOrStock,
+  assetPosting,
+  assetBook,
+  assetMove,
+  repairs,
+  sku,
+  barcode,
+  itemApproval,
+  opening,
+  tracking,
+  custody,
+  counts,
+  stockAsset,
+  company,
+  employees,
+  permissions,
+  workers,
+  housing,
+  attendance,
+  device,
+  contracts,
+  goals,
+  pivot,
+  transport,
+  installation,
+  handover,
+  certificate,
+  followups,
+  reports,
+  settings,
+  financeSetup,
+  trialBalance,
+  exchange,
+  requisition,
+  search,
   home;
 
   String get question => switch (this) {
@@ -96,6 +149,7 @@ enum GuideTopic {
     stockReceipt => bi('How do I receive stock?', 'كيف أستلم صنفاً؟'),
     stockIssue => bi('How do I issue stock?', 'كيف أصرف صنفاً؟'),
     home => bi('How do I return home?', 'كيف أعود للرئيسية؟'),
+    _ => _articles[this]!.question,
   };
 
   // Only instructions with a supported route in this release. A topic never
@@ -175,12 +229,12 @@ enum GuideTopic {
       'افتح كشوف البنك والمطابقة البنكية وحدد الحساب والكشف. للمطابقة اليدوية قارن السطر المفتوح بسطر مرحّل لنفس البنك والمبلغ والإشارة.',
     ),
     inventoryItem => bi(
-      'Open Inventory → My warehouse → Stock → Add item. Enter a unique SKU and name. Search for a category and base unit, or press + to add one. Check ownership, units per pack and tracking. Save sends the item for administrator approval. After approval, use Opening balance or Receive to record quantities.',
-      'افتح المخزون ← مخزني ← الأرصدة ← إضافة صنف. أدخل رمزاً فريداً واسم الصنف. ابحث عن الفئة والوحدة الأساسية أو اضغط + لإضافتهما. راجع الملكية وعدد الوحدات بالعبوة والتتبع. اضغط «حفظ» لإرسال الصنف لاعتماد المسؤول. بعد الاعتماد سجّل الكمية من «رصيد أول المدة» أو «استلام».',
+      'Open Inventory → My warehouse → Stock → Add item. Enter a unique SKU or select Generate SKU, then enter a name. Search for a category and base unit or choose Add. Check ownership, units per pack and tracking. Save sends the item for administrator approval. After approval, use Opening balance or Receive to record quantities.',
+      'افتح المخزون ← مخزني ← الأرصدة ← إضافة صنف. أدخل رمز الصنف أو اختر «توليد رمز»، ثم اكتب الاسم. ابحث عن الفئة والوحدة الأساسية أو اختر «إضافة». راجع الملكية وعدد الوحدات بالعبوة والتتبع. اضغط «حفظ» لإرسال الصنف لاعتماد المسؤول. بعد الاعتماد سجّل الكمية من «رصيد أول المدة» أو «استلام».',
     ),
     inventoryChoices => bi(
-      'In Add item, type in Category or Base unit. Choose an existing match. If the name is new, press + to select and remember it here. Save the item to share the choice in the catalog. Capitalization is ignored.',
-      'في «إضافة صنف» اكتب في حقل الفئة أو الوحدة الأساسية واختر القيمة من القائمة. إذا كانت جديدة اضغط + لاختيارها وحفظها على جهازك. احفظ الصنف لمشاركة القيمة في الدليل. لا فرق بين الحروف الإنجليزية الكبيرة والصغيرة.',
+      'In Add item, type in Category or Base unit. Choose an existing match. If the name is new, choose Add to select and remember it here. Save the item to share the choice in the catalog. Capitalization is ignored.',
+      'في «إضافة صنف» اكتب في حقل الفئة أو الوحدة الأساسية واختر القيمة من القائمة. إذا كانت جديدة اضغط «إضافة» لاختيارها وحفظها على جهازك. احفظ الصنف لمشاركة القيمة في الدليل. لا فرق بين الحروف الإنجليزية الكبيرة والصغيرة.',
     ),
     warehouse => bi(
       'An administrator opens Inventory → Warehouses → Create warehouse. Enter code, name, address and business unit. Save the draft, check Assign access and the inventory period, then use Change status to activate the warehouse.',
@@ -202,6 +256,7 @@ enum GuideTopic {
       'Select the AgroNova name or leaf at the top. Save unfinished changes before leaving.',
       'اضغط اسم AgroNova أو رمز الورقة بالأعلى. احفظ التعديلات قبل المغادرة.',
     ),
+    _ => _articles[this]!.answer,
   };
 }
 
@@ -294,6 +349,14 @@ class WorkflowAssistant {
 
   final _training = <(GuideTopic, Set<String>)>[];
   final _weights = <String, double>{};
+  late final _exactQuestion = <String, GuideTopic>{
+    for (final topic in GuideTopic.values) topic.question.toLowerCase(): topic,
+    for (final entry in _articles.entries) ...{
+      entry.value.en.toLowerCase(): entry.key,
+      entry.value.ar: entry.key,
+    },
+  };
+
   WorkflowAssistant() {
     for (final entry in _examples.entries) {
       for (final text in entry.value.split('|')) {
@@ -314,6 +377,8 @@ class WorkflowAssistant {
   double _norm(Set<String> words) =>
       words.fold(0.0, (v, w) => v + _weights[w]!);
   GuideTopic? classify(String question) {
+    final exact = _exactQuestion[question.trim().toLowerCase()];
+    if (exact != null) return exact;
     if (RegExp(
       r'^(is (my|this|the) |has |did |was |هل تم|هل تمّت)',
       caseSensitive: false,
@@ -362,12 +427,7 @@ class WorkflowAssistant {
           bi('$area → $label', '$area ← $label'),
     };
     if (matches.isEmpty) return null;
-    return bi(
-          'From Home, use Find an app or action.',
-          'من الرئيسية استخدم البحث عن تطبيق أو إجراء.',
-        ) +
-        '\n' +
-        matches.join('\n');
+    return matches.join('\n');
   }
 
   String answer(GuideTopic? topic, GuideSnapshot snapshot) =>

@@ -87,15 +87,38 @@ AnimationStyle interactionMotion(BuildContext context) =>
         reverseCurve: Curves.easeOut,
       );
 
+/// Carries the current workspace's help across a root Navigator boundary.
+class WorkspaceHelp extends InheritedWidget {
+  const WorkspaceHelp({
+    super.key,
+    required super.child,
+    required this.wrap,
+    this.launcher,
+  });
+  final Widget Function(Widget child) wrap;
+  final Widget Function(String? Function()? step)? launcher;
+  @override
+  bool updateShouldNotify(WorkspaceHelp oldWidget) =>
+      launcher != oldWidget.launcher;
+}
+
 Future<T?> showWorkspaceDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool useRootNavigator = true,
+  bool inlineGuide = false,
 }) async {
   final parent = context
       .findAncestorStateOfType<_WorkspaceDialogSurfaceState>();
   if (parent?.covered == true) return null;
   final nested = parent != null || ModalRoute.of(context) is PopupRoute;
+  final help = useRootNavigator || inlineGuide
+      ? context.getInheritedWidgetOfExactType<WorkspaceHelp>()
+      : null;
+  final surface = WorkspaceDialogSurface(
+    nested: nested,
+    child: FocusScope(autofocus: true, child: Builder(builder: builder)),
+  );
   parent?.cover(true);
   try {
     return await showDialog<T>(
@@ -119,10 +142,7 @@ Future<T?> showWorkspaceDialog<T>({
             }
           },
         },
-        child: WorkspaceDialogSurface(
-          nested: nested,
-          child: FocusScope(autofocus: true, child: Builder(builder: builder)),
-        ),
+        child: help?.wrap(surface) ?? surface,
       ),
     );
   } finally {
@@ -898,7 +918,9 @@ class PopupHeading extends StatelessWidget {
     required this.title,
     required this.onClose,
     this.style,
+    this.guideStep,
   });
+  final String? Function()? guideStep;
   final String title;
   final VoidCallback? onClose;
   final TextStyle? style;
@@ -911,10 +933,13 @@ class PopupHeading extends StatelessWidget {
             .findAncestorWidgetOfExactType<WorkspaceDialogSurface>()
             ?.nested ==
         true;
+    final help = context
+        .dependOnInheritedWidgetOfExactType<WorkspaceHelp>()
+        ?.launcher;
+    final enlarged = MediaQuery.textScalerOf(context).scale(16) > 22;
     final stack =
-        nested &&
-        (MediaQuery.sizeOf(context).width < 600 ||
-            MediaQuery.textScalerOf(context).scale(16) > 22);
+        nested && (MediaQuery.sizeOf(context).width < 600 || enlarged) ||
+        help != null && enlarged;
     final heading = Semantics(
       header: true,
       child: Text(
@@ -925,7 +950,13 @@ class PopupHeading extends StatelessWidget {
         ),
       ),
     );
-    final close = PopupCloseButton(onPressed: onClose);
+    final close = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (help != null) ...[help(guideStep), const SizedBox(width: 6)],
+        PopupCloseButton(onPressed: onClose),
+      ],
+    );
     final back = OutlinedButton.icon(
       onPressed: onClose,
       icon: const Icon(Icons.arrow_back_rounded, size: 17),
@@ -939,9 +970,11 @@ class PopupHeading extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (stack) ...[
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [back, close],
+          Wrap(
+            alignment: nested ? WrapAlignment.spaceBetween : WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 6,
+            children: [if (nested) back, close],
           ),
           const SizedBox(height: 4),
           heading,

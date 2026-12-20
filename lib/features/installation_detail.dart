@@ -1273,6 +1273,28 @@ class _PivotEditState extends State<_PivotEdit> {
       key: _intakeBody,
       heading: PopupHeading(
         title: 'إضافة بيفوت',
+        guideStep: () {
+          if (_saving || _loading) {
+            return bi(
+              'Please wait for the request to finish.',
+              'انتظر اكتمال الطلب.',
+            );
+          }
+          final problem = _intakeProblem();
+          if (problem != null) {
+            return '${ui(_intakeStages[problem.stage].title)} · ${ui(problem.message)}';
+          }
+          if (widget.draftOnly) {
+            return bi(
+              'Keep the draft on this device. The assigned operator can save to the register.',
+              'احفظ المسودة على الجهاز. مسؤولة التسجيل المعيّنة تستطيع الحفظ في السجل.',
+            );
+          }
+          return bi(
+            'Review confirmed stages and save the pivot.',
+            'راجع المراحل المؤكدة واحفظ البيفوت.',
+          );
+        },
         onClose: _saving ? null : _close,
       ),
       feedback: Padding(

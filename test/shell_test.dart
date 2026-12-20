@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:agronova/core/design.dart';
+import 'package:agronova/core/form_drafts.dart';
 import 'package:agronova/core/workspace.dart';
 import 'package:agronova/core/workspace_route.dart';
 import 'package:agronova/features/site_workforce.dart';
@@ -19,6 +20,23 @@ import 'finance_test.dart' show fixture;
 
 const _created = '2026-11-19T09:00:00Z';
 
+class _MemoryDraftStorage implements FormDraftStorage {
+  final values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async {
+    values[key] = value;
+  }
+
+  @override
+  Future<void> remove(String key) async {
+    values.remove(key);
+  }
+}
+
 class _WarehouseRepository extends _Repository {
   final calls = <String>[];
   @override
@@ -32,7 +50,16 @@ class _WarehouseRepository extends _Repository {
       calls.add(action);
       final result = switch (action) {
         'load' => {'setup': fixture, 'version': 1},
-        'period_overview' => [],
+        'period_overview' || 'period_list' => [],
+        'op_list' => [
+          {
+            'id': 1,
+            'kind': 'book',
+            'state': 'active',
+            'code': 'Main',
+            'body': {'unit': 'BU1', 'life': '60', 'description': 'Corporate'},
+          },
+        ],
         'inv_load' => {
           'employee': 'member-first',
           'currency': 'EGP',
@@ -316,7 +343,7 @@ void main() {
       await tap(find.byKey(const ValueKey('switch-language')));
       expect(appLanguage.value, 'ar');
       expect(find.text('ITEM-01'), findsOneWidget);
-      expect(find.text('رمز الصنف *'), findsOneWidget);
+      expect(find.text('رمز الصنف (SKU) *'), findsOneWidget);
       expect(find.text('English'), findsOneWidget);
       await tap(find.byTooltip('اسأل أجرونوفا'));
       expect(
@@ -464,6 +491,101 @@ void main() {
       expect(finance, findsNothing);
       expect(directory, findsOneWidget);
       expect(find.byKey(const Key('settings-housing')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'A Home guide search opens the live asset register by an everyday name',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1470, 940));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repo = _WarehouseRepository()..firstRole = 'admin';
+      addTearDown(() => unawaited(repo.client.dispose()));
+      final controller = WorkspaceController(repo);
+      addTearDown(controller.dispose);
+      await _pumpShell(tester, controller);
+      await tester.tap(find.text('اسأل أجرونوفا'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('guide-question')), 'كرسي');
+      await tester.pumpAndSettle();
+      expect(repo.calls, isNot(contains('op_list')));
+      await tester.tap(find.text('فتح الشركة ← أصول الشركة'));
+      await tester.pumpAndSettle();
+      expect(repo.calls.where((call) => call == 'op_list'), hasLength(1));
+      expect(find.text('استعلام الأصول'), findsWidgets);
+      expect(find.byKey(const Key('guide-question')), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Popup help names the missing contract field and preserves the draft',
+    (tester) async {
+      FormDraftStore.testInstance = FormDraftStore(_MemoryDraftStorage());
+      addTearDown(() => FormDraftStore.testInstance = null);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(390, 844);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final controller = WorkspaceController(_Repository());
+      addTearDown(controller.dispose);
+      await _pumpShell(tester, controller);
+      await _goToSettings(tester);
+      await _openSetting(tester, 'contracts');
+      await tester.tap(find.text('إضافة عقد'));
+      await tester.pumpAndSettle();
+      final popup = find.byType(Dialog);
+      final assistant = find.descendant(
+        of: popup,
+        matching: find.byTooltip('اسأل أجرونوفا'),
+      );
+      await tester.tap(assistant);
+      await tester.pumpAndSettle();
+      expect(find.text('أكمل رقم العقد.'), findsOneWidget);
+      await tester.tap(find.byTooltip('إغلاق المساعد'));
+      await tester.pumpAndSettle();
+      final input = find
+          .descendant(of: popup, matching: find.byType(TextField))
+          .first;
+      await tester.enterText(input, 'TEST-KEEP');
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pumpAndSettle();
+      await tester.tap(assistant);
+      await tester.pumpAndSettle();
+      expect(find.text('أكمل رقم العقد.'), findsNothing);
+      await tester.tap(find.byTooltip('إغلاق المساعد'));
+      await tester.pumpAndSettle();
+      expect(find.text('TEST-KEEP'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Company assets opens the FA register and a guided manual addition',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1470, 940));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final repo = _WarehouseRepository()..firstRole = 'admin';
+      addTearDown(() => unawaited(repo.client.dispose()));
+      final controller = WorkspaceController(repo);
+      addTearDown(controller.dispose);
+      await _pumpShell(tester, controller);
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f.first);
+        await tester.pumpAndSettle();
+        await tester.tap(f.first);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.byKey(const ValueKey('finance-الشركة')));
+      await tap(find.text('أصول الشركة'));
+      expect(repo.calls, contains('op_list'));
+      expect(find.text('استعلام الأصول'), findsWidgets);
+      await tap(find.text('إضافة أصل يدوياً'));
+      expect(find.text('رقم الأصل *'), findsOneWidget);
+      await tap(find.text('اسأل أجرونوفا'));
+      expect(find.text('أدخل رقم الأصل.'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
