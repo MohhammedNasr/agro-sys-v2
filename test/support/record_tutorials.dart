@@ -7,6 +7,7 @@ import 'package:agronova/features/sign_in.dart';
 import 'package:agronova/features/installations.dart';
 
 import 'package:agronova/features/installation_reports.dart';
+import 'package:agronova/core/workspace_route.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -244,6 +245,20 @@ class _WarehouseRepository extends _Repository {
           },
           'zones': ['H'],
           'contractors': ['مقاول التدريب'],
+          'zone_totals': [
+            {'zone': 'H', 'installed': 2, 'handover': 1},
+          ],
+          'contractor_totals': [
+            {'contractor': 'مقاول التدريب', 'installed': 2, 'handover': 1},
+          ],
+          'cells': [
+            {
+              'zone': 'H',
+              'contractor': 'مقاول التدريب',
+              'installed': 2,
+              'handover': 1,
+            },
+          ],
           'report_date': '2026-11-20',
         },
         'install_worklist' => {
@@ -734,6 +749,37 @@ Future<void> register({bool follow = false}) async {
       ),
     ),
   );
+}
+
+Future<void> openInstallations() async {
+  Uri location = Uri.parse('/');
+  await show(
+    StatefulBuilder(
+      builder: (context, update) {
+        final segments = location.pathSegments;
+        // The in-memory repository uses short local identifiers instead of UUIDs.
+        return WorkspaceShell(
+          controller: ctrl,
+          onSignOut: () async {},
+          location: location,
+          address: segments.length == 5
+              ? ContractAddress(
+                  segments[1],
+                  segments[3],
+                  ContractPage.values.byName(segments[4]),
+                )
+              : null,
+          onNavigate: (target) => update(() => location = target),
+        );
+      },
+    ),
+  );
+  await tab('المشروعات', 'المشروعات');
+  await click(
+    'العقود النشطة',
+    'اختر «العقود النشطة» لعرض العقود الجاري تنفيذها',
+  );
+  await click('تركيب المحور الشرقي', 'اضغط على اسم عقد التركيبات المطلوب');
 }
 
 void main() {
@@ -1474,6 +1520,136 @@ void main() {
         'راجع الوحدة والكيان التابع لها قبل الاختيار',
       );
       await see('حفظ', 'احفظ المسودة ثم راجع الصلاحيات قبل تنشيط المخزن');
+    },
+  );
+  lesson(
+    'finder',
+    'الوصول السريع لأي شاشة',
+    'البداية',
+    'بحث تطبيقات شاشة إجراء اختصارات وصول سريع search home shortcut',
+    () async {
+      await key(
+        'app-search',
+        'اضغط على البحث في أعلى الرئيسية أو استخدم مفتاح الشرطة المائلة',
+      );
+      await step(
+        k('app-search-input'),
+        'اكتب اسم المهمة التي تريدها، مثل الحضور',
+        value: 'الحضور',
+      );
+      await click('الحضور اليومي', 'اختر «الحضور اليومي» من نتائج البحث');
+      await see('حركة يدوية', 'تفتح الشاشة المطلوبة مباشرة بصلاحيات حسابك');
+    },
+  );
+  lesson(
+    'open-contract',
+    'فتح سجل التركيبات من الرئيسية',
+    'العقود',
+    'العقود النشطة فتح عقد اختيار سجل التركيبات بيفوت projects contracts active',
+    () async {
+      await openInstallations();
+      await see('إضافة بيفوت', 'تظهر إضافة بيفوت لمن لديه صلاحية التسجيل');
+      await key('contract-pages', 'اضغط على اسم الشاشة لعرض صفحات العقد');
+      await key(
+        'contract-followups',
+        'افتح «متابعات فاطمة» لمراجعة الأعمال المعلّقة',
+      );
+      await see(
+        'مركّب بلا تاريخ',
+        'راجع عدد النقاط التي تحتاج إلى تأكيد تاريخ تركيبها',
+      );
+    },
+    shell: false,
+  );
+  lesson(
+    'bulk',
+    'بدء تسجيل تحديثات الموقع',
+    'التركيبات',
+    'تحديثات الموقع بلاغ واتساب تركيب تحديث جماعي bulk updates office',
+    () async {
+      await register();
+      await click('تسجيل تحديثات الموقع', 'ابدأ من «تسجيل تحديثات الموقع»');
+      await type(
+        'مصدر التحديث',
+        'رسالة موقع التدريب',
+        'اكتب مرجع الرسالة حتى يسهل الرجوع إليها',
+      );
+      await type(
+        'تاريخ الواقعة',
+        '2026-11-18',
+        'سجّل تاريخ الواقعة الفعلي في الموقع',
+      );
+      await type('كود النقطة', 'A01', 'أدخل كود النقطة الوارد في الرسالة');
+      await click(
+        'فتح النقطة للتحديث',
+        'افتح النقطة وراجع بياناتها قبل التعديل',
+      );
+      await type(
+        'تاريخ التركيب الفعلي',
+        '2026-11-18',
+        'في هذا المثال أكّد الموقع تاريخ التركيب الفعلي',
+      );
+      await click('حفظ', 'احفظ تحديث هذه النقطة للعودة إلى نفس البلاغ');
+      await step(
+        field('كود النقطة (مطلوب)'),
+        'أدخل كود النقطة التالية من نفس الرسالة والتاريخ',
+        look: true,
+      );
+      await click('إنهاء', 'اضغط «إنهاء» بعد آخر نقطة لتحديث السجل');
+    },
+    shell: false,
+  );
+  lesson(
+    'matrix',
+    'مقارنة التركيب والتسليم حسب المقاول',
+    'التركيبات',
+    'الزون المنطقة المقاول مقارنة تقارير عقود تسليم تركيب handover zone contractor matrix',
+    () async {
+      await openInstallations();
+      await key('contract-pages', 'افتح قائمة صفحات العقد');
+      await key('contract-handover', 'اختر «التركيب والتسليم»');
+      await step(
+        contains('المسلّم').first,
+        'قارن عدد التركيبات بمحاضر الاستلام الموقّعة لكل مقاول',
+        look: true,
+      );
+      await key('contract-pages', 'ارجع إلى قائمة صفحات العقد');
+      await key('contract-matrix', 'اختر «الزون والمقاول» لمقارنة المناطق');
+      await see(
+        'مقاول التدريب',
+        'اقرأ صف الزون تحت اسم المقاول لمعرفة عدد التركيبات',
+      );
+    },
+    shell: false,
+  );
+  lesson(
+    'ask',
+    'استخدام المساعد داخل النماذج',
+    'البداية',
+    'اسأل أجرونوفا مساعد مساعدة دليل حقول بحث شرح ask guide help',
+    () async {
+      await tab('INV', 'المخزون');
+      await click('مخزني', 'افتح «مخزني»');
+      await click('إضافة صنف', 'ابدأ إضافة صنف جديد');
+      await step(
+        find.byIcon(Icons.auto_awesome_outlined).last,
+        'اضغط على رمز المساعد داخل النموذج',
+      );
+      await step(
+        k('guide-question'),
+        'اسأل عن الخطوة التي توقّفت عندها',
+        value: 'ازاي اضيف صنف وباركود',
+        send: true,
+      );
+      await click(
+        'كيف أولّد باركود؟',
+        'جرّب أيضًا الأسئلة المقترحة أسفل المحادثة',
+      );
+      await step(
+        contains('الباركود اختياري').last,
+        'اتّبع الإجابة وأكمل عملك في نفس النموذج',
+        look: true,
+      );
     },
   );
 }
