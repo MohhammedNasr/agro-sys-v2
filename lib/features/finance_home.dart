@@ -174,7 +174,7 @@ extension _HomeActions on _FinancePageState {
     ];
   }
 
-  List<HomeTask> _maintenanceTasks() {
+  List<HomeTask> _financialSettingsTasks() {
     HomeTask link(
       String module,
       String label,
@@ -233,13 +233,13 @@ extension _HomeActions on _FinancePageState {
     if (modules.containsKey(target) || target == 'PO') {
       if (!loaded ||
           widget.extraModules.isNotEmpty ||
-          widget.maintenanceBuilder != null) {
+          widget.settingsBuilder != null) {
         await _run(_load);
         if (!mounted || error.isNotEmpty || module != target) return;
       }
-      if (widget.maintenanceBuilder != null && !widget.admin) return;
+      if (widget.settingsBuilder != null && !widget.admin) return;
       if (setup == null && !_beforeSetup(task)) {
-        if (widget.maintenanceBuilder != null) {
+        if (widget.settingsBuilder != null) {
           updateHome(
             () => error = bi(
               'Set up the financial structure first.',

@@ -17,7 +17,6 @@ import 'organization.dart';
 import 'site_workforce.dart';
 
 part 'workspace_header.dart';
-part 'maintenance.dart';
 
 const _settingsGroups = {
   'إدارة الشركة': [
@@ -72,13 +71,10 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
   }
 
   Route<dynamic>? _overlay;
-  final _menuFocus = FocusNode();
-  final _sidebarFocus = FocusNode();
-  bool _sidebarOpen = false;
   final _workspaceTrail = <Uri>[];
   final _overview = GlobalKey<FinanceHomeState>();
   final _finance = GlobalKey<FinanceHomeState>();
-  final _maintenance = GlobalKey<FinanceHomeState>();
+  final _settingsFinance = GlobalKey<FinanceHomeState>();
 
   GuideSnapshot _guidance() {
     final section = _activeSection;
@@ -90,7 +86,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     final state = switch (section) {
       WorkspaceSection.overview => _overview.currentState,
       WorkspaceSection.finance => _finance.currentState,
-      WorkspaceSection.maintenance => _maintenance.currentState,
+      WorkspaceSection.settings => _settingsFinance.currentState,
       _ => null,
     };
     if (_navigators[section]?.currentState?.canPop() == true) {
@@ -138,8 +134,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         if (route.isActive) route.navigator?.removeRoute(route);
       });
     }
-    _menuFocus.dispose();
-    _sidebarFocus.dispose();
     _entry.dispose();
     for (final focus in _settingFocus.values) {
       focus.dispose();
@@ -291,7 +285,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     final l10n = context.l10n;
     return switch (section) {
       WorkspaceSection.overview => 'الرئيسية',
-      WorkspaceSection.maintenance => _maintenanceTitle,
       WorkspaceSection.finance => 'المالية',
       WorkspaceSection.settings => l10n.shSettings,
       WorkspaceSection.contracts => l10n.shContracts,
@@ -311,7 +304,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
 
   IconData _icon(WorkspaceSection section) => switch (section) {
     WorkspaceSection.overview => Icons.home_outlined,
-    WorkspaceSection.maintenance => Icons.admin_panel_settings_outlined,
     WorkspaceSection.finance => Icons.account_balance_outlined,
     WorkspaceSection.settings => Icons.settings_outlined,
     WorkspaceSection.contracts => Icons.description_outlined,
@@ -327,17 +319,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     WorkspaceSection.permissions => Icons.admin_panel_settings_outlined,
   };
 
-  String _contractPageLabel(ContractPage page) => switch (page) {
-    ContractPage.details => context.l10n.scopeDetails,
-    ContractPage.goals => context.l10n.ctrGoals,
-    ContractPage.history => context.l10n.ctrHistory,
-    ContractPage.installation => 'سجل التركيبات',
-    ContractPage.followups => 'متابعات فاطمة',
-    ContractPage.summary => 'ملخص التركيبات',
-    ContractPage.handover => 'التركيب والتسليم',
-    ContractPage.matrix => 'الزون والمقاول',
-  };
-
   void _openContract(ContractRecord record) {
     if (widget.controller.company.id != record.companyId) return;
     _closeOverlay();
@@ -349,263 +330,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
             ? ContractPage.installation
             : ContractPage.details,
       ).uri,
-    );
-  }
-
-  void _leaveContract() {
-    _closeOverlay();
-    widget.onNavigate?.call(Uri(path: '/'));
-  }
-
-  Widget _sidebarButton() => IconButton.outlined(
-    key: const ValueKey('sidebar-toggle'),
-    focusNode: _sidebarOpen ? _sidebarFocus : _menuFocus,
-    tooltip: _sidebarOpen
-        ? bi('Hide sidebar', 'إخفاء الشريط الجانبي')
-        : bi('Show sidebar', 'إظهار الشريط الجانبي'),
-    onPressed: () {
-      setState(() => _sidebarOpen = !_sidebarOpen);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final node = _sidebarOpen ? _sidebarFocus : _menuFocus;
-        if (node.context != null) node.requestFocus();
-      });
-    },
-    icon: const Icon(Icons.menu_rounded),
-  );
-
-  Widget _nav({
-    bool inDrawer = false,
-    ContractRecord? record,
-    VoidCallback? pickFromDrawer,
-  }) {
-    final controller = widget.controller;
-    final address = widget.address;
-    final current = switch (_activeSection) {
-      WorkspaceSection.overview => WorkspaceSection.overview,
-      WorkspaceSection.maintenance => WorkspaceSection.maintenance,
-      WorkspaceSection.finance => WorkspaceSection.finance,
-      WorkspaceSection.attendance ||
-      WorkspaceSection.attendanceHistory => WorkspaceSection.attendance,
-      _ => WorkspaceSection.settings,
-    };
-    final items = <(String, String, IconData, bool, VoidCallback)>[
-      if (address == null)
-        for (final section in [
-          if (controller.canManage) ...[
-            WorkspaceSection.overview,
-            WorkspaceSection.finance,
-            WorkspaceSection.attendance,
-          ],
-          WorkspaceSection.settings,
-        ])
-          (
-            'nav-${section.name}',
-            _label(context, section),
-            _icon(section),
-            section == current,
-            section == WorkspaceSection.overview
-                ? _goHome
-                : () => _select(
-                    section,
-                    siteId:
-                        _registerLocations[section]?.queryParameters['site'],
-                  ),
-          )
-      else ...[
-        if (record != null)
-          for (final (page, icon) in [
-            if (record.kind == 'installation') ...[
-              (ContractPage.installation, Icons.format_list_bulleted),
-              (ContractPage.followups, Icons.fact_check_outlined),
-              (ContractPage.summary, Icons.bar_chart_outlined),
-              (ContractPage.handover, Icons.assignment_turned_in_outlined),
-              (ContractPage.matrix, Icons.table_chart_outlined),
-            ],
-            (ContractPage.details, Icons.description_outlined),
-            (ContractPage.goals, Icons.flag_outlined),
-            (ContractPage.history, Icons.history),
-          ])
-            (
-              'contract-${page.name}',
-              _contractPageLabel(page),
-              icon,
-              address.page == page,
-              () {
-                _closeOverlay();
-                widget.onNavigate?.call(address.at(page).uri);
-              },
-            ),
-        (
-          'company-workspace',
-          context.l10n.scopeCompany,
-          Icons.domain_outlined,
-          false,
-          _leaveContract,
-        ),
-      ],
-    ];
-    return Material(
-      color: financeSoft,
-      child: SafeArea(
-        top: !inDrawer,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final theme = Theme.of(context);
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(12),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: (constraints.maxHeight - 24).clamp(
-                    0,
-                    double.infinity,
-                  ),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (widget.onNavigate != null)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 16),
-                            child: OutlinedButton(
-                              key: const ValueKey('contract-picker'),
-                              onPressed: pickFromDrawer ?? _openContractPicker,
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      record?.reference ??
-                                          context.l10n.scopePicker,
-                                      textDirection: record != null
-                                          ? TextDirection.ltr
-                                          : null,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Icon(Icons.expand_more, size: 18),
-                                ],
-                              ),
-                            ),
-                          ),
-                        for (final (key, label, icon, selected, open)
-                            in items) ...[
-                          if (key == 'contract-installation' ||
-                              key == 'contract-summary' ||
-                              key == 'contract-details')
-                            Padding(
-                              padding: const EdgeInsetsDirectional.fromSTEB(
-                                12,
-                                12,
-                                12,
-                                3,
-                              ),
-                              child: Text(
-                                ui(switch (key) {
-                                  'contract-installation' => 'التشغيل',
-                                  'contract-summary' => 'التقارير',
-                                  _ => 'ملف العقد',
-                                }),
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: mutedInk,
-                                ),
-                              ),
-                            ),
-                          if (key == 'company-workspace')
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 8),
-                              child: Divider(),
-                            ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 1),
-                            child: Semantics(
-                              selected: selected,
-                              child: TextButton(
-                                key: ValueKey(key),
-                                onPressed: open,
-                                style:
-                                    TextButton.styleFrom(
-                                      alignment:
-                                          AlignmentDirectional.centerStart,
-                                      foregroundColor: selected
-                                          ? theme.colorScheme.primary
-                                          : ink,
-                                      backgroundColor: selected
-                                          ? theme.colorScheme.secondaryContainer
-                                          : Colors.transparent,
-                                      minimumSize: const Size(48, 38),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 5,
-                                      ),
-                                    ).copyWith(
-                                      side: WidgetStateProperty.resolveWith(
-                                        (states) =>
-                                            states.contains(WidgetState.focused)
-                                            ? BorderSide(
-                                                color:
-                                                    theme.colorScheme.primary,
-                                                width: 2,
-                                              )
-                                            : BorderSide.none,
-                                      ),
-                                    ),
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      icon,
-                                      size: 18,
-                                      color: selected
-                                          ? theme.colorScheme.primary
-                                          : mutedInk,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        ui(label),
-                                        style: theme.textTheme.bodyLarge
-                                            ?.copyWith(
-                                              color: selected
-                                                  ? theme.colorScheme.primary
-                                                  : ink,
-                                              decoration: TextDecoration.none,
-                                              fontWeight: selected
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w500,
-                                            ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: 24),
-                      child: _AccountFooter(
-                        name: controller.currentEmployee.name,
-                        role: organizationRoleLabel(context, controller.role),
-                        onSignOut: () {
-                          _closeOverlay();
-                          widget.onSignOut();
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ),
     );
   }
 
@@ -685,17 +409,17 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
   }
 
   bool _contractPickerOpen = false;
-  Future<void> _openContractPicker([BuildContext? parent]) async {
+  Future<void> _openContractPicker() async {
     if (_contractPickerOpen) return;
     _contractPickerOpen = true;
     try {
-      await _chooseContract(parent);
+      await _chooseContract();
     } finally {
       _contractPickerOpen = false;
     }
   }
 
-  Future<void> _chooseContract(BuildContext? parent) async {
+  Future<void> _chooseContract() async {
     final c = widget.controller;
     final company = c.company.id;
     var manageContracts = false;
@@ -733,70 +457,13 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         },
       ),
     );
-    final selection = parent == null
-        ? _showOverlay<ContractRecord>(picker)
-        : showWorkspaceDialog<ContractRecord>(context: parent, builder: picker);
-    final chosen = await selection;
+    final chosen = await _showOverlay<ContractRecord>(picker);
     if (!mounted || !c.hasCompany || c.company.id != company) return;
     if (manageContracts) {
       _select(WorkspaceSection.contracts);
     } else if (chosen != null) {
       _openContract(chosen);
     }
-  }
-
-  Future<void> _openDrawer(ContractRecord? record) async {
-    final controller = widget.controller;
-    await _showOverlay<void>(
-      (context) => Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Drawer(
-          backgroundColor: financeSoft,
-          child: SafeArea(
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(24, 8, 12, 0),
-                  child: Row(
-                    children: [
-                      IconButton.outlined(
-                        tooltip: bi('Hide sidebar', 'إخفاء الشريط الجانبي'),
-                        onPressed: _closeOverlay,
-                        icon: const Icon(Icons.menu_rounded),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: PopupHeading(
-                          title: context.l10n.appName,
-                          style: Theme.of(context).textTheme.headlineMedium,
-                          onClose: _closeOverlay,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListenableBuilder(
-                    listenable: controller,
-                    builder: (context, _) {
-                      if (!controller.hasCompany) {
-                        return const SizedBox.shrink();
-                      }
-                      return _nav(
-                        inDrawer: true,
-                        record: record,
-                        pickFromDrawer: () => _openContractPicker(context),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    if (mounted && _menuFocus.canRequestFocus) _menuFocus.requestFocus();
   }
 
   Widget _companyName(BuildContext context) {
@@ -838,92 +505,120 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         : const Icon(Icons.refresh, size: 20),
   );
 
-  Widget _settingsPage(BuildContext context) {
+  Future<void> _openSettings() async {
+    final finance = _settingsFinance.currentState;
+    if (finance != null && !await finance.returnHome()) return;
+    if (mounted) _select(WorkspaceSection.settings);
+  }
+
+  Widget _settingsPage(
+    BuildContext context, [
+    List<HomeTask> finance = const [],
+  ]) {
     final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        final inset = bounds.maxWidth >= 600 ? 28.0 : 16.0;
-        final width = (bounds.maxWidth - 2 * inset).clamp(0.0, 1050.0);
-        final twoColumns =
-            width >= 750 && MediaQuery.textScalerOf(context).scale(16) < 22;
-        final groupWidth = twoColumns ? (width - 20) / 2 : width;
-        return ListView(
-          padding: EdgeInsets.all(inset),
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                context.l10n.shSettings,
-                style: theme.textTheme.headlineMedium,
+    Widget setting(WorkspaceSection section) => ListTile(
+      key: ValueKey('settings-${section.name}'),
+      focusNode: _settingFocus[section],
+      leading: Icon(_icon(section), size: 20),
+      title: Text(ui(_label(context, section))),
+      trailing: const Icon(Icons.chevron_right, size: 18),
+      onTap: () {
+        _navigators[section]?.currentState?.popUntil((route) => route.isFirst);
+        _select(
+          section,
+          siteId: _registerLocations[section]?.queryParameters['site'],
+        );
+      },
+    );
+    final groups = <(String, List<Widget>)>[
+      for (final group in _settingsGroups.entries)
+        if (group.value.any((s) => s.canOpen(widget.controller)))
+          (
+            ui(group.key),
+            [
+              for (final s in group.value)
+                if (s.canOpen(widget.controller)) setting(s),
+            ],
+          ),
+      if (widget.controller.canAdmin && finance.isNotEmpty)
+        (
+          bi('Finance', 'المالية'),
+          [
+            for (final task in finance)
+              ListTile(
+                leading: Icon(task.icon, size: 20),
+                title: Text(task.label),
+                trailing: const Icon(Icons.chevron_right, size: 18),
+                onTap: task.open,
               ),
-            ),
-            const SizedBox(height: 20),
-            Wrap(
-              spacing: 20,
-              runSpacing: 20,
-              children: [
-                for (final group in _settingsGroups.entries)
-                  if (group.value.any((s) => s.canOpen(widget.controller)))
-                    SizedBox(
-                      width: groupWidth,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(group.key, style: theme.textTheme.titleMedium),
-                          const SizedBox(height: 8),
-                          Material(
-                            color: Colors.white,
-                            clipBehavior: Clip.antiAlias,
-                            shape: RoundedRectangleBorder(
-                              side: const BorderSide(color: hairline),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
+          ],
+        ),
+    ];
+    return ListView(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1160),
+            child: LayoutBuilder(
+              builder: (context, bounds) {
+                final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+                final columns = ((bounds.maxWidth + 18) / (280 * scale + 18))
+                    .floor()
+                    .clamp(1, groups.length);
+                final width = (bounds.maxWidth - 18 * (columns - 1)) / columns;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        context.l10n.shSettings,
+                        key: const ValueKey('settings-title'),
+                        style: theme.textTheme.headlineMedium,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Wrap(
+                      spacing: 18,
+                      runSpacing: 20,
+                      children: [
+                        for (final (title, rows) in groups)
+                          SizedBox(
+                            width: width,
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                for (final section in group.value.where(
-                                  (s) => s.canOpen(widget.controller),
-                                )) ...[
-                                  if (section != group.value.first)
-                                    const Divider(height: 1),
-                                  ListTile(
-                                    key: ValueKey('settings-${section.name}'),
-                                    focusNode: _settingFocus[section],
-                                    leading: Icon(
-                                      _icon(section),
-                                      size: 20,
-                                      color: mutedInk,
-                                    ),
-                                    title: Text(
-                                      ui(_label(context, section)),
-                                      style: theme.textTheme.bodyLarge,
-                                    ),
-                                    trailing: const Icon(
-                                      Icons.chevron_right,
-                                      size: 18,
-                                      color: mutedInk,
-                                    ),
-                                    onTap: () {
-                                      _navigators[section]?.currentState
-                                          ?.popUntil((route) => route.isFirst);
-                                      _select(
-                                        section,
-                                        siteId: _registerLocations[section]
-                                            ?.queryParameters['site'],
-                                      );
-                                    },
+                                Semantics(
+                                  header: true,
+                                  child: Text(
+                                    title,
+                                    style: theme.textTheme.titleMedium,
                                   ),
-                                ],
+                                ),
+                                const SizedBox(height: 8),
+                                Card(
+                                  margin: EdgeInsets.zero,
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Column(
+                                    children: ListTile.divideTiles(
+                                      context: context,
+                                      tiles: rows,
+                                    ).toList(),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
+                      ],
                     ),
-              ],
+                  ],
+                );
+              },
             ),
-          ],
-        );
-      },
+          ),
+        ),
+      ],
     );
   }
 
@@ -1056,10 +751,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
 
   String _backLabel(WorkspaceSection section) => switch (_parentOf(section)) {
     WorkspaceSection.overview => bi('Back to Home', 'العودة إلى الرئيسية'),
-    WorkspaceSection.maintenance => bi(
-      'Back to Setup and Maintenance',
-      'العودة إلى الإعداد والصيانة',
-    ),
     WorkspaceSection.settings => context.l10n.shBackToSettings,
     final parent => ui('العودة إلى ${_label(context, parent)}'),
   };
@@ -1068,21 +759,23 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     final controller = widget.controller;
     final company = controller.company;
     return switch (section) {
-      WorkspaceSection.settings => _settingsPage(context),
+      WorkspaceSection.settings when !controller.canAdmin => _settingsPage(
+        context,
+      ),
       WorkspaceSection.overview ||
       WorkspaceSection.finance ||
-      WorkspaceSection.maintenance => FinancePage(
+      WorkspaceSection.settings => FinancePage(
         key: section == WorkspaceSection.overview
             ? _overview
-            : section == WorkspaceSection.maintenance
-            ? _maintenance
+            : section == WorkspaceSection.settings
+            ? _settingsFinance
             : _finance,
         useWorkspaceHeader: true,
         exitWorkspace: section == WorkspaceSection.overview
             ? null
             : _previousWorkspace,
-        maintenanceBuilder: section == WorkspaceSection.maintenance
-            ? _maintenancePage
+        settingsBuilder: section == WorkspaceSection.settings
+            ? _settingsPage
             : null,
         employeeName: controller.currentEmployee.name,
         taskCounts: () async => await controller.repository.client.rpc(
@@ -1204,7 +897,8 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                       final page = _feature(section);
                       if (section.parent == null) {
                         if (controller.canManage &&
-                            (section == WorkspaceSection.settings ||
+                            ((section == WorkspaceSection.settings &&
+                                    !controller.canAdmin) ||
                                 section == WorkspaceSection.attendance)) {
                           return WorkspaceBackScope(
                             onBack: _previousWorkspace,
@@ -1327,7 +1021,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                   color: financeOlive,
                   title: record == null
                       ? context.l10n.ctrFile
-                      : '${record.title} · ${ui(_contractPageLabel(address.page))} | AgroNova',
+                      : '${record.title} · ${contractPageLabel(context, address.page)} | AgroNova',
                   child: _layout(
                     child,
                     record: record,
@@ -1374,41 +1068,21 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                     ),
                   ),
                 Expanded(
-                  child: Row(
-                    children: [
-                      if (wide && _sidebarOpen && !hidden)
-                        SizedBox(
-                          width: 232,
-                          child: DecoratedBox(
-                            position: DecorationPosition.foreground,
-                            decoration: const BoxDecoration(
-                              border: BorderDirectional(
-                                end: BorderSide(color: hairline),
-                              ),
-                            ),
-                            child: _nav(record: record),
+                  child: SafeArea(
+                    top: false,
+                    child: Column(
+                      children: [
+                        if (error != null)
+                          _RefreshError(
+                            refreshing: _refreshing,
+                            onRetry: _refresh,
                           ),
-                        )
-                      else
-                        const SizedBox.shrink(),
-                      Expanded(
-                        child: SafeArea(
-                          child: Column(
-                            children: [
-                              if (error != null)
-                                _RefreshError(
-                                  refreshing: _refreshing,
-                                  onRetry: _refresh,
-                                ),
-                              Expanded(
-                                key: const ValueKey('feature-content'),
-                                child: content,
-                              ),
-                            ],
-                          ),
+                        Expanded(
+                          key: const ValueKey('feature-content'),
+                          child: content,
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -1416,77 +1090,6 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
           ),
         );
       },
-    );
-  }
-}
-
-class _AccountFooter extends StatelessWidget {
-  const _AccountFooter({
-    required this.name,
-    required this.role,
-    required this.onSignOut,
-  });
-
-  final String name;
-  final String role;
-  final VoidCallback onSignOut;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: hairline)),
-      ),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(8, 12, 8, 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Semantics(
-              container: true,
-              excludeSemantics: true,
-              label: '$name، $role',
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Tooltip(
-                      message: name,
-                      excludeFromSemantics: true,
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleMedium?.copyWith(color: ink),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      role,
-                      style: text.bodySmall?.copyWith(color: mutedInk),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: onSignOut,
-              icon: const Icon(Icons.logout, size: 18),
-              label: Text(context.l10n.shSignOut),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                foregroundColor: Theme.of(context).colorScheme.primary,
-                textStyle: text.labelMedium,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -13,25 +13,31 @@ extension _WorkspaceHeader on _WorkspaceShellState {
     final compact = width < (_showWorkspaceBack ? 960 : 835) * scale;
     final showCompany =
         c.multipleCompanies || c.company.name != context.l10n.appName;
-    final secondRow = compact && (showCompany || width < 510 * scale);
+    final hasPicker = widget.onNavigate != null;
+    final secondRow =
+        compact && (hasPicker || showCompany || width < 510 * scale);
     final moveLanguage = compact && width < 410 * scale;
     final language = LanguageButton(compact: compact);
-    final menu = wide
-        ? _sidebarButton()
-        : IconButton.outlined(
-            focusNode: _menuFocus,
-            tooltip: context.l10n.shMenu,
-            onPressed: () => _openDrawer(record),
-            icon: const Icon(Icons.menu_rounded),
-          );
+    Widget contractPicker() => ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: compact ? width - 20 : 220),
+      child: OutlinedButton.icon(
+        key: const ValueKey('contract-picker'),
+        onPressed: _openContractPicker,
+        icon: const Icon(Icons.expand_more, size: 18),
+        iconAlignment: IconAlignment.end,
+        label: Text(
+          record?.reference ?? context.l10n.scopePicker,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textDirection: record == null ? null : TextDirection.ltr,
+        ),
+      ),
+    );
     final account = _AccountMenu(
       key: ValueKey((c.company.id, c.role)),
       name: c.currentEmployee.name,
       role: organizationRoleLabel(context, c.role),
-      openMaintenance: c.canAdmin
-          ? () => _select(WorkspaceSection.maintenance)
-          : null,
-      openSettings: () => _select(WorkspaceSection.settings),
+      openSettings: _openSettings,
       signOut: widget.onSignOut,
     );
     return Material(
@@ -51,7 +57,6 @@ extension _WorkspaceHeader on _WorkspaceShellState {
               Row(
                 textDirection: TextDirection.ltr,
                 children: [
-                  menu,
                   if (_showWorkspaceBack) ...[
                     SizedBox(width: compact ? 4 : 10),
                     _workspaceBackButton(),
@@ -59,6 +64,10 @@ extension _WorkspaceHeader on _WorkspaceShellState {
                   SizedBox(width: compact ? 3 : 8),
                   BrandHomeButton(onPressed: _goHome, compact: compact),
                   if (!compact) ...[
+                    if (hasPicker) ...[
+                      const SizedBox(width: 8),
+                      contractPicker(),
+                    ],
                     const SizedBox(width: 16),
                     const SizedBox(
                       height: 24,
@@ -71,17 +80,7 @@ extension _WorkspaceHeader on _WorkspaceShellState {
                           : Text(
                               widget.address != null
                                   ? context.l10n.ctrFile
-                                  : switch (_activeSection) {
-                                      WorkspaceSection.maintenance => bi(
-                                        'Administration',
-                                        'إدارة النظام',
-                                      ),
-                                      WorkspaceSection.settings => bi(
-                                        'Workspace',
-                                        'مساحة العمل',
-                                      ),
-                                      _ => ui(_label(context, _activeSection)),
-                                    },
+                                  : ui(_label(context, _activeSection)),
                               style: Theme.of(context).textTheme.titleMedium
                                   ?.copyWith(color: mutedInk),
                               maxLines: 1,
@@ -110,7 +109,20 @@ extension _WorkspaceHeader on _WorkspaceShellState {
                     ),
                 ],
               ),
-              if (secondRow)
+              if (secondRow && hasPicker)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (showCompany) _companyName(context),
+                    contractPicker(),
+                    const GuideButton(),
+                    refreshButton ?? _refreshButton(context),
+                    if (moveLanguage) language,
+                  ],
+                )
+              else if (secondRow)
                 if (moveLanguage) ...[
                   if (showCompany) _companyName(context),
                   Wrap(
@@ -147,12 +159,10 @@ class _AccountMenu extends StatefulWidget {
     super.key,
     required this.name,
     required this.role,
-    required this.openMaintenance,
     required this.openSettings,
     required this.signOut,
   });
   final String name, role;
-  final VoidCallback? openMaintenance;
   final VoidCallback openSettings, signOut;
 
   @override
@@ -234,20 +244,12 @@ class _AccountMenuState extends State<_AccountMenu> {
             ),
           ),
         ),
-        if (widget.openMaintenance case final open?)
-          option(
-            'account-maintenance',
-            _maintenanceTitle,
-            Icons.admin_panel_settings_outlined,
-            open,
-            first: true,
-          ),
         option(
           'account-settings',
           context.l10n.shSettings,
           Icons.settings_outlined,
           widget.openSettings,
-          first: widget.openMaintenance == null,
+          first: true,
         ),
         const Divider(indent: 10, endIndent: 10),
         option(

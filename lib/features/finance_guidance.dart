@@ -66,11 +66,8 @@ extension _FinanceGuidance on _FinancePageState {
       );
     }
     if (page == _Page.home) {
-      if (widget.maintenanceBuilder != null)
-        return guide(
-          bi('Administration', 'إدارة النظام'),
-          topic: GuideTopic.periods,
-        );
+      if (widget.settingsBuilder != null)
+        return guide(bi('Settings', 'الإعدادات'), topic: GuideTopic.home);
       return guide(
         '$home · ${module == 'PO' ? _tabs['PO'] : ui(module)}',
         step: bi(

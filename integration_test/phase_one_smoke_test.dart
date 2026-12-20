@@ -27,23 +27,15 @@ void main() {
       await tester.enterText(passwordField, password);
       await tester.ensureVisible(login);
       await tester.tap(login);
-      await _waitFor(tester, find.byTooltip('القائمة'));
-
-      final menu = find.byTooltip('القائمة');
-      expect(menu, findsOneWidget);
+      final menu = find.byKey(const ValueKey('account-menu'));
+      await _waitFor(tester, menu);
       await tester.tap(menu);
       await tester.pumpAndSettle();
-      final drawer = find.byType(Drawer);
-      await tester.tap(
-        find.descendant(
-          of: drawer,
-          matching: find.byKey(const ValueKey('nav-settings')),
-        ),
-      );
+      await tester.tap(find.byKey(const ValueKey('account-settings')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('settings-contracts')));
       await tester.pumpAndSettle();
-      final register = find.text('العقود');
+      final register = find.text('العقود').last;
       expect(register, findsOneWidget);
       expect(Directionality.of(tester.element(register)), TextDirection.rtl);
       expect(find.text('تعذّر تحميل العقود.'), findsNothing);

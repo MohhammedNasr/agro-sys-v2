@@ -190,12 +190,12 @@ class FinancePage extends StatefulWidget {
     this.taskCounts,
     this.extraModules = const {},
     this.useWorkspaceHeader = false,
-    this.maintenanceBuilder,
+    this.settingsBuilder,
     this.exitWorkspace,
   });
   final VoidCallback? exitWorkspace;
   final bool useWorkspaceHeader;
-  final Widget Function(BuildContext, List<HomeTask>)? maintenanceBuilder;
+  final Widget Function(BuildContext, List<HomeTask>)? settingsBuilder;
   final Map<String, List<HomeTask>> extraModules;
   // A project can open just the standard AR customer form and return to its draft.
   final ({Data setup, String unit, ValueChanged<bool> close})? customerEntry;
@@ -759,7 +759,7 @@ class _FinancePageState extends FinanceHomeState {
     }
     // Company Home also serves projects and operations. It does not need a
     // finance connection until the first financial task is opened.
-    if (widget.extraModules.isEmpty && widget.maintenanceBuilder == null) {
+    if (widget.extraModules.isEmpty && widget.settingsBuilder == null) {
       _run(_load);
     }
   }
@@ -941,12 +941,16 @@ class _FinancePageState extends FinanceHomeState {
         page == _Page.editor ||
         nav.canPop()) {
       if (!await _confirm(
-            bi('Return to Home?', 'العودة إلى الرئيسية؟'),
+            widget.settingsBuilder != null
+                ? bi('Return to Settings?', 'العودة إلى الإعدادات؟')
+                : bi('Return to Home?', 'العودة إلى الرئيسية؟'),
             bi(
               'Open forms will close. Unsaved changes will be lost.',
               'ستُغلق النماذج المفتوحة وستفقد التغييرات غير المحفوظة.',
             ),
-            bi('Return to Home', 'العودة إلى الرئيسية'),
+            widget.settingsBuilder != null
+                ? bi('Return to Settings', 'العودة إلى الإعدادات')
+                : bi('Return to Home', 'العودة إلى الرئيسية'),
             root: true,
           ) ||
           !mounted) {
@@ -1473,7 +1477,7 @@ class _FinancePageState extends FinanceHomeState {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.maintenanceBuilder != null && !widget.admin) {
+    if (widget.settingsBuilder != null && !widget.admin) {
       return const SizedBox.shrink();
     }
     // Keep the invoice, selection and filters alive underneath a journal,
@@ -1696,6 +1700,8 @@ class _FinancePageState extends FinanceHomeState {
                     records: records,
                     cancel: _back,
                   )
+                : page == _Page.home && widget.settingsBuilder != null
+                ? widget.settingsBuilder!(context, _financialSettingsTasks())
                 : ListView(
                     key: ValueKey(page),
                     controller: page == _Page.home ? _homeScroll : null,
@@ -1706,12 +1712,6 @@ class _FinancePageState extends FinanceHomeState {
                       30,
                     ),
                     children: switch (page) {
-                      _Page.home when widget.maintenanceBuilder != null => [
-                        widget.maintenanceBuilder!(
-                          context,
-                          _maintenanceTasks(),
-                        ),
-                      ],
                       _Page.home => [_home()],
                       _Page.setup => _setup(),
                       _Page.periods => _periodPage(),

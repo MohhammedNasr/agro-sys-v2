@@ -1656,7 +1656,7 @@ class _ContractFilePageState extends State<ContractFilePage>
     final page = widget.page;
     final heading = _ContractHeading(
       record: record,
-      inFile: page == null || page.index < ContractPage.installation.index,
+      page: page,
       onBack: widget.onBackToContracts,
       onSelect: widget.onSelectPage,
     );
@@ -1724,7 +1724,7 @@ class _ContractFilePageState extends State<ContractFilePage>
                 if (_record.error != null)
                   _loadNotice(error: true, retry: _refresh),
                 heading,
-                if (widget.page == null || widget.onSelectPage != null)
+                if (widget.page == null)
                   Wrap(
                     spacing: 8,
                     runSpacing: 4,
@@ -1738,12 +1738,7 @@ class _ContractFilePageState extends State<ContractFilePage>
                           label: Text(ui(label)),
                           selected: index == _tab,
                           onSelected: (_) {
-                            final navigate = widget.onSelectPage;
-                            if (navigate == null) {
-                              _selectTab(index);
-                            } else {
-                              navigate(ContractPage.values[index]);
-                            }
+                            _selectTab(index);
                           },
                         ),
                     ],
@@ -1791,16 +1786,31 @@ class _ContractFilePageState extends State<ContractFilePage>
   }
 }
 
+String contractPageLabel(BuildContext context, ContractPage page) =>
+    switch (page) {
+      ContractPage.details => context.l10n.scopeDetails,
+      ContractPage.goals => context.l10n.ctrGoals,
+      ContractPage.history => context.l10n.ctrHistory,
+      ContractPage.installation => bi('Installation register', 'سجل التركيبات'),
+      ContractPage.followups => bi('Fatma’s follow-ups', 'متابعات فاطمة'),
+      ContractPage.summary => bi('Installation summary', 'ملخص التركيبات'),
+      ContractPage.handover => bi(
+        'Installation and handover',
+        'التركيب والتسليم',
+      ),
+      ContractPage.matrix => bi('Zone and contractor', 'الزون والمقاول'),
+    };
+
 class _ContractHeading extends StatelessWidget {
   const _ContractHeading({
     required this.record,
-    required this.inFile,
+    required this.page,
     this.onBack,
     this.onSelect,
   });
 
   final ContractRecord record;
-  final bool inFile;
+  final ContractPage? page;
   final VoidCallback? onBack;
   final ValueChanged<ContractPage>? onSelect;
 
@@ -1808,22 +1818,50 @@ class _ContractHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final text = Theme.of(context).textTheme;
-    final target = inFile ? ContractPage.installation : ContractPage.details;
-    final link = onSelect == null || record.kind != 'installation'
+    final active = page;
+    final inFile =
+        active == null || active.index < ContractPage.installation.index;
+    final link = active == null || onSelect == null
         ? null
-        : OutlinedButton.icon(
-            key: const ValueKey('contract-switch-view'),
-            onPressed: () => onSelect!(target),
-            icon: Icon(
-              inFile
-                  ? Icons.format_list_bulleted_rounded
-                  : Icons.description_outlined,
-              size: 19,
-            ),
-            label: Text(
-              inFile
-                  ? bi('Installation register', 'سجل التركيبات')
-                  : l10n.ctrFile,
+        : MenuAnchor(
+            menuChildren: [
+              for (final pages in [
+                if (record.kind == 'installation') ...[
+                  [ContractPage.installation, ContractPage.followups],
+                  [
+                    ContractPage.summary,
+                    ContractPage.handover,
+                    ContractPage.matrix,
+                  ],
+                ],
+                [
+                  ContractPage.details,
+                  ContractPage.goals,
+                  ContractPage.history,
+                ],
+              ]) ...[
+                if (pages.first !=
+                    (record.kind == 'installation'
+                        ? ContractPage.installation
+                        : ContractPage.details))
+                  const Divider(),
+                for (final item in pages)
+                  MenuItemButton(
+                    key: ValueKey('contract-${item.name}'),
+                    onPressed: () => onSelect!(item),
+                    trailingIcon: item == active
+                        ? const Icon(Icons.check, size: 18)
+                        : null,
+                    child: Text(contractPageLabel(context, item)),
+                  ),
+              ],
+            ],
+            builder: (_, menu, _) => OutlinedButton.icon(
+              key: const ValueKey('contract-pages'),
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.expand_more, size: 18),
+              onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+              label: Text(contractPageLabel(context, active)),
             ),
           );
     final identity = Column(

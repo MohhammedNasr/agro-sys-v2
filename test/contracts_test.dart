@@ -380,6 +380,7 @@ void main() {
     (tester) async {
       final controller = _TestController();
       addTearDown(controller.dispose);
+      ContractPage? chosen;
       Future<void> open(String id) async {
         await tester.pumpWidget(
           MaterialApp(
@@ -393,6 +394,7 @@ void main() {
               companyId: _companyId,
               contractId: id,
               page: ContractPage.goals,
+              onSelectPage: (page) => chosen = page,
               workspaceBuilder: (record, body, refresh) => Scaffold(body: body),
             ),
           ),
@@ -406,6 +408,14 @@ void main() {
       await open('contract-1');
       expect(controller.goalRequests, hasLength(1));
       expect(find.text('إضافة هدف'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('contract-pages')));
+      await tester.pumpAndSettle();
+      for (final page in ContractPage.values) {
+        expect(find.byKey(ValueKey('contract-${page.name}')), findsOneWidget);
+      }
+      await tester.tap(find.byKey(const ValueKey('contract-matrix')));
+      await tester.pumpAndSettle();
+      expect(chosen, ContractPage.matrix);
       await open('missing');
       expect(find.text('إضافة هدف'), findsNothing);
       expect(controller.goalRequests, hasLength(1));

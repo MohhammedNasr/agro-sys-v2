@@ -280,8 +280,7 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
       final section = WorkspaceSection.parse(widget.location);
       final restricted =
           section != null &&
-          (section.relation != null ||
-              section == WorkspaceSection.maintenance) &&
+          section.relation != null &&
           !section.canOpen(controller);
       if (restricted ||
           (section == null &&
@@ -291,12 +290,7 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
           title: restricted
               ? bi('Access restricted', 'لا توجد صلاحية لعرض هذه الصفحة')
               : context.l10n.ctrUnavailable,
-          body: section == WorkspaceSection.maintenance
-              ? bi(
-                  'Only company administrators can open Setup and Maintenance.',
-                  'يقتصر الوصول إلى الإعداد والصيانة على مسؤولي الشركة.',
-                )
-              : restricted
+          body: restricted
               ? bi(
                   'Site records require a manager or company administrator.',
                   'يتطلب فتح سجلات الموقع صلاحية المدير أو مسؤول الشركة.',

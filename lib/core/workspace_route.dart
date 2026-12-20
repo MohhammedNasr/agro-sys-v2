@@ -4,7 +4,6 @@ import 'workspace.dart';
 
 enum WorkspaceSection {
   overview('/'),
-  maintenance('/setup-and-maintenance'),
   finance('/finance'),
   settings('/settings'),
   contracts('/settings/contracts'),
@@ -24,17 +23,21 @@ enum WorkspaceSection {
   final String? relation, registerTitle;
   bool get managerOnly =>
       this == overview || this == finance || relation != null;
-  bool canOpen(WorkspaceController controller) => this == maintenance
-      ? controller.canAdmin
-      : !managerOnly || controller.canManage;
+  bool canOpen(WorkspaceController controller) =>
+      !managerOnly || controller.canManage;
   WorkspaceSection? get parent => switch (this) {
-    overview || settings || attendance || finance || maintenance => null,
+    overview || settings || attendance || finance => null,
     attendanceHistory => attendance,
     residents || matches => housing,
     _ => settings,
   };
-  static WorkspaceSection? parse(Uri uri) =>
-      values.where((section) => section.path == uri.path).firstOrNull;
+  static WorkspaceSection? parse(Uri uri) => values
+      .where((section) => section.path == canonical(uri).path)
+      .firstOrNull;
+
+  static Uri canonical(Uri uri) => uri.path == '/setup-and-maintenance'
+      ? uri.replace(path: settings.path)
+      : uri;
 }
 
 enum ContractPage {
@@ -78,7 +81,7 @@ class ContractAddress {
 class WorkspaceRouteParser extends RouteInformationParser<Uri> {
   @override
   Future<Uri> parseRouteInformation(RouteInformation routeInformation) =>
-      SynchronousFuture(routeInformation.uri);
+      SynchronousFuture(WorkspaceSection.canonical(routeInformation.uri));
   @override
   RouteInformation restoreRouteInformation(Uri configuration) =>
       RouteInformation(uri: configuration);
