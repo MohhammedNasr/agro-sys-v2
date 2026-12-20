@@ -1,0 +1,45 @@
+name: Windows installer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packaging/windows/**'
+      - '.github/workflows/windows-installer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and test the per-user installer
+        shell: pwsh
+        working-directory: packaging/windows
+        run: |
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'NSIS\makensis.exe'
+          & $compiler "/DBUILD_NUMBER=$env:GITHUB_RUN_NUMBER" setup.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./test-install.ps1
+          $digest = (Get-FileHash AgroNovaSetup.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$digest  AgroNovaSetup.exe" | Set-Content -Encoding ascii AgroNovaSetup.exe.sha256
+      - name: Publish tested Windows download
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: packaging/windows
+        run: |
+          $tag = "windows-setup-$env:GITHUB_RUN_NUMBER-$env:GITHUB_RUN_ATTEMPT"
+          gh release create $tag AgroNovaSetup.exe AgroNovaSetup.exe.sha256 --target $env:GITHUB_SHA --latest --title "AgroNova Windows setup $env:GITHUB_RUN_NUMBER" --notes "Per-user desktop and Start menu shortcuts. App updates arrive from the live AgroNova service."
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
