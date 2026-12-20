@@ -168,7 +168,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ctrNotes => 'Notes';
 
   @override
-  String get ctrWriteDenied => 'You do not have permission to edit this contract.';
+  String get ctrWriteDenied =>
+      'You do not have permission to edit this contract.';
 
   @override
   String get ctrCancel => 'Cancel';
@@ -213,7 +214,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ctrReview => 'Review changes';
 
   @override
-  String get ctrConflict => 'Someone else changed this record. Review the latest version.';
+  String get ctrConflict =>
+      'Someone else changed this record. Review the latest version.';
 
   @override
   String get ctrCurrentValue => 'Current value';
@@ -287,7 +289,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connectTitle => 'Connect to Supabase';
 
   @override
-  String get connectInstructions => 'Configure the project URL and publishable key in the environment file and restart AgroNova.';
+  String get connectInstructions =>
+      'Configure the project URL and publishable key in the environment file and restart AgroNova.';
 
   @override
   String get workspaceUnavailable => 'Workspace unavailable';
@@ -296,7 +299,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get waitingForAccess => 'Waiting for access';
 
   @override
-  String get waitingHelp => 'Ask your company administrator to activate your membership.';
+  String get waitingHelp =>
+      'Ask your company administrator to activate your membership.';
 
   @override
   String get retry => 'Retry';
@@ -488,7 +492,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orgCompanyAccess => 'Company access';
 
   @override
-  String get orgRecordUnavailable => 'This employee record is no longer available.';
+  String get orgRecordUnavailable =>
+      'This employee record is no longer available.';
 
   @override
   String get orgReviewDraft => 'Review your entries before saving.';
@@ -503,13 +508,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orgUnassignedRole => 'Unassigned role';
 
   @override
-  String get orgReadPermissions => 'View contract files and personal membership details.';
+  String get orgReadPermissions =>
+      'View contract files and personal membership details.';
 
   @override
-  String get orgAdminPermissions => 'Manage companies, employee access, the directory and installation contracts.';
+  String get orgAdminPermissions =>
+      'Manage companies, employee access, the directory and installation contracts.';
 
   @override
-  String get orgManagerPermissions => 'View the employee directory and manage installation contracts.';
+  String get orgManagerPermissions =>
+      'View the employee directory and manage installation contracts.';
 
   @override
   String orgEditEmployeeNamed(String name) {
@@ -525,7 +533,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orgEmployeeName => 'Employee name';
 
   @override
-  String get orgWorkspaceChanged => 'Company access changed. Reopen this form in the intended company.';
+  String get orgWorkspaceChanged =>
+      'Company access changed. Reopen this form in the intended company.';
 
   @override
   String get orgClearSearch => 'Clear search';
@@ -555,31 +564,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scopeInstallation => 'Installation workflow';
 
   @override
-  String get scopeUnavailable => 'Check the link or open the contract from Settings → Contracts.';
+  String get scopeUnavailable =>
+      'Check the link or open the contract from Settings → Contracts.';
 
   @override
   String get flowSite => 'Site and foundation';
 
   @override
-  String get flowSiteNote => 'Identify the installation point, sector and contractor. Check the foundation and record any obstacles.';
+  String get flowSiteNote =>
+      'Identify the installation point, sector and contractor. Check the foundation and record any obstacles.';
 
   @override
   String get flowInstall => 'Preparation, installation and power';
 
   @override
-  String get flowInstallNote => 'Record each stage separately. Equipment can await electrical connection after mechanical installation.';
+  String get flowInstallNote =>
+      'Record each stage separately. Equipment can await electrical connection after mechanical installation.';
 
   @override
   String get flowInspect => 'Inspections and tests';
 
   @override
-  String get flowInspectNote => 'Track UG, Zimmatic and Future of Egypt inspections, wet and dry tests, supervisors and documents.';
+  String get flowInspectNote =>
+      'Track UG, Zimmatic and Future of Egypt inspections, wet and dry tests, supervisors and documents.';
 
   @override
   String get flowAccept => 'Final handover';
 
   @override
-  String get flowAcceptNote => 'Verify the signed Future of Egypt handover and match the equipment number.';
+  String get flowAcceptNote =>
+      'Verify the signed Future of Egypt handover and match the equipment number.';
 
   @override
   String get shSettings => 'Settings';
@@ -780,5 +794,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orgLocalDraftSaved => 'Draft saved on this device.';
 
   @override
-  String get orgLocalDraftUnavailable => 'Unable to save the draft on this device.';
+  String get orgLocalDraftUnavailable =>
+      'Unable to save the draft on this device.';
 }
