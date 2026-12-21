@@ -15,6 +15,15 @@ module.exports = async function tutorials(req, res) {
     if (!user.ok) return res.status(user.status === 401 || user.status === 403 ? 401 : 503).end();
     const profile = await user.json();
     if (!profile.id || profile.is_anonymous) return res.status(403).end();
+    // A restricted catalog login is authenticated but has no company workspace.
+    const membership = await fetch(new URL('/rest/v1/rpc/workspace_snapshot', SUPABASE_URL), {
+      method: 'POST',
+      headers: { apikey: SUPABASE_PUBLISHABLE_KEY, authorization, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_preferred: null, p_claim: false }),
+      signal: AbortSignal.timeout(6000), redirect: 'error',
+    });
+    if (!membership.ok) return res.status(503).end();
+    if (!(await membership.json())?.member?.id) return res.status(403).end();
     const items = JSON.parse(process.env.AGRO_TUTORIALS || 'null');
     if (!Array.isArray(items)) return res.status(503).end();
     return res.status(200).json(items);

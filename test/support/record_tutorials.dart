@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/foundation.dart';
 import 'package:agronova/features/sign_in.dart';
+import 'package:agronova/features/catalog_entry.dart';
 import 'package:agronova/features/installations.dart';
 
 import 'package:agronova/features/installation_reports.dart';
@@ -783,6 +784,109 @@ Future<void> openInstallations() async {
 }
 
 void main() {
+  for (final asset in [false, true]) {
+    lesson(
+      asset ? 'entry-asset' : 'entry-item',
+      asset ? 'تسجيل أصل وإرساله للمراجعة' : 'تسجيل صنف وإرساله للاعتماد',
+      'المخزون',
+      asset ? 'أصل ثابت تسجيل أصل عهدة' : 'صنف رمز مخزون باركود',
+      () async {
+        final calls = <String>[];
+        await show(
+          CatalogEntryPage(
+            info: const {
+              'active': true,
+              'warehouse': 'المخزن الرئيسي',
+              'name': 'موظف المخزن',
+            },
+            userId: 'demo-entry',
+            signOut: () {},
+            request: (action, data) async {
+              calls.add(action);
+              return {'saved': true};
+            },
+          ),
+        );
+        await see(
+          'تسجيل الأصناف والأصول',
+          'بعد تسجيل الدخول، تأكّد من اسم المخزن أعلى الشاشة',
+        );
+        if (asset) {
+          await click('إضافة أصل', 'للأجهزة والأثاث اختر «إضافة أصل»');
+          await key(
+            'generate-number',
+            'أدخل رقم الأصل الموجود أو ولّد رقمًا جديدًا إذا لم يكن له رقم',
+          );
+          await type('اسم الأصل', 'كمبيوتر مكتبي', 'اكتب اسمًا واضحًا للأصل');
+          await type('الموقع', 'مكتب الحسابات', 'اكتب مكان وجود الأصل الفعلي');
+          await type(
+            'عدد الوحدات',
+            '1',
+            'سجّل كل جهاز له رقم مسلسل في طلب منفصل',
+          );
+          await type(
+            'الفئة',
+            'أجهزة كمبيوتر',
+            'حدّد الفئة التي ينتمي إليها الأصل',
+          );
+          await type(
+            'الرقم المسلسل',
+            'PC-64028',
+            'انقل الرقم المسلسل من ملصق الجهاز',
+          );
+          await type('الموديل', 'Office 15', 'أضف الموديل إن كان معروفًا');
+          await type(
+            'صاحب العهدة',
+            'موظف الحسابات',
+            'حدّد صاحب العهدة إن كان الأصل في عهدة شخص',
+          );
+        } else {
+          await click('إضافة صنف', 'لقطع الغيار والمستهلكات اختر «إضافة صنف»');
+          await key(
+            'generate-code',
+            'اكتب رمز الصنف الحالي أو ولّد رمزًا جديدًا إذا لم يكن له رمز',
+          );
+          await type(
+            'اسم الصنف',
+            'وصلة ري ٢ بوصة',
+            'اكتب اسم الصنف والمقاس لتمييزه',
+          );
+          await key(
+            'generate-barcode',
+            'استخدم الباركود الموجود، أو ولّد باركود داخلي عند الحاجة',
+          );
+          await type('الفئة', 'مستلزمات ري', 'اكتب الفئة مثل مستلزمات الري');
+          await see('مخزون', 'اختر نوع الصنف حسب استخدامه');
+          await type(
+            'الوحدة الأساسية',
+            'قطعة',
+            'اكتب وحدة العد مثل قطعة أو متر',
+          );
+          await type(
+            'الوحدات بالعبوة',
+            '10',
+            'أدخل عدد الوحدات داخل العبوة الواحدة',
+          );
+          await see(
+            'بدون تتبع',
+            'اختر التتبع بالدفعة أو الرقم المسلسل عند الحاجة',
+          );
+        }
+        await click(
+          'إرسال للمراجعة',
+          'راجع البيانات واضغط مرة واحدة على «إرسال للمراجعة»',
+        );
+        expect(calls, [asset ? 'asset' : 'item']);
+        await see(
+          'تسجيل الأصناف والأصول',
+          asset
+              ? 'تم إرسال الأصل للمراجعة. يمكنك الآن تسجيل أصل آخر'
+              : 'الصنف في انتظار الاعتماد. لا تسجّله مرة أخرى',
+        );
+      },
+      shell: false,
+    );
+  }
   lesson(
     'login',
     'تسجيل الدخول وفتح مساحة العمل',

@@ -775,7 +775,9 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                       params: {'p_company': company.id, 'p_data': data},
                     )
                   : controller.repository.client.rpc(
-                      action.startsWith('inv_')
+                      action.startsWith('inbox_')
+                          ? 'asset_inbox'
+                          : action.startsWith('inv_')
                           ? 'inventory_workspace'
                           : action.startsWith('repair_')
                           ? 'finance_repairs'
@@ -802,7 +804,9 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                           : 'finance_workspace',
                       params: {
                         'p_company': company.id,
-                        'p_action': action,
+                        'p_action': action.startsWith('inbox_')
+                            ? action.substring(6)
+                            : action,
                         'p_data': data,
                       },
                     ),

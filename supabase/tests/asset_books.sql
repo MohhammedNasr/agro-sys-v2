@@ -102,6 +102,7 @@ begin
   assert public.finance_operations(c,'op_list')#>>'{0,body,receivedUnits}'='0';
 end $books$;
 reset role;
+\ir catalog_entry.sql
 do $$ begin
   assert not exists(select from agronova_private.finance_periods);
   assert not exists(select from agronova_private.finance_journals);

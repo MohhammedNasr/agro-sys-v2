@@ -44,25 +44,12 @@ class _StockDialogState extends State<_StockDialog>
     super.dispose();
   }
 
-  // Internal EAN-13: 20 + ten random digits and the standard check digit.
-  String _newBarcode(math.Random random) {
-    final digits = [2, 0, for (var i = 0; i < 10; i++) random.nextInt(10)];
-    var sum = 0;
-    for (var i = 0; i < digits.length; i++) {
-      sum += digits[i] * (i.isEven ? 1 : 3);
-    }
-    return '${digits.join()}${(10 - sum % 10) % 10}';
-  }
-
   void _generate(String key) {
     if (busy) return;
     final random = math.Random.secure();
-    const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
     String code;
     do {
-      code = key == 'barcode'
-          ? _newBarcode(random)
-          : 'SKU-${List.generate(10, (_) => alphabet[random.nextInt(alphabet.length)]).join()}';
+      code = catalogCode(key, random);
     } while (usedCodes.contains(code) ||
         identifiers.values.any((c) => c.text.trim().toUpperCase() == code));
     setState(() {

@@ -139,7 +139,7 @@ extension _OperationForms on _OperationsState {
       if (k == 'prepare' || k == 'details' || _events.contains(k)) ...{
         ...b,
         'queue': row?['state'] == 'hold' ? 'hold' : 'ready',
-        'cost': fmt(b['cost']),
+        'cost': b['cost'] == '' ? '' : fmt(b['cost']),
         'residual': fmt(b['residual']),
       },
       if (_events.contains(k)) ...{'day': today, 'action': k, 'comments': ''},

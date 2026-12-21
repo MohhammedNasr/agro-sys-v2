@@ -11,6 +11,7 @@ import 'core/tutorials.dart';
 import 'core/workspace.dart';
 import 'core/workspace_route.dart';
 import 'features/shell.dart';
+import 'features/catalog_entry.dart';
 import 'features/sign_in.dart';
 import 'l10n/l10n.dart';
 import 'package:flutter/foundation.dart'
@@ -287,7 +288,7 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
       }
       if (!controller.hasCompany) {
         final failed = controller.loadError != null;
-        return _MessageScreen(
+        final fallback = _MessageScreen(
           title: failed
               ? context.l10n.workspaceUnavailable
               : context.l10n.waitingForAccess,
@@ -301,6 +302,17 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
             ),
             TextButton(onPressed: signOut, child: Text(context.l10n.signOut)),
           ],
+        );
+        final userId = widget.client.auth.currentUser?.id;
+        if (failed || userId == null) return fallback;
+        return CatalogGate(
+          userId: userId,
+          fallback: fallback,
+          signOut: signOut,
+          request: (action, data) => widget.client.rpc<Map<String, dynamic>?>(
+            'catalog_entry',
+            params: {'p_action': action, 'p_data': data},
+          ),
         );
       }
       final address = _address;

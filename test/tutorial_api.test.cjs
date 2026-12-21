@@ -23,8 +23,13 @@ test('video catalog requires an authenticated user and never redirects or caches
     if (res.code !== 200) assert.equal(res.body,undefined);
     return res;
   };
-  let reply;
+  let reply, workspace = {member:{id:"example"}};
   const verify = t.mock.method(global,'fetch',async (url,config) => {
+    if(url.pathname==='/rest/v1/rpc/workspace_snapshot') {
+      assert.equal(config.headers.authorization,token);
+      assert.deepEqual(JSON.parse(config.body),{p_preferred:null,p_claim:false});
+      return Response.json(workspace);
+    }
     assert.equal(url.pathname,'/auth/v1/user');
     assert.equal(config.redirect,'error');
     assert.equal(config.headers.authorization,token);
@@ -39,6 +44,10 @@ test('video catalog requires an authenticated user and never redirects or caches
   assert.equal((await send(token)).code,403);
   reply = Response.json({id:'demo'});
   assert.deepEqual((await send(token)).body,[{title:'تسجيل الدخول'}]);
+  reply = Response.json({id:'demo'});
+  workspace = null;
+  assert.equal((await send(token)).code,403);
+  workspace = {member:{id:"example"}};
   reply = Response.json({id:'demo'});
   delete process.env.AGRO_TUTORIALS;
   assert.equal((await send(token)).code,503);

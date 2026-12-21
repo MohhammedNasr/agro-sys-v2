@@ -8,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:uuid/uuid.dart';
 import '../core/design.dart';
+import '../core/catalog_codes.dart';
+import 'asset_inbox.dart';
 import '../core/assistant_panel.dart';
 import '../core/cash_management.dart';
 import '../core/finance.dart';

@@ -584,6 +584,20 @@ class _OperationsState extends State<_Operations>
           },
           width: 240,
         ),
+      if (admin && fa && form.isEmpty && (view == 'asset' || view == 'source'))
+        button(
+          assetInboxLabel,
+          busy
+              ? null
+              : () async {
+                  await showWorkspaceDialog<void>(
+                    context: context,
+                    builder: (_) =>
+                        AssetInbox(request: host.widget.request, book: scope),
+                  );
+                  if (mounted) await run(refresh);
+                },
+        ),
       Text(host.currency),
       if (form.isEmpty)
         button(bi('Refresh', 'تحديث'), busy ? null : () => run(refresh)),
