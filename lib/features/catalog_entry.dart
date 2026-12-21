@@ -6,6 +6,7 @@ import '../core/catalog_codes.dart';
 import '../core/design.dart';
 import '../core/finance.dart' show Data, western;
 import '../core/form_drafts.dart';
+import '../core/tutorials.dart';
 import '../l10n/l10n.dart';
 
 typedef CatalogRequest = Future<Data?> Function(String action, Data input);
@@ -177,6 +178,21 @@ class CatalogEntryPage extends StatelessWidget {
                           onPressed: () => open(asset),
                         ),
                       ),
+                  if (info['active'] == true)
+                    ChatTutorials(
+                      query: '',
+                      load: () async {
+                        final films = await TutorialLibrary.load();
+                        return films
+                            .where(
+                              (film) => const {
+                                'entry-item',
+                                'entry-asset',
+                              }.contains(film.slug),
+                            )
+                            .toList();
+                      },
+                    ),
                 ],
               ),
             ),

@@ -23,10 +23,22 @@ module.exports = async function tutorials(req, res) {
       signal: AbortSignal.timeout(6000), redirect: 'error',
     });
     if (!membership.ok) return res.status(503).end();
-    if (!(await membership.json())?.member?.id) return res.status(403).end();
+    const member = JSON.parse((await membership.text()) || 'null')?.member;
+    if (!member?.id) {
+      const entry = await fetch(new URL('/rest/v1/rpc/catalog_entry', SUPABASE_URL), {
+        method: 'POST',
+        headers: { apikey: SUPABASE_PUBLISHABLE_KEY, authorization, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ p_action: 'context' }),
+        signal: AbortSignal.timeout(6000), redirect: 'error',
+      });
+      if (!entry.ok) return res.status(503).end();
+      if (JSON.parse((await entry.text()) || 'null')?.active !== true) return res.status(403).end();
+    }
     const items = JSON.parse(process.env.AGRO_TUTORIALS || 'null');
     if (!Array.isArray(items)) return res.status(503).end();
-    return res.status(200).json(items);
+    const visible = member?.id ? items : items.filter(({slug}) =>
+      slug === 'entry-item' || slug === 'entry-asset');
+    return res.status(200).json(visible);
   } catch {
     return res.status(503).end();
   }

@@ -23,8 +23,13 @@ test('video catalog requires an authenticated user and never redirects or caches
     if (res.code !== 200) assert.equal(res.body,undefined);
     return res;
   };
-  let reply, workspace = {member:{id:"example"}};
+  let reply, entry = null, workspace = {member:{id:"example"}};
   const verify = t.mock.method(global,'fetch',async (url,config) => {
+    if(url.pathname==='/rest/v1/rpc/catalog_entry') {
+      assert.equal(config.headers.authorization,token);
+      assert.deepEqual(JSON.parse(config.body),{p_action:'context'});
+      return Response.json(entry);
+    }
     if(url.pathname==='/rest/v1/rpc/workspace_snapshot') {
       assert.equal(config.headers.authorization,token);
       assert.deepEqual(JSON.parse(config.body),{p_preferred:null,p_claim:false});
@@ -46,6 +51,13 @@ test('video catalog requires an authenticated user and never redirects or caches
   assert.deepEqual((await send(token)).body,[{title:'تسجيل الدخول'}]);
   reply = Response.json({id:'demo'});
   workspace = null;
+  assert.equal((await send(token)).code,403);
+  process.env.AGRO_TUTORIALS = JSON.stringify(['finance','entry-item','login','entry-asset','contracts'].map(slug=>({slug})));
+  reply = Response.json({id:'demo'});
+  entry = {active:true};
+  assert.deepEqual((await send(token)).body,[{slug:'entry-item'},{slug:'entry-asset'}]);
+  reply = Response.json({id:'demo'});
+  entry = {active:false};
   assert.equal((await send(token)).code,403);
   workspace = {member:{id:"example"}};
   reply = Response.json({id:'demo'});
