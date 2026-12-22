@@ -195,8 +195,10 @@ class FinancePage extends StatefulWidget {
     this.useWorkspaceHeader = false,
     this.settingsBuilder,
     this.exitWorkspace,
+    this.inventoryOnly = false,
   });
   final VoidCallback? exitWorkspace;
+  final bool inventoryOnly;
   final bool useWorkspaceHeader;
   final Widget Function(BuildContext, List<HomeTask>)? settingsBuilder;
   final Map<String, List<HomeTask>> extraModules;
@@ -774,6 +776,10 @@ class _FinancePageState extends FinanceHomeState {
   @override
   void initState() {
     super.initState();
+    if (widget.inventoryOnly) {
+      page = _Page.inventory;
+      return;
+    }
     final entry = widget.customerEntry;
     if (entry != null) {
       module = 'AR';
@@ -991,6 +997,10 @@ class _FinancePageState extends FinanceHomeState {
   }
 
   void _back() {
+    if (widget.inventoryOnly) {
+      widget.exitWorkspace?.call();
+      return;
+    }
     _go(switch (page) {
       _Page.inventory => stockFromPurchasing ? _Page.operations : _Page.home,
       _Page.payables || _Page.receivables || _Page.operations => _Page.home,
@@ -1502,6 +1512,16 @@ class _FinancePageState extends FinanceHomeState {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.inventoryOnly) {
+      return Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: _Inventory(key: _areaKey, host: this, visible: true),
+          ),
+        ),
+      );
+    }
     if (widget.settingsBuilder != null && !widget.admin) {
       return const SizedBox.shrink();
     }

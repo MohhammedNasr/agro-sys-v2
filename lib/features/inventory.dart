@@ -117,6 +117,10 @@ String _stockError(Object e) {
       'This inventory period is closed.',
       'فترة المخزون مغلقة.',
     ),
+    'inv_accounts_required' => bi(
+      'Link the item accounts in Stock before recording a valued movement.',
+      'اربط حسابات الصنف من جدول المخزون قبل تسجيل حركة بقيمة.',
+    ),
     'inv_period' => bi(
       'Open this Inventory month first. Openings belong in its first period.',
       'افتح الشهر في المخزون أولاً. الأرصدة الافتتاحية تخص الفترة الأولى.',
@@ -285,6 +289,7 @@ class _InventoryState extends State<_Inventory>
   String get status => _notice?.call() ?? '';
   final query = TextEditingController();
   Data data = {};
+  bool get manager => host.widget.inventoryOnly;
   bool get admin => data['admin'] == true;
   List<Data> rows(String key) => _rows(data, key);
   Data? find(String key, Object? id) =>
@@ -399,6 +404,7 @@ class _InventoryState extends State<_Inventory>
       final loaded = await host.widget.request('inv_load', {});
       if (!mounted) return;
       data = loaded as Data;
+      if (manager) host.setup = data['stockSetup'] as Data?;
       if (warehouse == null)
         host.stockStore =
             (rows('stores').where((s) => s['state'] == 'active').firstOrNull ??
@@ -457,7 +463,7 @@ class _InventoryState extends State<_Inventory>
       if (result['journal'] != null)
         '${bi("GL", "قيد الأستاذ")} #${result['journal']}',
       if (action == 'match') '${bi("AP", "فاتورة مورد")} #${result['id']}',
-      if (action == 'item')
+      if (!manager && action == 'item')
         bi('Awaiting administrator approval', 'بانتظار اعتماد المسؤول'),
       if (result['state'] == null) bi('Saved', 'تم الحفظ'),
     ].whereType<String>().join('  ·  ');
@@ -588,7 +594,7 @@ class _InventoryState extends State<_Inventory>
             label: _stockLabel('control'),
             onPressed: choose(reconcile),
           ),
-        if (admin)
+        if (admin && !manager)
           WorkspaceOption(
             label: bi('Accounting periods', 'الفترات المحاسبية'),
             onPressed: choose(host._showPeriods),
@@ -647,7 +653,9 @@ class _InventoryState extends State<_Inventory>
                     child: Text(status),
                   ),
                 if (data.isNotEmpty) ...[
-                  if (admin && (data['months'] as List? ?? []).isEmpty)
+                  if (admin &&
+                      !manager &&
+                      (data['months'] as List? ?? []).isEmpty)
                     panel([
                       Text(
                         bi(
@@ -880,8 +888,9 @@ class _InventoryState extends State<_Inventory>
     final reviews =
         state == 'review' &&
         (admin || supervisor && ['transfer', 'release'].contains(k));
-    final separate = ['count', 'adjust', 'loss'].contains(k) && !independent;
-    final shipper = receiving && data['employee'] == d['shipper'];
+    final separate =
+        !manager && ['count', 'adjust', 'loss'].contains(k) && !independent;
+    final shipper = !manager && receiving && data['employee'] == d['shipper'];
     final origin = find('docs', d['original']);
     final task = find('tasks', d['task']),
         repair = find('repairs', d['repair_id']);
@@ -1014,15 +1023,17 @@ class _InventoryState extends State<_Inventory>
             if (['project', 'repair', 'loan', 'issue'].contains(k))
               act('return', r: d),
             if (k == 'receive' && d['operation_id'] != null) ...[
-              if (admin && d['status'] == 'final') act('match', r: d),
+              if (!manager && admin && d['status'] == 'final')
+                act('match', r: d),
               act('supplier_return', r: d),
             ],
           ],
           if (admin && d['journal_id'] != null) ...[
-            button(
-              '${bi("GL", "قيد الأستاذ")} #${d['journal_id']}',
-              () => host._review(journalId: d['journal_id']),
-            ),
+            if (!manager)
+              button(
+                '${bi("GL", "قيد الأستاذ")} #${d['journal_id']}',
+                () => host._review(journalId: d['journal_id']),
+              ),
             if (d['status'] == 'draft') act('final', r: d),
           ],
         ]),
@@ -1295,7 +1306,7 @@ class _InventoryState extends State<_Inventory>
                   if (admin) pair(bi('Price', 'السعر'), fmt(f['price'])),
                   if (writable && f['kind'] == 'order')
                     act('receive', r: f, primary: true)
-                  else if (admin && f['kind'] == 'pr')
+                  else if (!manager && admin && f['kind'] == 'pr')
                     act('order', r: f),
                 ]),
               ]),
@@ -1303,7 +1314,7 @@ class _InventoryState extends State<_Inventory>
         ],
         _wrap([
           heading(_stockLabel(tab)),
-          if (tab != 'loans')
+          if (!manager && tab != 'loans')
             FilterChip(
               selected: filter == 'review',
               label: Text(_stockLabel('review')),
@@ -1329,7 +1340,7 @@ class _InventoryState extends State<_Inventory>
       Text(_stockLabel(d['kind'])),
       Text('${l['qty']}', textDirection: TextDirection.ltr),
       if (admin) Text(fmt(l['value'])),
-      if (admin && d['journal_id'] != null)
+      if (!manager && admin && d['journal_id'] != null)
         _link(
           '#${d['journal_id']}',
           () => host._review(journalId: d['journal_id']),
@@ -1400,6 +1411,16 @@ class _InventoryState extends State<_Inventory>
               act('activate', i: i),
               act('reject_item', i: i),
             ],
+          )
+        else if (writable &&
+            admin &&
+            i['state'] == 'active' &&
+            i['account'] == null &&
+            ['stock', 'consumable'].contains(i['kind']) &&
+            !reorder)
+          button(
+            bi('Link accounts', 'ربط الحسابات'),
+            () => form('activate', product: i),
           )
         else if (writable && i['state'] == 'active' && reorder)
           button(
@@ -1684,10 +1705,15 @@ class _InventoryState extends State<_Inventory>
           ),
           scrollable: true,
           content: Text(
-            bi(
-              'Use active SKUs for this warehouse. Enter total values in ledger currency. Each row will require review.',
-              'استخدم الأصناف النشطة لهذا المخزن وأدخل القيمة الإجمالية بعملة الدفتر. ستحتاج كل حركة للمراجعة.',
-            ),
+            manager
+                ? bi(
+                    'Use active SKUs and enter total values in ledger currency. Saving posts the opening balances.',
+                    'استخدم الأصناف النشطة وأدخل إجمالي القيمة بعملة الدفتر. تُرحّل الأرصدة الافتتاحية عند الحفظ.',
+                  )
+                : bi(
+                    'Use active SKUs for this warehouse. Enter total values in ledger currency. Each row will require review.',
+                    'استخدم الأصناف النشطة لهذا المخزن وأدخل القيمة الإجمالية بعملة الدفتر. ستحتاج كل حركة للمراجعة.',
+                  ),
           ),
           actions: [
             button(

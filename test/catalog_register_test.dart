@@ -152,6 +152,112 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+  for (final width in [390.0, 1220.0]) {
+    testWidgets(
+      'Manager edits a saved asset and opens only warehouse tasks $width',
+      (t) async {
+        t.view.devicePixelRatio = 1;
+        t.view.physicalSize = Size(width, 810);
+        addTearDown(t.view.resetPhysicalSize);
+        addTearDown(t.view.resetDevicePixelRatio);
+        final sent = <Map<String, dynamic>>[];
+        final actions = <String>[];
+        await t.pumpWidget(
+          app(
+            CatalogEntryPage(
+              userId: 'warehouse-manager',
+              signOut: () {},
+              info: const {
+                'active': true,
+                'registers': true,
+                'manager': true,
+                'name': 'مدير المخزن',
+                'warehouse': 'المخزن الرئيسي',
+              },
+              request: (a, p) async {
+                actions.add(a);
+                if (a == 'inv_load')
+                  return {
+                    'admin': true,
+                    'scale': 2,
+                    'currency': 'EGP',
+                    'employee': 'who',
+                    'months': ['2026-01'],
+                    'stockSetup': <String, dynamic>{
+                      'units': {
+                        'BU01': ['Main', '01'],
+                      },
+                    },
+                    'stores': [
+                      {
+                        'id': 1,
+                        'unit': 'BU01',
+                        'entity': '01',
+                        'code': 'W1',
+                        'name': 'Main',
+                        'role': 'admin',
+                        'state': 'active',
+                        'bins': ['MAIN'],
+                      },
+                    ],
+                  };
+                if (a == 'register')
+                  return {
+                    'rows': [
+                      {
+                        'id': 18,
+                        'version': 2,
+                        'status': 'active',
+                        'editable': true,
+                        'payload': {
+                          'number': 'D-12',
+                          'description': 'مكتب',
+                          'location': 'المخزن',
+                          'units': '1',
+                        },
+                      },
+                    ],
+                  };
+                if (a != 'asset') throw StateError('out of scope: $a');
+                sent.add(p);
+                return {'saved': true};
+              },
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        Future<void> tap(Finder f) async {
+          await t.ensureVisible(f);
+          await t.pumpAndSettle();
+          await t.tap(f);
+          await t.pumpAndSettle();
+        }
+
+        await tap(find.text('المخازن وحركات المخزون'));
+        expect(actions, ['inv_load']);
+        expect(find.text('الفترات المحاسبية'), findsNothing);
+        await tap(find.text('رجوع'));
+        await tap(find.text('سجل الأصول'));
+        expect(find.text('تمت الإضافة'), findsOneWidget);
+        expect(find.text('قيد المراجعة'), findsNothing);
+        expect(find.text('مطلوب تعديل'), findsNothing);
+        await tap(find.byKey(const ValueKey('edit-18')));
+        expect(find.text('إرسال للمراجعة'), findsNothing);
+        await t.enterText(
+          find.byKey(const ValueKey('entry-location')),
+          'المكتب',
+        );
+        await tap(find.text('حفظ التعديلات'));
+        expect(sent.single['id'], 18);
+        expect(sent.single['version'], 2);
+        expect(sent.single['location'], 'المكتب');
+        await tap(find.text('إضافة أصل'));
+        expect(find.text('حفظ'), findsOneWidget);
+        expect(find.text('إرسال للمراجعة'), findsNothing);
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
   testWidgets('Printable labels for 400 copies and one serialized device', (
     t,
   ) async {

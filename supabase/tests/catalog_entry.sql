@@ -106,3 +106,96 @@ do $$ begin
   assert (select count(*)=1 from agronova_private.finance_items where kind='asset' and state='new' and body->>'number'='PC-12');
   assert not exists(select from agronova_private.inv_docs);
 end $$;
+
+-- The isolated inventory manager retains a personal login, never a company role.
+savepoint inv_scope;
+do $$ begin
+ assert not has_function_privilege('authenticated','agronova_private.inv_journal(uuid,text,jsonb)','execute');
+end $$;
+set local role authenticated;
+select public.catalog_entry('asset',jsonb_build_object('key',gen_random_uuid(),'number','CAB1','description','Cabinet','location','A','units','1'));
+reset role;
+update agronova_private.catalog_access set inventory_manager=true where user_id=auth.uid();
+set local role authenticated;
+do $manager$
+declare c uuid:=current_setting('agronova.test_company')::uuid; r jsonb; src jsonb; stock jsonb; w bigint; n bigint; token uuid:=gen_random_uuid();
+begin
+ assert public.workspace_snapshot(c,true) is null;
+ assert not exists(select from public.employees);
+ assert (public.catalog_entry('context')->>'manager')::boolean;
+ begin perform public.finance_workspace(c,'load'); raise exception 'ledger exposed';
+  exception when raise_exception then assert sqlerrm='access_denied'; end;
+ begin perform public.inventory_workspace(gen_random_uuid(),'inv_load'); raise exception 'wrong company';
+  exception when raise_exception then assert sqlerrm='access_denied'; end;
+ r:=public.catalog_entry('register','{"kind":"asset","search":"CAB1"}')#>'{rows,0}';
+ assert r->>'status'='active' and (r->>'editable')::boolean;
+ src:=(r->'payload')||jsonb_build_object('key',token,'id',r->'id','version',r->'version','location','B');
+ assert public.catalog_entry('asset',src)=public.catalog_entry('asset',src);
+ begin perform public.catalog_entry('asset',src||jsonb_build_object('key',gen_random_uuid())); raise exception 'stale write allowed';
+  exception when raise_exception then assert sqlerrm='stale'; end;
+ src:=src-array['id','version'];
+ perform public.catalog_entry('asset',src||jsonb_build_object('key',gen_random_uuid(),'number','CAB2'));
+ assert public.catalog_entry('register','{"kind":"asset","search":"CAB2"}')#>>'{rows,0,status}'='active';
+ r:=public.catalog_entry('register','{"kind":"item"}')#>'{rows,0}';
+ assert r->>'status'='active' and (r->>'editable')::boolean;
+ src:=(r->'payload')||jsonb_build_object('key',gen_random_uuid(),'id',r->'id','version',r->'version','name','Edited');
+ perform public.catalog_entry('item',src);
+ stock:=public.catalog_entry('inv_load');
+ assert stock->>'admin'='true' and stock#>>'{items,1,name}'='Edited' and stock#>'{stockSetup,units}' is not null;
+ w:=(stock#>>'{stores,0,id}')::bigint;
+ perform public.catalog_entry('inv_bin',jsonb_build_object('key',gen_random_uuid(),'store',w,'code','B2'));
+ r:=public.catalog_entry('inv_item',jsonb_build_object('key',gen_random_uuid(),'store',w,'code','XZ','name','Spanner',
+    'category','Tools','uom','pc','kind','tool','tracking','none'));
+ assert r->>'item' is not null;
+ assert public.catalog_entry('register','{"kind":"item","search":"Spanner"}')#>>'{rows,0,status}'='active';
+ n:=(public.catalog_entry('inv_store',jsonb_build_object('key',gen_random_uuid(),'code','W99','name','West','site','Office','unit','BU01'))->>'store')::bigint;
+ assert n is not null and jsonb_array_length(public.catalog_entry('inv_load')->'stores')=2;
+end $manager$;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
+do $$ declare c uuid:=current_setting('agronova.test_company')::uuid;
+begin
+ assert public.asset_inbox(c,'list')='[]'::jsonb;
+ perform public.finance_periods(c,'period_open','{"module":"GL","month":"2026-01","first":true}');
+ perform public.finance_periods(c,'period_open','{"module":"INV","month":"2026-01","first":true}');
+end $$;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000006';
+do $movement$
+declare s jsonb:=public.catalog_entry('inv_load'); v jsonb; r jsonb;
+begin
+ v:=jsonb_build_object('store',s#>'{stores,0,id}','item',s#>'{items,2,id}','day','2026-01-05','qty',2);
+ r:=public.catalog_entry('inv_new',v||jsonb_build_object('key',gen_random_uuid(),'kind','opening','ref','OPEN-1'));
+ assert r->>'state'='posted';
+ r:=public.catalog_entry('inv_new',v||jsonb_build_object('key',gen_random_uuid(),'kind','count','ref','CT-1'));
+ assert r->>'state'='counting';
+ r:=public.catalog_entry('inv_counted',jsonb_build_object('key',gen_random_uuid(),'id',r->'doc','version',1,'qty',2,'note','checked'));
+ assert r->>'state'='posted';
+ assert public.catalog_entry('inv_load')#>>'{docs,0,actorName}'='Tester';
+ v:=jsonb_build_object('store',s#>'{stores,0,id}','item',s#>'{items,0,id}','day','2026-01-05');
+ perform public.catalog_entry('inv_activate',v||jsonb_build_object('key',gen_random_uuid(),
+   'catalog_version',s#>'{items,0,catalog_version}')||'{
+   "account":["01","00","100009","000","0000","00","00"],
+   "accrual":["01","00","210001","000","0000","00","00"],
+   "variance":["01","00","700003","000","0000","00","00"],
+   "expense":["01","00","700003","000","0000","00","00"]}'::jsonb);
+ r:=public.catalog_entry('inv_new',v||jsonb_build_object('key',gen_random_uuid(),'kind','opening','ref','OPEN-2',
+    'qty',4,'amount','4000','existingGL',true,'note','Existing balance'));
+ assert r->>'state'='posted';
+ r:=public.catalog_entry('inv_new',v||jsonb_build_object('key',gen_random_uuid(),'kind','issue','ref','OUT-1',
+    'qty',1,'note','Office'));
+ assert r->>'state'='posted' and r->>'journal' is not null;
+ begin perform public.finance_workspace(current_setting('agronova.test_company')::uuid,'post',jsonb_build_object('id',r->'journal'));
+   raise exception 'direct ledger post'; exception when raise_exception then assert sqlerrm='access_denied'; end;
+end $movement$;
+reset role;
+update agronova_private.catalog_access set inventory_manager=false where user_id=auth.uid();
+set local role authenticated;
+do $$ declare r jsonb;
+begin
+ r:=public.catalog_entry('register','{"kind":"asset","search":"CAB1"}')#>'{rows,0}';
+ assert (r->>'editable')::boolean=false;
+ begin perform public.catalog_entry('asset',(r->'payload')||jsonb_build_object('key',gen_random_uuid(),'id',r->'id','version',r->'version'));
+   raise exception 'revoked manager allowed to edit'; exception when raise_exception then assert sqlerrm='stale'; end;
+ begin perform public.catalog_entry('inv_load'); raise exception 'retained warehouse role'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+rollback to inv_scope;

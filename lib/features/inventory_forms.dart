@@ -186,6 +186,11 @@ class _StockDialogState extends State<_StockDialog>
             'Review the error on the form before trying again.',
             'راجع الخطأ الظاهر في النموذج قبل إعادة المحاولة.',
           )
+        : a == 'item' && page.manager
+        ? bi(
+            'Save creates the SKU with zero stock.',
+            'يبدأ رصيد الصنف بصفر عند الحفظ.',
+          )
         : a == 'item'
         ? bi(
             'Review the SKU, ownership, pack size and tracking. Save submits the item for administrator approval. Stock starts at zero.',
@@ -713,12 +718,13 @@ class _StockDialogState extends State<_StockDialog>
               'expires',
               bi('Require expiry dates', 'إلزام تاريخ الصلاحية'),
             ),
-          Text(
-            bi(
-              'An administrator approves the SKU before use. Request services and own-use assets through Procurement.',
-              'يعتمد المسؤول الصنف قبل الاستخدام. اطلب الخدمات والأصول للاستخدام الداخلي عبر المشتريات.',
+          if (!page.manager)
+            Text(
+              bi(
+                'An administrator approves the SKU before use. Request services and own-use assets through Procurement.',
+                'يعتمد المسؤول الصنف قبل الاستخدام. اطلب الخدمات والأصول للاستخدام الداخلي عبر المشتريات.',
+              ),
             ),
-          ),
         ];
       case 'activate':
         return [
@@ -891,10 +897,15 @@ class _StockDialogState extends State<_StockDialog>
       case 'import':
         return [
           Text(
-            bi(
-              'Review ${widget.batch!.length} opening lines. They will be sent for approval.',
-              'راجع ${widget.batch!.length} سطراً قبل إرسالها للاعتماد.',
-            ),
+            page.manager
+                ? bi(
+                    'Save and post ${widget.batch!.length} opening balances.',
+                    'حفظ وترحيل ${widget.batch!.length} رصيد افتتاحي.',
+                  )
+                : bi(
+                    'Review ${widget.batch!.length} opening lines. They will be sent for approval.',
+                    'راجع ${widget.batch!.length} سطراً قبل إرسالها للاعتماد.',
+                  ),
           ),
           _table(
             [
@@ -1141,13 +1152,18 @@ class _StockDialogState extends State<_StockDialog>
         ),
         if (a == 'count')
           Text(
-            bi(
-              'Freeze this bin until a second employee approves the count.',
-              'سيتم تجميد الموقع لحين اعتماد الجرد من موظف آخر.',
-            ),
+            page.manager
+                ? bi(
+                    'This bin stays frozen until you save the count.',
+                    'يظل الموقع مجمداً حتى تحفظ الكمية الفعلية.',
+                  )
+                : bi(
+                    'Freeze this bin until a second employee approves the count.',
+                    'سيتم تجميد الموقع لحين اعتماد الجرد من موظف آخر.',
+                  ),
           )
-        else if (['adjust', 'transfer', 'loss'].contains(a) ||
-            !role && !immediate)
+        else if (!page.manager &&
+            (['adjust', 'transfer', 'loss'].contains(a) || !role && !immediate))
           Text(
             bi(
               'This sends a request for review. Stock stays unchanged until approval.',
@@ -1158,7 +1174,14 @@ class _StockDialogState extends State<_StockDialog>
             a == 'return' && row['kind'] == 'project')
           Text(bi('This records a final journal.', 'سيتم تسجيل قيد نهائي.'))
         else if (owned && financial(a) && x['existingGL'] != true)
-          finalCheck,
+          page.manager
+              ? Text(
+                  bi(
+                    'Saving posts the inventory journal.',
+                    'يُرحّل قيد المخزون عند الحفظ.',
+                  ),
+                )
+              : finalCheck,
       ],
     ];
   }
@@ -1248,7 +1271,9 @@ class _StockDialogState extends State<_StockDialog>
     }
   }
 
-  String get title => _stockLabel(a);
+  String get title => a == 'activate' && product?['state'] == 'active'
+      ? bi('Link accounts', 'ربط الحسابات')
+      : _stockLabel(a);
 
   @override
   Widget build(BuildContext context) {
@@ -1267,6 +1292,8 @@ class _StockDialogState extends State<_StockDialog>
             a == 'activate' ||
             a == 'reject_item'
         ? title
+        : page.manager
+        ? bi('Save', 'حفظ')
         : a == 'import' ||
               ['adjust', 'loss', 'transfer'].contains(a) ||
               !page.admin &&

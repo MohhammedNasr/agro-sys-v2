@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'catalog_labels.dart';
+import 'finance.dart' show FinancePage;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -75,6 +76,7 @@ class CatalogEntryPage extends StatefulWidget {
 
 class _CatalogEntryPageState extends State<CatalogEntryPage> {
   bool? register;
+  bool stock = false;
   Data? lastLabel;
   bool lastAsset = false;
   @override
@@ -85,12 +87,27 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
         signOut = widget.signOut;
     final theme = Theme.of(context).textTheme;
     final registers = info['registers'] == true;
+    final manager = info['manager'] == true;
+    if (stock && manager) {
+      return FinancePage(
+        inventoryOnly: true,
+        company: info['warehouse'],
+        employeeName: info['name'],
+        admin: false,
+        request: (action, data) {
+          if (!action.startsWith('inv_')) throw StateError('access_denied');
+          return request(action, data);
+        },
+        exitWorkspace: () => setState(() => stock = false),
+      );
+    }
     Future<bool> open(bool asset, {Data? row, Data? variant}) async {
       final saved = await showWorkspaceDialog<Data>(
         context: context,
         builder: (_) => _EntryForm(
           asset: asset,
           registers: registers,
+          manager: manager,
           row: row,
           variant: variant,
           request: request,
@@ -113,7 +130,13 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
         });
         showFeedback(
           context,
-          asset
+          manager
+              ? row != null
+                    ? bi('Changes saved', 'تم حفظ التعديلات')
+                    : asset
+                    ? bi('Asset saved', 'تم حفظ الأصل')
+                    : bi('Item saved', 'تم حفظ الصنف')
+              : asset
               ? bi('Asset submitted for review', 'تم إرسال الأصل للمراجعة')
               : bi('Item submitted for approval', 'تم إرسال الصنف للاعتماد'),
         );
@@ -124,6 +147,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
     if (register != null) {
       return _CatalogRegister(
         asset: register!,
+        manager: manager,
         request: request,
         open: open,
         back: () => setState(() => register = null),
@@ -158,7 +182,12 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    bi('Inventory entry', 'تسجيل الأصناف والأصول'),
+                    manager
+                        ? bi(
+                            'Warehouse and inventory management',
+                            'إدارة المخازن والمخزون',
+                          )
+                        : bi('Inventory entry', 'تسجيل الأصناف والأصول'),
                     style: theme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -185,6 +214,19 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                     ],
                   ),
                   const SizedBox(height: 24),
+                  if (manager)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: WorkspaceOption(
+                        icon: Icons.warehouse_outlined,
+                        label: bi(
+                          'Warehouses and stock movements',
+                          'المخازن وحركات المخزون',
+                        ),
+                        translateLabel: false,
+                        onPressed: () => setState(() => stock = true),
+                      ),
+                    ),
                   if (info['active'] != true)
                     Text(
                       bi(
@@ -216,7 +258,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                           onPressed: () => open(asset),
                         ),
                       ),
-                  if (info['active'] == true && registers) ...[
+                  if ((manager || info['active'] == true) && registers) ...[
                     Wrap(
                       spacing: 12,
                       runSpacing: 10,
@@ -252,13 +294,18 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                         final films = await TutorialLibrary.load();
                         return films
                             .where(
-                              (film) => const {
-                                'entry-item',
-                                'entry-asset',
-                                'entry-labels',
-                                'entry-register',
-                                'entry-serial',
-                              }.contains(film.slug),
+                              (film) => manager
+                                  ? const {
+                                      'entry-labels',
+                                      'entry-serial',
+                                    }.contains(film.slug)
+                                  : const {
+                                      'entry-item',
+                                      'entry-asset',
+                                      'entry-labels',
+                                      'entry-register',
+                                      'entry-serial',
+                                    }.contains(film.slug),
                             )
                             .toList();
                       },
@@ -279,13 +326,14 @@ class _EntryForm extends StatefulWidget {
     required this.request,
     required this.draftKey,
     required this.registers,
+    required this.manager,
     this.row,
     this.variant,
   });
   final bool asset;
   final CatalogRequest request;
   final FormDraftKey draftKey;
-  final bool registers;
+  final bool registers, manager;
   final Data? row, variant;
   @override
   State<_EntryForm> createState() => _EntryFormState();
@@ -467,6 +515,11 @@ class _EntryFormState extends State<_EntryForm> {
             ? bi(
                 'Record changed. Reopen the register.',
                 'تغيّر السجل. حدّث القائمة ثم افتحه من جديد.',
+              )
+            : e is PostgrestException && e.message == 'stock_definition_locked'
+            ? bi(
+                'Keep the original unit, pack, type and tracking for an item in use. Create a variant for a different specification.',
+                'لا يمكن تغيير الوحدة أو العبوة أو النوع أو التتبع لصنف مستخدم. أضف صنفاً بمواصفات جديدة.',
               )
             : e is PostgrestException && e.message == 'duplicate_serial'
             ? bi(
@@ -789,7 +842,13 @@ class _EntryFormState extends State<_EntryForm> {
                                 ),
                               )
                             : const Icon(Icons.check),
-                        label: Text(bi('Submit for review', 'إرسال للمراجعة')),
+                        label: Text(
+                          widget.manager
+                              ? widget.row == null
+                                    ? bi('Save', 'حفظ')
+                                    : bi('Save changes', 'حفظ التعديلات')
+                              : bi('Submit for review', 'إرسال للمراجعة'),
+                        ),
                       ),
                       ValueListenableBuilder(
                         valueListenable: draft,

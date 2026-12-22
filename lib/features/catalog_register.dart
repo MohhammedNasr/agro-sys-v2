@@ -7,11 +7,12 @@ String _registerTitle(bool asset) => asset
 class _CatalogRegister extends StatefulWidget {
   const _CatalogRegister({
     required this.asset,
+    required this.manager,
     required this.request,
     required this.open,
     required this.back,
   });
-  final bool asset;
+  final bool asset, manager;
   final CatalogRequest request;
   final Future<bool> Function(bool asset, {Data? row, Data? variant}) open;
   final VoidCallback back;
@@ -179,7 +180,8 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
     final p = row['payload'] as Data;
     final state = row['status'] as String;
     final value = labelValue(p, asset);
-    final canEdit = state == 'pending' || state == 'rejected';
+    final canEdit =
+        row['editable'] as bool? ?? (state == 'pending' || state == 'rejected');
     final id = (p[asset ? 'number' : 'code'] ?? '').toString();
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -364,36 +366,37 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                             onSubmitted: (_) => load(reset: true),
                           ),
                         ),
-                        SizedBox(
-                          width: 210,
-                          child: DropdownButtonFormField<String>(
-                            key: ValueKey('status-$status'),
-                            initialValue: status,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                              labelText: bi('Status', 'الحالة'),
+                        if (!widget.manager)
+                          SizedBox(
+                            width: 210,
+                            child: DropdownButtonFormField<String>(
+                              key: ValueKey('status-$status'),
+                              initialValue: status,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: bi('Status', 'الحالة'),
+                              ),
+                              items: [
+                                for (final s in [
+                                  '',
+                                  'pending',
+                                  'active',
+                                  'rejected',
+                                  if (!asset) 'disabled',
+                                ])
+                                  DropdownMenuItem(
+                                    value: s,
+                                    child: Text(catalogStatus(s)),
+                                  ),
+                              ],
+                              onChanged: (s) {
+                                if (s != null) {
+                                  status = s;
+                                  load(reset: true);
+                                }
+                              },
                             ),
-                            items: [
-                              for (final s in [
-                                '',
-                                'pending',
-                                'active',
-                                'rejected',
-                                if (!asset) 'disabled',
-                              ])
-                                DropdownMenuItem(
-                                  value: s,
-                                  child: Text(catalogStatus(s)),
-                                ),
-                            ],
-                            onChanged: (s) {
-                              if (s != null) {
-                                status = s;
-                                load(reset: true);
-                              }
-                            },
                           ),
-                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
