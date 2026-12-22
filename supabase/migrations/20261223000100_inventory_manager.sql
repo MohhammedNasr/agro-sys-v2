@@ -56,6 +56,11 @@ alter table agronova_private.inv_steps drop constraint inv_steps_company_id_acto
 create function pg_temp.inv_patch(src text,needle text,replacement text) returns text
 language plpgsql as $$
 begin
+ -- Dashboard imports can use CRLF while repository migrations use LF.
+ -- Continue requiring exactly one match for the complete SQL fragment.
+ src:=replace(src,chr(13)||chr(10),chr(10));
+ needle:=replace(needle,chr(13)||chr(10),chr(10));
+ replacement:=replace(replacement,chr(13)||chr(10),chr(10));
  if strpos(src,needle)=0 or strpos(substr(src,strpos(src,needle)+length(needle)),needle)>0 then
   raise exception 'Inventory migration mismatch at %',left(needle,90);
  end if;
