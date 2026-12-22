@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'catalog_labels.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -8,6 +10,8 @@ import '../core/finance.dart' show Data, western;
 import '../core/form_drafts.dart';
 import '../core/tutorials.dart';
 import '../l10n/l10n.dart';
+
+part 'catalog_register.dart';
 
 typedef CatalogRequest = Future<Data?> Function(String action, Data input);
 
@@ -53,7 +57,7 @@ class _CatalogGateState extends State<CatalogGate> {
 String _title(bool asset) =>
     asset ? bi('Add asset', 'إضافة أصل') : bi('Add item', 'إضافة صنف');
 
-class CatalogEntryPage extends StatelessWidget {
+class CatalogEntryPage extends StatefulWidget {
   const CatalogEntryPage({
     super.key,
     required this.info,
@@ -66,22 +70,47 @@ class CatalogEntryPage extends StatelessWidget {
   final VoidCallback signOut;
   final String userId;
   @override
+  State<CatalogEntryPage> createState() => _CatalogEntryPageState();
+}
+
+class _CatalogEntryPageState extends State<CatalogEntryPage> {
+  bool? register;
+  Data? lastLabel;
+  bool lastAsset = false;
+  @override
   Widget build(BuildContext context) {
+    final info = widget.info,
+        request = widget.request,
+        userId = widget.userId,
+        signOut = widget.signOut;
     final theme = Theme.of(context).textTheme;
-    Future<void> open(bool asset) async {
-      final saved = await showWorkspaceDialog<bool>(
+    final registers = info['registers'] == true;
+    Future<bool> open(bool asset, {Data? row, Data? variant}) async {
+      final saved = await showWorkspaceDialog<Data>(
         context: context,
         builder: (_) => _EntryForm(
           asset: asset,
+          registers: registers,
+          row: row,
+          variant: variant,
           request: request,
           draftKey: FormDraftKey(
             userId: userId,
             companyId: info['warehouse'],
+            recordId: row != null
+                ? 'edit-${row['id']}-${row['version']}'
+                : variant != null
+                ? 'variant-${variant['id']}'
+                : null,
             entity: asset ? 'catalog-asset' : 'catalog-item',
           ),
         ),
       );
-      if (saved == true && context.mounted) {
+      if (saved != null && context.mounted) {
+        setState(() {
+          lastAsset = asset;
+          lastLabel = saved;
+        });
         showFeedback(
           context,
           asset
@@ -89,8 +118,17 @@ class CatalogEntryPage extends StatelessWidget {
               : bi('Item submitted for approval', 'تم إرسال الصنف للاعتماد'),
         );
       }
+      return saved != null;
     }
 
+    if (register != null) {
+      return _CatalogRegister(
+        asset: register!,
+        request: request,
+        open: open,
+        back: () => setState(() => register = null),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
@@ -178,8 +216,37 @@ class CatalogEntryPage extends StatelessWidget {
                           onPressed: () => open(asset),
                         ),
                       ),
+                  if (info['active'] == true && registers) ...[
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 10,
+                      children: [
+                        for (final asset in [false, true])
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.table_rows_outlined),
+                            label: Text(_registerTitle(asset)),
+                            onPressed: () => setState(() => register = asset),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                  ],
+                  if (info['active'] == true &&
+                      !registers &&
+                      lastLabel != null) ...[
+                    OutlinedButton.icon(
+                      onPressed: () =>
+                          showCatalogLabel(context, lastLabel!, lastAsset),
+                      icon: const Icon(Icons.print_outlined),
+                      label: Text(
+                        '${bi("Print label", "طباعة الباركود")} · ${catalogName(lastLabel!, lastAsset)}',
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   if (info['active'] == true)
                     ChatTutorials(
+                      limit: registers ? 5 : 2,
                       query: '',
                       load: () async {
                         final films = await TutorialLibrary.load();
@@ -188,6 +255,9 @@ class CatalogEntryPage extends StatelessWidget {
                               (film) => const {
                                 'entry-item',
                                 'entry-asset',
+                                'entry-labels',
+                                'entry-register',
+                                'entry-serial',
                               }.contains(film.slug),
                             )
                             .toList();
@@ -208,10 +278,15 @@ class _EntryForm extends StatefulWidget {
     required this.asset,
     required this.request,
     required this.draftKey,
+    required this.registers,
+    this.row,
+    this.variant,
   });
   final bool asset;
   final CatalogRequest request;
   final FormDraftKey draftKey;
+  final bool registers;
+  final Data? row, variant;
   @override
   State<_EntryForm> createState() => _EntryFormState();
 }
@@ -228,6 +303,17 @@ class _EntryFormState extends State<_EntryForm> {
   @override
   void initState() {
     super.initState();
+    final source = widget.row ?? widget.variant;
+    if (source != null) {
+      values.addAll((source['payload'] as Map).cast<String, String>());
+    }
+    if (widget.variant != null) {
+      for (final key in ['code', 'barcode']) {
+        values[key] = catalogCode(key, math.Random.secure());
+      }
+      values.remove('color');
+      values.remove('specification');
+    }
     restore();
   }
 
@@ -242,7 +328,75 @@ class _EntryFormState extends State<_EntryForm> {
     setState(() => ready = true);
   }
 
+  final focusNodes = <String, FocusNode>{};
+  final rules = <String, String? Function(String?)>{};
+  final labels = <String, String>{};
+  List<String> get issues => [
+    for (final k in labels.keys)
+      if (rules[k]!(values[k]) != null) k,
+  ];
+  void jump() {
+    if (issues.isEmpty) return;
+    final node = focusNodes[issues.first]!;
+    node.requestFocus();
+    if (node.context != null) {
+      Scrollable.ensureVisible(
+        node.context!,
+        alignment: .35,
+        duration: const Duration(milliseconds: 180),
+      );
+    }
+  }
+
+  Widget progress() {
+    final missing = issues;
+    final done = missing.isEmpty;
+    final summary = done
+        ? bi('Required fields complete', 'اكتملت الحقول المطلوبة')
+        : '${bi("Check", "راجع")} ${missing.map((k) => labels[k]).join(bi(", ", "، "))}';
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Material(
+        color: done ? financeSoft : const Color(0xfffff5e3),
+        borderRadius: BorderRadius.circular(8),
+        child: InkWell(
+          onTap: done ? null : jump,
+          child: Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                Icon(
+                  done ? Icons.check_circle_outline : Icons.error_outline,
+                  size: 20,
+                  color: done ? financeOlive : const Color(0xff855100),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    summary,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: done ? financeOliveDark : const Color(0xff704300),
+                    ),
+                  ),
+                ),
+                if (!done) const Icon(Icons.chevron_right, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void stage() {
+    if (error.isNotEmpty) {
+      token = const Uuid().v4();
+      error = '';
+    }
+    setState(() {});
     draft.stage(FormDraft(id: token, values: {...values}));
   }
 
@@ -251,34 +405,75 @@ class _EntryFormState extends State<_EntryForm> {
     for (final c in fields.values) {
       c.dispose();
     }
+    for (final node in focusNodes.values) {
+      node.dispose();
+    }
     draft.dispose();
     super.dispose();
   }
 
   String normalize(String key, String value) =>
-      const {'units', 'pack', 'code', 'barcode', 'number'}.contains(key)
+      const {
+        'units',
+        'pack',
+        'code',
+        'barcode',
+        'number',
+        'serial',
+      }.contains(key)
       ? western(value)
       : value.trim();
 
   Future<void> save() async {
-    if (busy || !form.currentState!.validate()) return;
+    if (busy) return;
+    if (!form.currentState!.validate()) {
+      jump();
+      return;
+    }
+    if (!widget.asset &&
+        (values['barcode'] ?? '').trim().isEmpty &&
+        widget.row == null) {
+      values['barcode'] = catalogCode('barcode', math.Random.secure());
+      fields['barcode']!.text = values['barcode']!;
+      stage();
+    }
     setState(() {
       busy = true;
       error = '';
     });
     try {
+      final payload = <String, String>{
+        for (final e in values.entries)
+          if (widget.registers ||
+              !const {'serialOrigin', 'color', 'specification'}.contains(e.key))
+            e.key: normalize(e.key, e.value),
+      };
       final result = await widget.request(widget.asset ? 'asset' : 'item', {
         'key': token,
-        for (final e in values.entries) e.key: normalize(e.key, e.value),
+        if (widget.row != null) ...{
+          'id': widget.row!['id'],
+          'version': widget.row!['version'],
+        },
+        ...payload,
       });
       if (result?['saved'] != true) throw StateError('Save unconfirmed');
       await draft.clear();
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) Navigator.pop(context, payload);
     } catch (e) {
       if (!mounted) return;
       setState(() {
         busy = false;
-        error = e is PostgrestException && e.code == '23505'
+        error = e is PostgrestException && e.message == 'stale'
+            ? bi(
+                'Record changed. Reopen the register.',
+                'تغيّر السجل. حدّث القائمة ثم افتحه من جديد.',
+              )
+            : e is PostgrestException && e.message == 'duplicate_serial'
+            ? bi(
+                'Serial in use. Check it or generate another.',
+                'الرقم المسلسل مستخدم. راجعه أو ولّد رقمًا آخر.',
+              )
+            : e is PostgrestException && e.code == '23505'
             ? (widget.asset
                   ? bi('Asset number already exists', 'رقم الأصل مسجل بالفعل')
                   : bi(
@@ -303,6 +498,45 @@ class _EntryFormState extends State<_EntryForm> {
       () => TextEditingController(text: values[key] ?? ''),
     );
     final quantity = key == 'pack' || key == 'units';
+    String? validate(String? v) {
+      final text = normalize(key, v ?? '');
+      if (required && text.isEmpty) return bi('Required', 'مطلوب');
+      if (quantity && !RegExp(r'^[1-9][0-9]{0,5}$').hasMatch(text)) {
+        return bi('Enter 1 to 999999', 'أدخل عددًا من 1 إلى 999999');
+      }
+      if (key == 'serial' &&
+          text.isNotEmpty &&
+          normalize('units', values['units'] ?? '') != '1') {
+        return bi(
+          'One serial per asset. Set units to 1.',
+          'الرقم المسلسل لأصل واحد. اجعل عدد الوحدات 1.',
+        );
+      }
+      if (key == 'barcode' && text.isNotEmpty && !printableCode(text)) {
+        return bi(
+          'Use 1–24 Latin characters or digits',
+          'استخدم حتى 24 حرفًا إنجليزيًا أو رقمًا',
+        );
+      }
+      if (key == 'code' && !RegExp(r'^[A-Za-z0-9._/-]+$').hasMatch(text)) {
+        return bi(
+          'Use Latin letters, numbers or . _ / -',
+          'استخدم حروفًا إنجليزية أو أرقامًا أو . _ / -',
+        );
+      }
+      if (key == 'barcode' &&
+          text.isNotEmpty &&
+          text.toUpperCase() == western(values['code'] ?? '').toUpperCase()) {
+        return bi(
+          'Choose a different barcode',
+          'الباركود يجب أن يختلف عن رمز الصنف',
+        );
+      }
+      return null;
+    }
+
+    rules[key] = validate;
+    labels[key] = name;
     final input = TextFormField(
       key: ValueKey('entry-$key'),
       autofocus: focus,
@@ -317,35 +551,18 @@ class _EntryFormState extends State<_EntryForm> {
         labelText: required ? '$name *' : name,
         counterText: '',
       ),
-      validator: (v) {
-        final text = normalize(key, v ?? '');
-        if (required && text.isEmpty) return bi('Required', 'مطلوب');
-        if (quantity && !RegExp(r'^[1-9][0-9]{0,5}$').hasMatch(text)) {
-          return bi('Enter 1 to 999999', 'أدخل عددًا من 1 إلى 999999');
-        }
-        if (key == 'code' && !RegExp(r'^[A-Za-z0-9._/-]+$').hasMatch(text)) {
-          return bi(
-            'Use Latin letters, numbers or . _ / -',
-            'استخدم حروفًا إنجليزية أو أرقامًا أو . _ / -',
-          );
-        }
-        if (key == 'barcode' &&
-            text.isNotEmpty &&
-            text.toUpperCase() == western(values['code'] ?? '').toUpperCase()) {
-          return bi(
-            'Choose a different barcode',
-            'الباركود يجب أن يختلف عن رمز الصنف',
-          );
-        }
-        return null;
-      },
+      validator: validate,
+      focusNode: focusNodes.putIfAbsent(key, () => FocusNode()),
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       onChanged: (s) {
         values[key] = s;
+        if (key == 'serial') values['serialOrigin'] = 'manual';
         stage();
       },
     );
     if (!generate) return input;
     final caption = switch (key) {
+      'serial' => bi('Generate serial', 'توليد مسلسل'),
       'number' => bi('Generate number', 'توليد رقم'),
       'barcode' => bi('Generate barcode', 'توليد باركود'),
       _ => bi('Generate SKU', 'توليد رمز'),
@@ -355,6 +572,7 @@ class _EntryFormState extends State<_EntryForm> {
       onPressed: () {
         ctrl.text = catalogCode(key, math.Random.secure());
         values[key] = ctrl.text;
+        if (key == 'serial') values['serialOrigin'] = 'internal';
         stage();
       },
       icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
@@ -409,7 +627,16 @@ class _EntryFormState extends State<_EntryForm> {
           field('location', bi('Location', 'الموقع'), required: true, max: 120),
           field('units', bi('Units', 'عدد الوحدات'), required: true, max: 6),
           field('category', bi('Category', 'الفئة')),
-          field('serial', bi('Serial number', 'الرقم المسلسل')),
+          field('serial', bi('Serial number', 'الرقم المسلسل'), generate: true),
+          Text(
+            bi(
+              'Use the device serial if available, or generate an internal label for one asset.',
+              'اكتب الرقم الموجود على الجهاز أو ولّد رقمًا داخليًا لأصل واحد.',
+            ),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if ((values['serial'] ?? '').trim().isNotEmpty)
+            BarcodePreview(normalize('serial', values['serial']!)),
           field('tag', bi('Asset tag', 'ملصق الأصل')),
           field('manufacturer', bi('Manufacturer', 'الشركة المصنعة')),
           field('model', bi('Model', 'الموديل')),
@@ -428,6 +655,8 @@ class _EntryFormState extends State<_EntryForm> {
           field('name', bi('Item name', 'اسم الصنف'), required: true),
           field('arabic', bi('Arabic name', 'الاسم بالعربية')),
           field('barcode', bi('Barcode', 'الباركود'), generate: true, max: 80),
+          if ((values['barcode'] ?? '').trim().isNotEmpty)
+            BarcodePreview(labelValue(values, false)),
           field('category', bi('Category', 'الفئة'), required: true, max: 70),
           choice('kind', bi('Ownership and use', 'الملكية والاستخدام'), {
             'stock': bi('Stock', 'مخزون'),
@@ -447,6 +676,20 @@ class _EntryFormState extends State<_EntryForm> {
             required: true,
             max: 6,
           ),
+          if (widget.registers) ...[
+            field('color', bi('Color', 'اللون'), max: 60),
+            field(
+              'specification',
+              bi('Specifications / size', 'المواصفات أو المقاس'),
+            ),
+            Text(
+              bi(
+                'Use a separate SKU and barcode for each color or specification.',
+                'لكل لون أو مواصفات مختلفة رمز صنف وباركود مستقلان.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           choice('tracking', bi('Tracking', 'التتبع'), {
             'none': bi('None', 'بدون تتبع'),
             'lot': bi('Lot', 'دفعة'),
@@ -464,102 +707,112 @@ class _EntryFormState extends State<_EntryForm> {
             ),
         ];
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PopupHeading(
-                title: _title(widget.asset),
-                translateTitle: false,
-                onClose: busy ? null : () => Navigator.pop(context),
-              ),
-              if (!ready)
-                const LinearProgressIndicator()
-              else ...[
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 16,
-                      horizontal: 3,
-                    ),
-                    child: AbsorbPointer(
-                      absorbing: busy,
-                      child: Form(
-                        key: form,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (restored)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: Text(
-                                  bi('Draft restored', 'تم استرجاع المسودة'),
+  Widget build(BuildContext context) {
+    final controls = ready ? inputs() : <Widget>[];
+    return PopScope(
+      canPop: !busy,
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PopupHeading(
+                  title: widget.row != null
+                      ? bi('Edit', 'تعديل البيانات')
+                      : widget.variant != null
+                      ? bi('New variant', 'إضافة لون أو مواصفات')
+                      : _title(widget.asset),
+                  translateTitle: false,
+                  onClose: busy ? null : () => Navigator.pop(context),
+                ),
+                if (!ready)
+                  const LinearProgressIndicator()
+                else ...[
+                  progress(),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 16,
+                        horizontal: 3,
+                      ),
+                      child: AbsorbPointer(
+                        absorbing: busy,
+                        child: Form(
+                          key: form,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (restored)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Text(
+                                    bi('Draft restored', 'تم استرجاع المسودة'),
+                                  ),
                                 ),
-                              ),
-                            for (final input in inputs())
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 16),
-                                child: input,
-                              ),
-                          ],
+                              for (final input in controls)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 16),
+                                  child: input,
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                if (error.isNotEmpty)
-                  Text(
-                    error,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+                  if (error.isNotEmpty)
+                    Text(
+                      error,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
                     ),
+                  const Divider(),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      FilledButton.icon(
+                        onPressed: busy ? null : save,
+                        icon: busy
+                            ? const SizedBox.square(
+                                dimension: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.check),
+                        label: Text(bi('Submit for review', 'إرسال للمراجعة')),
+                      ),
+                      ValueListenableBuilder(
+                        valueListenable: draft,
+                        builder: (_, status, _) => Text(switch (status) {
+                          FormDraftStatus.saved => bi(
+                            'Draft saved',
+                            'تم حفظ المسودة',
+                          ),
+                          FormDraftStatus.unavailable => bi(
+                            'Draft unavailable',
+                            'تعذّر حفظ المسودة',
+                          ),
+                          _ => '',
+                        }, style: Theme.of(context).textTheme.bodySmall),
+                      ),
+                    ],
                   ),
-                const Divider(),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: busy ? null : save,
-                      icon: busy
-                          ? const SizedBox.square(
-                              dimension: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.check),
-                      label: Text(bi('Submit for review', 'إرسال للمراجعة')),
-                    ),
-                    ValueListenableBuilder(
-                      valueListenable: draft,
-                      builder: (_, status, _) => Text(switch (status) {
-                        FormDraftStatus.saved => bi(
-                          'Draft saved',
-                          'تم حفظ المسودة',
-                        ),
-                        FormDraftStatus.unavailable => bi(
-                          'Draft unavailable',
-                          'تعذّر حفظ المسودة',
-                        ),
-                        _ => '',
-                      }, style: Theme.of(context).textTheme.bodySmall),
-                    ),
-                  ],
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

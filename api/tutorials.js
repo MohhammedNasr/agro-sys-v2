@@ -37,7 +37,7 @@ module.exports = async function tutorials(req, res) {
     const items = JSON.parse(process.env.AGRO_TUTORIALS || 'null');
     if (!Array.isArray(items)) return res.status(503).end();
     const visible = member?.id ? items : items.filter(({slug}) =>
-      slug === 'entry-item' || slug === 'entry-asset');
+      ['entry-item','entry-asset','entry-labels','entry-register','entry-serial'].includes(slug));
     return res.status(200).json(visible);
   } catch {
     return res.status(503).end();

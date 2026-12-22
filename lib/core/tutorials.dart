@@ -569,12 +569,14 @@ class TutorialPlayer extends StatelessWidget {
 
 class ChatTutorials extends StatefulWidget {
   const ChatTutorials({
+    this.limit = 3,
     super.key,
     required this.query,
     this.load = TutorialLibrary.load,
   });
   final String query;
   final TutorialLoader load;
+  final int limit;
   @override
   State<ChatTutorials> createState() => _ChatTutorialsState();
 }
@@ -593,7 +595,7 @@ class _ChatTutorialsState extends State<ChatTutorials> {
     future: source,
     builder: (context, s) {
       if (!s.hasData) return const SizedBox.shrink();
-      final matches = findTutorials(s.data!, widget.query).take(3);
+      final matches = findTutorials(s.data!, widget.query).take(widget.limit);
       if (matches.isEmpty) return const SizedBox.shrink();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

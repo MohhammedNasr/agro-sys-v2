@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../core/design.dart';
 import '../core/catalog_codes.dart';
 import 'asset_inbox.dart';
+import 'catalog_labels.dart';
 import '../core/assistant_panel.dart';
 import '../core/cash_management.dart';
 import '../core/finance.dart';

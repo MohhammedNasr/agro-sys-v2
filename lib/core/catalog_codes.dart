@@ -15,5 +15,6 @@ String catalogCode(String field, math.Random random) {
     10,
     (_) => alphabet[random.nextInt(alphabet.length)],
   ).join();
+  if (field == 'serial') return 'SN-$suffix';
   return field == 'number' ? 'FA-$suffix' : 'SKU-$suffix';
 }

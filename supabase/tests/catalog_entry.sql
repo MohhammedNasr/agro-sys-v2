@@ -25,13 +25,13 @@ do $test$
 declare c uuid:=current_setting('agronova.test_company')::uuid;
   x jsonb:='{"code":"ABC-1","name":"Tube","category":"Parts","uom":"pc","kind":"stock","tracking":"none","barcode":"2012300100300"}';
   y jsonb:='{"number":"PC-12","description":"Office PC","location":"Office","units":"1"}';
-  action text;
+  action text; page jsonb; edited jsonb;
 begin
   assert public.workspace_snapshot(c,true) is null;
   assert not exists(select from public.companies);
   assert not exists(select from public.employees);
   assert not exists(select from public.contracts);
-  assert public.catalog_entry('context')='{"name":"Tester","warehouse":"Main store","active":true}'::jsonb;
+  assert public.catalog_entry('context')='{"name":"Tester","warehouse":"Main store","active":true,"registers":true}'::jsonb;
   foreach action in array array['list','edit','delete','inv_approve','inv_load','op_post','accept','inv_issue'] loop
     begin
       perform public.catalog_entry(action);
@@ -56,6 +56,26 @@ begin
     raise exception 'duplicate asset'; exception when unique_violation then null; end;
   begin perform public.catalog_entry('item',x||jsonb_build_object('key',gen_random_uuid()));
     raise exception 'duplicate item'; exception when unique_violation then null; end;
+  page:=public.catalog_entry('register','{"kind":"item","search":"Tube","status":"pending"}');
+  assert jsonb_array_length(page->'rows')=1 and page->>'more'='false';
+  edited:=x||jsonb_build_object('key',gen_random_uuid(),'id',page#>'{rows,0,id}','version',1,'color','Red','specification','XL');
+  assert public.catalog_entry('item',edited)=public.catalog_entry('item',edited);
+  begin perform public.catalog_entry('item',edited||jsonb_build_object('key',gen_random_uuid()));
+    raise exception 'stale edit accepted'; exception when raise_exception then assert sqlerrm='stale'; end;
+  perform public.catalog_entry('item',x||jsonb_build_object('key',gen_random_uuid(),'code','ABC-2','color','Blue','barcode','2911111111111'));
+  page:=public.catalog_entry('register','{"kind":"item","limit":1}');
+  assert page->>'more'='true' and page#>>'{rows,0,payload,color}'='Blue';
+  page:=public.catalog_entry('register',jsonb_build_object('kind','item','limit',1,'before',page#>'{rows,0,id}'));
+  assert page->>'more'='false' and page#>>'{rows,0,payload,color}'='Red' and page#>>'{rows,0,version}'='2';
+  page:=public.catalog_entry('register','{"kind":"asset"}');
+  edited:=y||jsonb_build_object('key',gen_random_uuid(),'id',page#>'{rows,0,id}','version',1,'serial','SN-001','serialOrigin','internal');
+  perform public.catalog_entry('asset',edited);
+  begin perform public.catalog_entry('asset',y||jsonb_build_object('key',gen_random_uuid(),'number','PC-20','serial','sn-001'));
+    raise exception 'serial reused'; exception when unique_violation then assert sqlerrm='duplicate_serial'; end;
+  begin perform public.catalog_entry('asset',y||jsonb_build_object('key',gen_random_uuid(),'number','PC-21','serial','SN-002','units','2'));
+    raise exception 'multiple assets on one serial'; exception when invalid_parameter_value then null; end;
+  begin perform public.catalog_entry('register','{"kind":"asset","actor":"someone else"}');
+    raise exception 'actor scope'; exception when invalid_parameter_value then null; end;
 end $test$;
 set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000001';
 do $$ declare c uuid:=current_setting('agronova.test_company')::uuid; rows_ jsonb; r jsonb;
@@ -64,10 +84,21 @@ begin
   rows_:=public.asset_inbox(c,'list');
   assert jsonb_array_length(rows_)=1;
   r:=jsonb_build_object('id',rows_#>'{0,id}','book','AgroNova Book');
+  begin perform public.asset_inbox(c,'accept',r); raise exception 'stale review';
+    exception when raise_exception then assert sqlerrm='stale'; end;
+  r:=r||jsonb_build_object('version',rows_#>'{0,version}');
   perform public.asset_inbox(c,'accept',r);
   assert public.asset_inbox(c,'list')='[]'::jsonb;
   begin perform public.asset_inbox(c,'accept',r); raise exception 'double accept';
     exception when raise_exception then assert sqlerrm='stale'; end;
+end $$;
+set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000006';
+do $$ declare r jsonb;
+begin
+  r:=public.catalog_entry('register','{"kind":"asset","status":"active"}')#>'{rows,0}';
+  assert r#>>'{payload,serial}'='SN-001';
+  begin perform public.catalog_entry('asset',(r->'payload')||jsonb_build_object('key',gen_random_uuid(),'id',r->'id','version',2));
+    raise exception 'changed accepted record'; exception when raise_exception then assert sqlerrm='stale'; end;
 end $$;
 reset role;
 do $$ begin

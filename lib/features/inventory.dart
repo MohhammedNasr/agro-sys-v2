@@ -312,7 +312,12 @@ class _InventoryState extends State<_Inventory>
       : GroupedAmount.display(money(value, data['scale'] ?? 2));
   String displayName(Data i) {
     final arabic = (i['arabic'] as String?)?.trim();
-    return arabic == null || arabic.isEmpty ? i['name'] : bi(i['name'], arabic);
+    return catalogName({
+      ...i,
+      'name': arabic == null || arabic.isEmpty
+          ? i['name']
+          : bi(i['name'], arabic),
+    }, false);
   }
 
   String caption(Data i) => '${i['code']} · ${displayName(i)}';
@@ -333,6 +338,8 @@ class _InventoryState extends State<_Inventory>
           i['code'],
           i['name'],
           i['arabic'],
+          i['color'],
+          i['specification'],
           i['category'],
           i['uom'],
           i['barcode'],
@@ -1354,7 +1361,18 @@ class _InventoryState extends State<_Inventory>
           : 0;
       if (reorder && need == 0) continue;
       cells.add([
-        _link(i['code'], () => show('positions', selected: i['id'])),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _link(i['code'], () => show('positions', selected: i['id'])),
+            const SizedBox(width: 8),
+            IconButton(
+              tooltip: bi('Print barcode', 'طباعة الباركود'),
+              icon: const Icon(Icons.barcode_reader),
+              onPressed: () => showCatalogLabel(context, i, false),
+            ),
+          ],
+        ),
         SizedBox(width: 182, child: Text(displayName(i))),
         Text(i['uom']),
         if (!reorder) ...[

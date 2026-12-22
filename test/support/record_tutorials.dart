@@ -783,7 +783,182 @@ Future<void> openInstallations() async {
   await click('تركيب المحور الشرقي', 'اضغط على اسم عقد التركيبات المطلوب');
 }
 
+Future<void> showCatalogDemo() async {
+  final items = <Map<String, dynamic>>[
+    for (final (id, state, color) in [
+      (3, 'pending', 'أزرق'),
+      (2, 'rejected', 'أبيض'),
+      (1, 'active', 'أخضر'),
+    ])
+      {
+        'id': id,
+        'version': 1,
+        'status': state,
+        'payload': <String, String>{
+          'code': 'PIPE-10$id',
+          'name': 'وصلة ري',
+          'category': 'قطع غيار',
+          'kind': 'stock',
+          'pack': '1',
+          'uom': 'قطعة',
+          'tracking': 'none',
+          'expires': 'false',
+          'barcode': '200123456780$id',
+          'color': color,
+          'specification': '٢ بوصة',
+        },
+      },
+  ];
+  final assets = <Map<String, dynamic>>[];
+  await show(
+    CatalogEntryPage(
+      info: const {
+        'active': true,
+        'registers': true,
+        'warehouse': 'المخزن الرئيسي',
+        'name': 'موظف المخزن',
+      },
+      userId: 'training-demo',
+      signOut: () {},
+      request: (action, data) async {
+        if (action == 'register') {
+          final status = data['status'] ?? '';
+          final search = data['search'] ?? '';
+          return {
+            'more': false,
+            'rows': (data['kind'] == 'asset' ? assets : items)
+                .where(
+                  (r) =>
+                      (status == '' || status == r['status']) &&
+                      r['payload'].toString().contains(search),
+                )
+                .toList(),
+          };
+        }
+        final rows = action == 'asset' ? assets : items;
+        final key = data['id'] ?? rows.length + 1;
+        final p = {...data}
+          ..remove('id')
+          ..remove('version')
+          ..remove('key');
+        rows.removeWhere((r) => r['id'] == key);
+        rows.insert(0, {
+          'id': key,
+          'version': 2,
+          'status': 'pending',
+          'payload': p,
+        });
+        return {'saved': true};
+      },
+    ),
+  );
+}
+
+void catalogLessons() {
+  lesson(
+    'entry-serial',
+    'توليد مسلسل وطباعة ملصق الأصل',
+    'المخزون',
+    'أصل مسلسل باركود توليد ملصق طباعة جهاز',
+    () async {
+      await showCatalogDemo();
+      await click('إضافة أصل', 'لجهاز واحد، افتح «إضافة أصل»');
+      await key(
+        'generate-number',
+        'ولّد رقم الأصل، ثم راجع الحقول المطلوبة أعلى النموذج',
+      );
+      await type('اسم الأصل', 'حاسب محمول', 'اكتب اسم الجهاز');
+      await type(
+        'الموقع',
+        'مكتب المخزن',
+        'حدّد مكانه واترك عدد الوحدات واحدًا',
+      );
+      await key(
+        'generate-serial',
+        'إن لم تجد المسلسل على الجهاز، ولّد له رقمًا داخليًا',
+      );
+      await click('إرسال للمراجعة', 'احفظ الأصل مرة واحدة قبل طباعة الملصق');
+      await click('سجل الأصول', 'افتح سجل الأصول وابحث عن الجهاز');
+      await key('print-1', 'اضغط «الباركود» لمعاينة رقم الجهاز');
+      await see(
+        'تصدير PDF',
+        'صدّر الملصق واطبعه بالحجم الفعلي لهذا الجهاز فقط',
+      );
+    },
+    shell: false,
+  );
+  lesson(
+    'entry-labels',
+    'طباعة ٤٠٠ ملصق وإضافة لون جديد',
+    'المخزون',
+    'طباعة باركود أصناف نسخ مواصفات ألوان PDF',
+    () async {
+      await showCatalogDemo();
+      await click('سجل الأصناف', 'افتح سجل الأصناف وحدّد الصنف ولونه ومقاسه');
+      await key('print-1', 'للكمية المتطابقة، افتح الباركود مرة واحدة');
+      await type(
+        'عدد الملصقات',
+        '400',
+        'اكتب ٤٠٠ لطباعة نفس الباركود على كل قطعة',
+      );
+      await see(
+        'تصدير PDF',
+        'اختر الورق وصدّر الملف. الطباعة لا تغيّر رصيد المخزن',
+      );
+      await step(
+        find.descendant(
+          of: find.byType(Dialog),
+          matching: find.byIcon(Icons.close),
+        ),
+        'أغلق المعاينة للعودة إلى السجل',
+      );
+      await key('variant-1', 'للون أو مقاس آخر اضغط زر النسخ بجوار الباركود');
+      await step(
+        k('entry-code'),
+        'للصنف الجديد رمز وباركود مختلفان تلقائيًا',
+        look: true,
+      );
+      await type('اللون', 'أحمر', 'حدّد اللون المختلف');
+      await type(
+        'المواصفات أو المقاس',
+        '٣ بوصة',
+        'أدخل المقاس الخاص بهذا الصنف',
+      );
+      await click('إرسال للمراجعة', 'أرسله للمراجعة ليظهر في سطر مستقل');
+    },
+    shell: false,
+  );
+  lesson(
+    'entry-register',
+    'متابعة السجلات والتعديل وتصدير CSV',
+    'المخزون',
+    'مراجعة حالة طلب تعديل بحث الأصول تصدير CSV إكسل',
+    () async {
+      await showCatalogDemo();
+      await see('سجل الأصول', 'للأجهزة والأثاث افتح سجل الأصول');
+      await click('سجل الأصناف', 'لقطع الغيار والمستهلكات افتح سجل الأصناف');
+      await see('تمت الإضافة', 'الأخضر يعني تمت الإضافة، والأصفر قيد المراجعة');
+      await type('بحث بالاسم', 'أبيض', 'ابحث بالاسم أو اللون أو الرمز');
+      await see('مطلوب تعديل', 'راجع السطر المطلوب تعديله قبل فتحه');
+      await key('edit-2', 'اضغط تعديل لتصحيح نفس السجل دون تكراره');
+      await type(
+        'اسم الصنف',
+        'وصلة ري داخلية',
+        'صحّح الاسم وراجع الحقول المطلوبة',
+      );
+      await click('إرسال للمراجعة', 'أعد إرسال الصنف للمراجعة');
+      await see('قيد المراجعة', 'تأكد من ظهور الحالة الجديدة');
+      await see(
+        'تصدير الكل CSV',
+        'صدّر كل سجلاتك إلى ملف واحد حتى مع وجود بحث',
+      );
+    },
+    shell: false,
+  );
+}
+
 void main() {
+  catalogLessons();
   for (final asset in [false, true]) {
     lesson(
       asset ? 'entry-asset' : 'entry-item',

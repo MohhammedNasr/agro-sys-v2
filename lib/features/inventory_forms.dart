@@ -301,6 +301,9 @@ class _StockDialogState extends State<_StockDialog>
   void initState() {
     super.initState();
     x['key'] = token;
+    if (a == 'activate' || a == 'reject_item') {
+      x['catalog_version'] = widget.product?['catalog_version'] ?? 1;
+    }
     if (a != 'store' && a != 'import') x['store'] = store['id'];
     if (document) {
       x['id'] = row['id'];

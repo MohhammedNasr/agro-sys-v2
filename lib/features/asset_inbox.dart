@@ -34,6 +34,7 @@ class _AssetInboxState extends State<AssetInbox> {
       if (action != null) {
         await widget.request('inbox_$action', {
           'id': id,
+          'version': rows.firstWhere((r) => r['id'] == id)['version'] ?? 1,
           if (action == 'accept') 'book': widget.book,
         });
         if (!mounted) return;

@@ -15,7 +15,7 @@ Widget app(Widget child) => MaterialApp(
   home: child,
 );
 
-class _MemoryDraftStorage implements FormDraftStorage {
+class MemoryDraftStorage implements FormDraftStorage {
   final values = <String, String>{};
 
   @override
@@ -35,7 +35,7 @@ class _MemoryDraftStorage implements FormDraftStorage {
 void main() {
   tearDown(() => FormDraftStore.testInstance = null);
   setUp(() {
-    FormDraftStore.testInstance = FormDraftStore(_MemoryDraftStorage());
+    FormDraftStore.testInstance = FormDraftStore(MemoryDraftStorage());
     appLanguage.value = 'ar';
   });
   for (final size in [const Size(360, 740), const Size(1366, 768)]) {
@@ -65,6 +65,7 @@ void main() {
               expect(data['number'], startsWith('FA-'));
               expect(data['description'], 'حاسب');
               expect(data['units'], '1');
+              expect(data.keys, isNot(contains('serialOrigin')));
               expect(data.keys, isNot(contains('cost')));
               expect(data.keys, isNot(contains('store')));
               return response.future;
@@ -75,6 +76,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('إضافة صنف'), findsOneWidget);
       expect(find.text('إضافة أصل'), findsOneWidget);
+      expect(find.text('سجل الأصناف'), findsNothing);
       for (final label in [
         'المالية',
         'الموظفون',
@@ -107,6 +109,7 @@ void main() {
       response.complete({'saved': true});
       await tester.pumpAndSettle();
       expect(find.text('تم إرسال الأصل للمراجعة'), findsOneWidget);
+      expect(find.textContaining('طباعة الباركود'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
