@@ -118,6 +118,11 @@ end $upgrade$;
 do $upgrade$
 declare f text:=pg_get_functiondef('public.inventory_workspace(uuid,text,jsonb)'::regprocedure);
 begin
+ -- Earlier installations resolved these names via the private search path.
+ -- Qualify only these SQL expressions, preserving action names and all guards.
+ f:=replace(f,'insert into inv_access values(', 'insert into agronova_private.inv_access values(');
+ f:=replace(f,'select from inv_access a1 ', 'select from agronova_private.inv_access a1 ');
+ f:=replace(f,'perform inv_apply(d,who,', 'perform agronova_private.inv_apply(d,who,');
  f:=pg_temp.inv_patch(f,$old$if not found then raise exception 'access_denied'; end if;
  admin_:=who.role='admin';$old$,$new$if not found then
    select ca.user_id,ca.company_id,ca.display_name,'inventory_manager'
