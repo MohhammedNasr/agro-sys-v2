@@ -9,9 +9,12 @@ class _WorkspaceUrls extends PathUrlStrategy {
   final PlatformLocation location;
 
   @override
-  String getPath() {
-    final hash = location.hash ?? '';
+  String getPath() => _pathWithLegacyFragment(location.hash);
+
+  // The browser platform may omit the fragment, unlike Flutter's VM stub.
+  String _pathWithLegacyFragment(String? hash) {
     if (location.pathname == '/' &&
+        hash != null &&
         hash.startsWith('#/') &&
         !hash.startsWith('#//')) {
       return hash.substring(1);
