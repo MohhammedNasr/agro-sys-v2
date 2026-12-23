@@ -52,12 +52,16 @@ test('video catalog requires an authenticated user and never redirects or caches
   reply = Response.json({id:'demo'});
   workspace = null;
   assert.equal((await send(token)).code,403);
-  process.env.AGRO_TUTORIALS = JSON.stringify(['finance','entry-item','login','entry-asset','entry-labels','entry-serial','entry-register','contracts','entry-other'].map(slug=>({slug})));
+  process.env.AGRO_TUTORIALS = JSON.stringify(['finance','entry-item','login','entry-asset','entry-labels','entry-serial','entry-register','contracts','entry-other','manager-item','manager-asset','manager-edit','manager-print','manager-csv','manager-other'].map(slug=>({slug})));
   reply = Response.json({id:'demo'});
   entry = {active:true};
   assert.deepEqual((await send(token)).body,[{slug:'entry-item'},{slug:'entry-asset'},{slug:'entry-labels'},{slug:'entry-serial'},{slug:'entry-register'}]);
   reply = Response.json({id:'demo'});
-  entry = {active:false};
+  entry = {active:true, manager:true};
+  assert.deepEqual((await send(token)).body.map(item => item.slug),
+    ['manager-item','manager-asset','manager-edit','manager-print','manager-csv']);
+  reply = Response.json({id:'demo'});
+  entry = {active:false, manager:true};
   assert.equal((await send(token)).code,403);
   workspace = {member:{id:"example"}};
   reply = Response.json({id:'demo'});

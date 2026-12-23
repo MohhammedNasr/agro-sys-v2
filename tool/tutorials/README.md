@@ -15,6 +15,12 @@ python3 tool/tutorials/produce.py 'login|employees'
 
 Omit the filter to capture the full set. Inspect the output, especially dialog targets and saved records. Each movie must be 30–60 seconds. The capture program can also use TUTORIAL_TMP to relocate Flutter temporary files.
 
+## Warehouse manager lessons
+
+Run `python3 tool/tutorials/produce.py 'manager-.*'` for all five manager videos. Install Poppler's `pdftoppm` to render the first page of the actual exported labels. The recorder saves synthetic PDF and CSV files inside the corresponding recording directories. Use the MP4 files only for uploads.
+
+Keep the `manager-*` lessons separate from the `entry-*` guides. Managers save immediately. Accounts limited to entry still use the approval workflow. Check that a manager sees the five direct-save lessons and an entry account sees only the entry lessons.
+
 ## Publish and update
 
 1. Create an empty JSON object in the working directory under `production/unlisted.json` for the initial run. Keep existing mappings on later runs. Run `python3 tool/tutorials/catalog.py` to stage titled uploads in `ready`.

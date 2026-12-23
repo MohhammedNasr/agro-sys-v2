@@ -296,8 +296,11 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                             .where(
                               (film) => manager
                                   ? const {
-                                      'entry-labels',
-                                      'entry-serial',
+                                      'manager-item',
+                                      'manager-asset',
+                                      'manager-edit',
+                                      'manager-print',
+                                      'manager-csv',
                                     }.contains(film.slug)
                                   : const {
                                       'entry-item',

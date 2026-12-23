@@ -1,5 +1,6 @@
 // Scripted training sessions only. The HTTP layer is fully in-memory.
 import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/foundation.dart';
@@ -574,7 +575,14 @@ Future<void> step(
   final item = f.first;
   var r = t.getRect(item);
   final initialRect = r;
-  if (r.top < 0 || r.bottom > 740 || r.left < 0 || r.right > 1366) {
+  // The dialog keeps its header and Save button fixed over the scrolling form.
+  if (id.startsWith('manager-') &&
+      value != null &&
+      (r.top < 150 || r.bottom > 630)) {
+    await Scrollable.ensureVisible(item.evaluate().single, alignment: .45);
+    await settle();
+    r = t.getRect(item);
+  } else if (r.top < 0 || r.bottom > 740 || r.left < 0 || r.right > 1366) {
     await t.ensureVisible(item);
     await settle();
     r = t.getRect(item);
@@ -783,7 +791,7 @@ Future<void> openInstallations() async {
   await click('تركيب المحور الشرقي', 'اضغط على اسم عقد التركيبات المطلوب');
 }
 
-Future<void> showCatalogDemo() async {
+Future<void> showCatalogDemo({bool manager = false}) async {
   final items = <Map<String, dynamic>>[
     for (final (id, state, color) in [
       (3, 'pending', 'أزرق'),
@@ -793,7 +801,8 @@ Future<void> showCatalogDemo() async {
       {
         'id': id,
         'version': 1,
-        'status': state,
+        'status': manager ? 'active' : state,
+        if (manager) 'editable': true,
         'payload': <String, String>{
           'code': 'PIPE-10$id',
           'name': 'وصلة ري',
@@ -809,14 +818,32 @@ Future<void> showCatalogDemo() async {
         },
       },
   ];
-  final assets = <Map<String, dynamic>>[];
+  final assets = <Map<String, dynamic>>[
+    if (manager)
+      for (final n in [2, 1])
+        {
+          'id': n,
+          'version': 1,
+          'status': 'active',
+          'editable': true,
+          'payload': <String, String>{
+            'number': 'PC-10$n',
+            'description': n == 1 ? 'حاسب محمول' : 'حاسب مكتبي',
+            'serial': 'SN-6430$n',
+            'units': '1',
+            'location': 'مكتب المخزن',
+            'category': 'أجهزة كمبيوتر',
+          },
+        },
+  ];
   await show(
     CatalogEntryPage(
-      info: const {
+      info: {
+        'manager': manager,
         'active': true,
         'registers': true,
         'warehouse': 'المخزن الرئيسي',
-        'name': 'موظف المخزن',
+        'name': manager ? 'مدير المخزن' : 'موظف المخزن',
       },
       userId: 'training-demo',
       signOut: () {},
@@ -845,12 +872,361 @@ Future<void> showCatalogDemo() async {
         rows.insert(0, {
           'id': key,
           'version': 2,
-          'status': 'pending',
+          'status': manager ? 'active' : 'pending',
+          if (manager) 'editable': true,
           'payload': p,
         });
         return {'saved': true};
       },
     ),
+  );
+}
+
+// Save the real exporter output alongside the demo recording, without
+// launching a native save dialog or touching the employee's files.
+class _TrainingFiles extends FilePicker {
+  final files = <String, Uint8List>{};
+  @override
+  Future<String?> saveFile({
+    String? dialogTitle,
+    String? fileName,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Uint8List? bytes,
+    bool lockParentWindow = false,
+  }) async {
+    files[fileName!] = bytes!;
+    if (!dry) File('${dir.path}/$fileName').writeAsBytesSync(bytes);
+    return fileName;
+  }
+}
+
+Future<void> _managerDemo() async {
+  FilePicker.platform = _TrainingFiles();
+  await showCatalogDemo(manager: true);
+}
+
+Future<void> _saveLabels(String caption) async {
+  await click('تصدير PDF', caption);
+  for (int i = 0; i < 40 && x('طباعة الباركود').evaluate().isNotEmpty; i++) {
+    await t.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+    });
+    await t.pump(const Duration(milliseconds: 40));
+  }
+  await settle();
+  final pdf = (FilePicker.platform as _TrainingFiles).files.values.single;
+  expect(ascii.decode(pdf.take(4).toList()), '%PDF');
+  expect(x('طباعة الباركود'), findsNothing);
+  shots.last['after'] = await grab();
+}
+
+// A real page from the exported PDF and the Windows print sequence.
+Future<void> _printPreview({required bool asset}) async {
+  if (dry) return;
+  final file = (FilePicker.platform as _TrainingFiles).files.keys.single;
+  final preview = '${dir.path}/preview';
+  final result = Process.runSync('pdftoppm', [
+    '-f',
+    '1',
+    '-singlefile',
+    '-scale-to',
+    '1440',
+    '-png',
+    '${dir.path}/$file',
+    preview,
+  ]);
+  if (result.exitCode != 0) throw StateError(result.stderr.toString());
+  final page = (await t.runAsync(() async {
+    final codec = await ui.instantiateImageCodec(
+      File('$preview.png').readAsBytesSync(),
+    );
+    final decoded = await codec.getNextFrame();
+    codec.dispose();
+    return decoded.image;
+  }))!;
+  addTearDown(page.dispose);
+  await t.pumpWidget(const SizedBox.shrink());
+  await settle();
+  final first = asset ? 'ملصق واحد لجهاز واحد' : '٢٤ ملصقًا في الورقة';
+  const second = 'Ctrl + P';
+  const last = 'الحجم الفعلي  100%';
+  await show(
+    Scaffold(
+      backgroundColor: const Color(0xffeff3ee),
+      body: Center(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: 510,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'طباعة ملف الباركود',
+                    style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    file,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      fontSize: 19,
+                      color: Color(0xff4c6555),
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  for (final (i, label) in [first, second, last].indexed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 22),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 20,
+                            backgroundColor: const Color(0xff375330),
+                            foregroundColor: Colors.white,
+                            child: Text('${i + 1}'),
+                          ),
+                          const SizedBox(width: 20),
+                          Text(
+                            label,
+                            textDirection: i == 1
+                                ? TextDirection.ltr
+                                : TextDirection.rtl,
+                            style: const TextStyle(
+                              fontSize: 25,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 36),
+            Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(blurRadius: 16, color: Color(0x16000000)),
+                ],
+              ),
+              child: RawImage(
+                key: const ValueKey('preview-page'),
+                image: page,
+                width: asset ? 590 : 470,
+                fit: BoxFit.contain,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  // The captured screen has changed from the register to the exported file.
+  shots.last['after'] = await grab();
+  await see(
+    first,
+    asset
+        ? 'طابق المسلسل مع الجهاز، ثم الصق عليه ملصقه فقط'
+        : 'راجع أول ورقة وتأكد من اسم الصنف واللون قبل الطباعة',
+  );
+  await see(second, 'من ملف الباركود اضغط مفتاحي Ctrl و P معًا لفتح الطباعة');
+  await see(last, 'اختر الطابعة والحجم الفعلي ١٠٠٪، ثم اضغط «طباعة»');
+}
+
+void managerLessons() {
+  lesson(
+    'manager-item',
+    'إضافة صنف وتوليد الرمز والباركود',
+    'المخزون',
+    'صنف جديد رمز SKU باركود فئة وحدة حفظ',
+    () async {
+      await _managerDemo();
+      await click('إضافة صنف', 'لقطع الغيار والمستهلكات، افتح «إضافة صنف»');
+      await step(
+        contains('راجع رمز الصنف'),
+        'الشريط الأصفر يوضح ما ينقصك لتفعيل زر الحفظ',
+        look: true,
+      );
+      await key(
+        'generate-code',
+        'اكتب رمز الصنف إن وُجد، أو اضغط «توليد» لإنشاء رمز جديد',
+      );
+      await type('اسم الصنف', 'محبس ري', 'اكتب اسمًا يسهل البحث عنه في السجل');
+      await key(
+        'generate-barcode',
+        'لو الصنف من غير باركود، ولّد له باركود من هنا',
+      );
+      await type('الفئة', 'مستلزمات الري', 'اكتب الفئة التي ينتمي إليها الصنف');
+      await type('الوحدة الأساسية', 'قطعة', 'حدّد وحدة العد، مثل قطعة أو متر');
+      await type(
+        'الوحدات بالعبوة',
+        '10',
+        'اكتب عدد القطع في العبوة، وليس رصيد المخزن',
+      );
+      await type('اللون', 'أزرق', 'سجّل اللون لتمييزه عن باقي الأصناف');
+      await type(
+        'المواصفات أو المقاس',
+        '٢ بوصة',
+        'أضف المقاس أو المواصفات المميزة',
+      );
+      await click('حفظ', 'اضغط «حفظ» مرة واحدة لتسجيل الصنف مباشرة');
+      await click('سجل الأصناف', 'افتح سجل الأصناف للتأكد من الإضافة');
+      await step(
+        contains('محبس ري'),
+        'ستجد الصنف الجديد هنا، ويمكنك تعديله أو طباعة باركوده',
+        look: true,
+      );
+    },
+    shell: false,
+  );
+  lesson(
+    'manager-asset',
+    'إضافة أصل وتوليد رقم مسلسل وطباعة ملصقه',
+    'المخزون',
+    'أصل جهاز عهدة رقم مسلسل باركود طباعة رول',
+    () async {
+      await _managerDemo();
+      await click('إضافة أصل', 'لتسجيل جهاز أو قطعة أثاث، اختر «إضافة أصل»');
+      await key(
+        'generate-number',
+        'لو الأصل من غير كود، ولّد رقم الأصل من هنا',
+      );
+      await type('اسم الأصل', 'شاشة مكتب', 'اكتب اسم الأصل');
+      await type('الموقع', 'مكتب المشتريات', 'حدّد مكان الأصل الفعلي');
+      await see(
+        'اكتملت الحقول المطلوبة',
+        'اترك العدد وحدة واحدة لكل جهاز له مسلسل خاص',
+      );
+      await key(
+        'generate-serial',
+        'اكتب مسلسل الجهاز، أو ولّد رقمًا داخليًا لو مش موجود',
+      );
+      await click('حفظ', 'احفظ الأصل مباشرة بعد التأكد من المسلسل');
+      await click('سجل الأصول', 'افتح سجل الأصول للوصول إلى الجهاز');
+      await key('print-3', 'اضغط «الباركود» في صف الشاشة التي أضفتها');
+      await click(
+        'A4 · 24 ملصقًا في الورقة',
+        'اختر نوع الورق حسب الطابعة التي تستخدمها',
+      );
+      await step(
+        x('رول · 64 × 34 مم').last,
+        'لطابعة الملصقات، اختر مقاس الرول المطابق',
+      );
+      await _saveLabels('صدّر ملف الملصق وافتحه للطباعة بالحجم الفعلي');
+      await _printPreview(asset: true);
+    },
+    shell: false,
+  );
+  lesson(
+    'manager-edit',
+    'تعديل صنف أو أصل من السجل',
+    'المخزون',
+    'تعديل حفظ بحث سجل أصناف أصول تغيير موقع',
+    () async {
+      await _managerDemo();
+      await click('سجل الأصناف', 'لتصحيح صنف موجود، افتح «سجل الأصناف»');
+      await type('بحث بالاسم', 'PIPE-101', 'ابحث بالاسم أو الرمز أو الباركود');
+      await key('edit-1', 'طابق الرمز واللون، ثم اضغط «تعديل» في نفس الصف');
+      await type(
+        'اسم الصنف',
+        'وصلة ري داخلية',
+        'صحّح الاسم مع الاحتفاظ بالرمز والباركود',
+      );
+      await click('حفظ التعديلات', 'اضغط «حفظ التعديلات» لتطبيق التصحيح فورًا');
+      await step(
+        contains('وصلة ري داخلية'),
+        'تأكد من الاسم الجديد في الصف نفسه',
+        look: true,
+      );
+      await step(find.byType(BackButton), 'ارجع لإدارة المخازن لتعديل أصل');
+      await click('سجل الأصول', 'افتح «سجل الأصول»');
+      await type('بحث بالاسم', 'PC-101', 'ابحث عن الجهاز برقم الأصل');
+      await key('edit-1', 'اختر «تعديل» بجانب الجهاز المطلوب');
+      await type(
+        'الموقع',
+        'مكتب الإدارة',
+        'إذا انتقل الجهاز، اكتب موقعه الجديد',
+      );
+      await click(
+        'حفظ التعديلات',
+        'احفظ التعديل، ثم تأكد من ظهور المكان الجديد في السجل',
+      );
+      expect(contains('مكتب الإدارة'), findsWidgets);
+    },
+    shell: false,
+  );
+  lesson(
+    'manager-print',
+    'طباعة باركود الصنف وتسجيل لون جديد',
+    'المخزون',
+    'طباعة باركود ملصقات نسخ PDF لون مقاس مواصفات',
+    () async {
+      await _managerDemo();
+      await click('سجل الأصناف', 'افتح السجل وحدّد الصنف بالمقاس واللون');
+      await key('variant-1', 'لإضافة لون مختلف، اضغط زر النسخ في صف الصنف');
+      await step(
+        k('entry-code'),
+        'النسخة لها رمز وباركود جديدان، والأصل يظل كما هو',
+        look: true,
+      );
+      await type('اللون', 'أحمر', 'اكتب اللون الجديد، وغيّر المقاس إذا لزم');
+      await click('حفظ', 'احفظ اللون الجديد كصنف مستقل');
+      await key('print-4', 'اضغط «الباركود» بجوار اللون الأحمر');
+      await type(
+        'عدد الملصقات',
+        '400',
+        'لعدد ٤٠٠ قطعة متطابقة، اطبع ٤٠٠ نسخة بنفس الباركود',
+      );
+      await see(
+        'A4 · 24 ملصقًا في الورقة',
+        'ورقة واحدة تسع ٢٤ ملصقًا، والطباعة لا تغيّر الرصيد',
+      );
+      await _saveLabels('اضغط «تصدير PDF» ثم افتح الملف المحفوظ');
+      await _printPreview(asset: false);
+    },
+    shell: false,
+  );
+  lesson(
+    'manager-csv',
+    'تصدير سجل الأصناف والأصول إلى CSV',
+    'المخزون',
+    'تنزيل CSV إكسل Excel تصدير الكل بحث سجلات',
+    () async {
+      await _managerDemo();
+      await click('سجل الأصناف', 'لتنزيل قائمة الأصناف، افتح «سجل الأصناف»');
+      await type(
+        'بحث بالاسم',
+        'أزرق',
+        'البحث يحدّد الصفوف المعروضة على الشاشة فقط',
+      );
+      await key(
+        'catalog-export',
+        'اضغط «تصدير الكل CSV» لتنزيل كل الأصناف حتى مع البحث',
+      );
+      await see('تم تصدير 3 سجل', 'تأكد من العدد، ثم افتح ملف الأصناف في إكسل');
+      await step(
+        find.byType(BackButton),
+        'ارجع للشاشة الرئيسية لتنزيل الأصول في ملف منفصل',
+      );
+      await click('سجل الأصول', 'افتح «سجل الأصول»');
+      await key('catalog-export', 'اضغط «تصدير الكل CSV» لحفظ ملف الأصول');
+      await see(
+        'تم تصدير 2 سجل',
+        'افتح ملف الأصول في إكسل، وتأكد من عدد السجلات',
+      );
+      final files = (FilePicker.platform as _TrainingFiles).files;
+      for (final entry in {'items': 3, 'assets': 2}.entries) {
+        final csv = utf8.decode(files['AgroNova-${entry.key}.csv']!);
+        expect(const LineSplitter().convert(csv).length, entry.value + 1);
+      }
+    },
+    shell: false,
   );
 }
 
@@ -958,6 +1334,7 @@ void catalogLessons() {
 }
 
 void main() {
+  managerLessons();
   catalogLessons();
   for (final asset in [false, true]) {
     lesson(

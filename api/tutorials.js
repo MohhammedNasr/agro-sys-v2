@@ -24,6 +24,7 @@ module.exports = async function tutorials(req, res) {
     });
     if (!membership.ok) return res.status(503).end();
     const member = JSON.parse((await membership.text()) || 'null')?.member;
+    let manager = false;
     if (!member?.id) {
       const entry = await fetch(new URL('/rest/v1/rpc/catalog_entry', SUPABASE_URL), {
         method: 'POST',
@@ -32,12 +33,16 @@ module.exports = async function tutorials(req, res) {
         signal: AbortSignal.timeout(6000), redirect: 'error',
       });
       if (!entry.ok) return res.status(503).end();
-      if (JSON.parse((await entry.text()) || 'null')?.active !== true) return res.status(403).end();
+      const context = JSON.parse((await entry.text()) || 'null');
+      if (context?.active !== true) return res.status(403).end();
+      manager = context.manager === true;
     }
     const items = JSON.parse(process.env.AGRO_TUTORIALS || 'null');
     if (!Array.isArray(items)) return res.status(503).end();
-    const visible = member?.id ? items : items.filter(({slug}) =>
-      ['entry-item','entry-asset','entry-labels','entry-register','entry-serial'].includes(slug));
+    const allowed = manager
+      ? ['manager-item','manager-asset','manager-edit','manager-print','manager-csv']
+      : ['entry-item','entry-asset','entry-labels','entry-register','entry-serial'];
+    const visible = member?.id ? items : items.filter(({slug}) => allowed.includes(slug));
     return res.status(200).json(visible);
   } catch {
     return res.status(503).end();
