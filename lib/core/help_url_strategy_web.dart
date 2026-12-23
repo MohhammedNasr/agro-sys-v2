@@ -10,7 +10,7 @@ class _WorkspaceUrls extends PathUrlStrategy {
 
   @override
   String getPath() {
-    final hash = location.hash;
+    final hash = location.hash ?? '';
     if (location.pathname == '/' &&
         hash.startsWith('#/') &&
         !hash.startsWith('#//')) {
