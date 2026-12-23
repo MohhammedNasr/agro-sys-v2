@@ -438,7 +438,12 @@ class _AssistantPanelState extends State<_AssistantPanel> {
                           ],
                         const SizedBox(height: 12),
                         if (lookup != null && lookup.trim().length > 1)
-                          ChatTutorials(query: lookup),
+                          ChatTutorials(
+                            query: lookup,
+                            topic: searching
+                                ? catalogTask(query, context: snap?.topic)
+                                : turns.lastOrNull?.$2.topic,
+                          ),
                         ...shortcuts,
                         for (final topic in suggestions)
                           Padding(

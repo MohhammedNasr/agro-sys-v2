@@ -40,9 +40,9 @@ module.exports = async function tutorials(req, res) {
     const items = JSON.parse(process.env.AGRO_TUTORIALS || 'null');
     if (!Array.isArray(items)) return res.status(503).end();
     const allowed = manager
-      ? ['manager-item','manager-asset','manager-edit','manager-print','manager-csv','manager-cost','manager-specs']
+      ? ['manager-item','manager-asset','manager-edit','manager-print','manager-csv','manager-cost','manager-specs','manager-pages']
       : ['entry-item','entry-asset','entry-labels','entry-register','entry-serial'];
-    const visible = member?.id ? items : items.filter(({slug}) => allowed.includes(slug));
+    const visible = member?.id ? items.filter(({slug}) => !slug?.startsWith("entry-")) : items.filter(({slug}) => allowed.includes(slug));
     return res.status(200).json(visible);
   } catch {
     return res.status(503).end();

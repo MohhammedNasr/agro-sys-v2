@@ -910,6 +910,7 @@ class _InventoryState extends State<_Inventory>
                   onPressed: busy ? null : refresh,
                   icon: const Icon(Icons.refresh, size: 20),
                 ),
+                if (host.widget.inventoryOnly) const GuideButton(),
                 if (!host.widget.useWorkspaceHeader)
                   const LanguageButton(compact: true),
               ]),

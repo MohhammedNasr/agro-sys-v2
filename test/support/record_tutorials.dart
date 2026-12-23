@@ -797,6 +797,8 @@ Future<void> openInstallations() async {
 Future<void> showCatalogDemo({bool manager = false}) async {
   final items = <Map<String, dynamic>>[
     for (final (id, state, color) in [
+      if (id == 'manager-pages')
+        for (var n = 23; n > 3; n--) (n, 'active', 'أسود'),
       (3, 'pending', 'أزرق'),
       (2, 'rejected', 'أبيض'),
       (1, 'active', 'أخضر'),
@@ -807,7 +809,7 @@ Future<void> showCatalogDemo({bool manager = false}) async {
         'status': manager ? 'active' : state,
         if (manager) 'editable': true,
         'payload': <String, String>{
-          'code': 'PIPE-10$id',
+          'code': 'PIPE-${100 + id}',
           'name': 'وصلة ري',
           'category': 'قطع غيار',
           'kind': 'stock',
@@ -858,15 +860,22 @@ Future<void> showCatalogDemo({bool manager = false}) async {
         if (action == 'register') {
           final status = data['status'] ?? '';
           final search = data['search'] ?? '';
+          final matches = (data['kind'] == 'asset' ? assets : items)
+              .where(
+                (r) =>
+                    (status == '' || status == r['status']) &&
+                    r['payload'].toString().contains(search),
+              )
+              .toList();
+          final before = data['before'] as int?;
+          final limit = data['limit'] as int? ?? 20;
+          final remaining = matches.where(
+            (r) => before == null || r['id'] < before,
+          );
           return {
-            'more': false,
-            'rows': (data['kind'] == 'asset' ? assets : items)
-                .where(
-                  (r) =>
-                      (status == '' || status == r['status']) &&
-                      r['payload'].toString().contains(search),
-                )
-                .toList(),
+            'count': matches.length,
+            'rows': remaining.take(limit).toList(),
+            'more': remaining.length > limit,
           };
         }
         final rows = action == 'asset' ? assets : items;
@@ -1051,6 +1060,64 @@ Future<void> _printPreview({required bool asset}) async {
 
 void managerLessons() {
   lesson(
+    'manager-pages',
+    'البحث في السجل والتنقل بين الصفحات ومشاركة الرابط',
+    'المخزون',
+    'فين باقي الأصناف سجل الأصول صفحة تالية نسخ الرابط بحث مشاركة فلتر 20',
+    () async {
+      await _managerDemo();
+      await click(
+        'سجل الأصناف',
+        'افتح «سجل الأصناف». نفس الخطوات تنفع في سجل الأصول',
+      );
+      await step(
+        k('copy-register-link'),
+        'من «نسخ الرابط» تقدر تشارك السجل مع زميل عنده صلاحية',
+        look: true,
+      );
+      await key(
+        'copy-register-link',
+        'اضغط لنسخ رابط السجل من غير بيانات البحث',
+      );
+      await see('سجل الأصناف', 'ابعته لزميلك. هيفتح معاه بعد تسجيل الدخول');
+      final scroll = t.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(ListView).first,
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      for (var i = 0; i < 4; i++) {
+        scroll.position.jumpTo(scroll.position.maxScrollExtent);
+        await settle();
+      }
+      // Start a fresh shot at the scrolled position before tapping Next.
+      shots.last['after'] = await grab();
+      await step(
+        find.byTooltip('الصفحة التالية'),
+        'كل صفحة فيها لحد ٢٠ سجل. اضغط «التالي» لعرض الباقي',
+      );
+      await step(
+        k('edit-1'),
+        'آخر صفحة ممكن يكون فيها أقل من ٢٠ سجل',
+        look: true,
+      );
+      await type(
+        'ابحث بالاسم',
+        'PIPE-101',
+        'للوصول لصنف بسرعة، ابحث بالاسم أو الكود أو الباركود',
+      );
+      await step(
+        k('edit-1'),
+        'البحث يشمل كل الصفحات. لو النتائج في صفحة واحدة، الأسهم بتختفي',
+        look: true,
+      );
+    },
+    shell: false,
+  );
+
+  lesson(
     'manager-cost',
     'شراء صنف وتعديل سعر الوحدة',
     'المخزون',
@@ -1101,7 +1168,7 @@ void managerLessons() {
       await click('إضافة أصل', 'افتح إضافة أصل لتسجيل الأثاث الموجود');
       await key('generate-number', 'اضغط «إنشاء كود»');
       await type('اسم الأصل', 'مكتب خشب', 'اكتب اسمًا واضحًا للأصل');
-      await type('التصنيف', 'أثاث مكتبي', 'حدد التصنيف الرئيسية');
+      await type('التصنيف', 'أثاث مكتبي', 'حدد التصنيف الرئيسي');
       await type('النوع', 'مكتب', 'حدد النوع لتظهر خصائصه');
       await type('حالة الأصل', 'مستعمل', 'صف الحالة الفعلية');
       await type('مكان الأصل', 'المقر', 'حدد موقع المكتب');
@@ -1258,6 +1325,10 @@ void managerLessons() {
         'النسخة لها رمز وباركود جديدان، والأصل يظل كما هو',
         look: true,
       );
+      await key(
+        'section-tracking',
+        'افتح «اللون والتتبع» لتغيير مواصفات النسخة',
+      );
       await type('اللون', 'أحمر', 'اكتب اللون الجديد، وغيّر المقاس إذا لزم');
       await click('حفظ', 'احفظ اللون الجديد كصنف مستقل');
       await key('print-4', 'اضغط «الباركود» بجوار اللون الأحمر');
@@ -1286,8 +1357,13 @@ void managerLessons() {
       await type(
         'ابحث بالاسم',
         'أزرق',
-        'البحث يحدّد الصفوف المعروضة على الشاشة فقط',
+        'ابحث عن الأصناف الزرقاء لتصديرها لوحدها',
       );
+      await click(
+        'تصدير النتائج CSV',
+        'اختار «تصدير النتائج CSV» لتنزيل كل الصفوف المطابقة للبحث',
+      );
+      await see('تم تصدير 1 سجل', 'راجع عدد السجلات قبل فتح الملف');
       await key(
         'catalog-export',
         'اضغط «تصدير الكل CSV» لتنزيل كل الأصناف حتى مع البحث',
@@ -1324,7 +1400,7 @@ void catalogLessons() {
       await click('إضافة أصل', 'لجهاز واحد، افتح «إضافة أصل»');
       await key(
         'generate-number',
-        'ولّد رقم الأصل، ثم راجع الحقول المطلوبة أعلى النموذج',
+        'أنشئ رقم الأصل، ثم راجع الحقول المطلوبة أعلى النموذج',
       );
       await type('اسم الأصل', 'حاسب محمول', 'اكتب اسم الجهاز');
       await type(
@@ -1334,7 +1410,7 @@ void catalogLessons() {
       );
       await key(
         'generate-serial',
-        'إن لم تجد المسلسل على الجهاز، ولّد له رقمًا داخليًا',
+        'إن لم تجد المسلسل على الجهاز، أنشئ له رقمًا داخليًا',
       );
       await click('إرسال للمراجعة', 'احفظ الأصل مرة واحدة قبل طباعة الملصق');
       await click('سجل الأصول', 'افتح سجل الأصول وابحث عن الجهاز');
@@ -1450,7 +1526,7 @@ void main() {
           await click('إضافة أصل', 'للأجهزة والأثاث اختر «إضافة أصل»');
           await key(
             'generate-number',
-            'أدخل رقم الأصل الموجود أو ولّد رقمًا جديدًا إذا لم يكن له رقم',
+            'أدخل رقم الأصل الموجود أو أنشئ رقمًا جديدًا إذا لم يكن له رقم',
           );
           await type('اسم الأصل', 'كمبيوتر مكتبي', 'اكتب اسمًا واضحًا للأصل');
           await type('الموقع', 'مكتب الحسابات', 'اكتب مكان وجود الأصل الفعلي');
@@ -1460,9 +1536,9 @@ void main() {
             'سجّل كل جهاز له رقم مسلسل في طلب منفصل',
           );
           await type(
-            'الفئة',
+            'التصنيف',
             'أجهزة كمبيوتر',
-            'حدّد الفئة التي ينتمي إليها الأصل',
+            'حدّد التصنيف التي ينتمي إليها الأصل',
           );
           await type(
             'الرقم المسلسل',
@@ -1488,17 +1564,17 @@ void main() {
           );
           await key(
             'generate-barcode',
-            'استخدم الباركود الموجود، أو ولّد باركود داخلي عند الحاجة',
+            'استخدم الباركود الموجود، أو أنشئ باركود داخلي عند الحاجة',
           );
-          await type('الفئة', 'مستلزمات ري', 'اكتب الفئة مثل مستلزمات الري');
+          await type(
+            'التصنيف',
+            'مستلزمات ري',
+            'اكتب التصنيف مثل مستلزمات الري',
+          );
           await see('مخزون', 'اختر نوع الصنف حسب استخدامه');
+          await type('وحدة الصرف', 'قطعة', 'اكتب وحدة العد مثل قطعة أو متر');
           await type(
-            'الوحدة الأساسية',
-            'قطعة',
-            'اكتب وحدة العد مثل قطعة أو متر',
-          );
-          await type(
-            'الوحدات بالعبوة',
+            'عدد الوحدات في العبوة',
             '10',
             'أدخل عدد الوحدات داخل العبوة الواحدة',
           );
@@ -1646,7 +1722,7 @@ void main() {
   );
   lesson(
     'inventory',
-    'إضافة صنف وإنشاء الكود والباركود',
+    'إضافة صنف وسعر الشراء من شاشة المخزن',
     'المخزون',
     'أصناف المخزن إضافة صنف إنشاء كود باركود sku barcode inventory',
     () async {
@@ -1657,14 +1733,23 @@ void main() {
         'generate-code',
         'اضغط على «إنشاء كود» إذا لم يكن للصنف رمز مسبق',
       );
-      await type('الاسم *', 'وصلة ري', 'اكتب اسمًا يميّز الصنف في البحث');
+      await type('اسم الصنف', 'وصلة ري', 'اكتب اسمًا يميّز الصنف في البحث');
       await key(
         'generate-barcode',
         'اضغط على «إنشاء باركود» لإنشاء باركود داخلي',
       );
       await type('التصنيف', 'مستلزمات ري', 'حدّد التصنيف لتسهيل تجميع الأصناف');
       await type('وحدة الصرف', 'قطعة', 'أدخل الوحدة التي سيُحسب بها الرصيد');
-      await see('حفظ', 'راجع الحقول المطلوبة، ثم احفظ الصنف ليُعتمد');
+      await type(
+        'سعر شراء الوحدة',
+        '25',
+        'اكتب سعر شراء القطعة، ثم راجع العملة',
+      );
+      await type('الكمية المشتراة', '40', 'سجّل عدد القطع المشتراة');
+      await see(
+        'حفظ',
+        'اضغط «حفظ» لتسجيل الصنف. سجّل الاستلام من المخزن لإضافة الرصيد',
+      );
     },
   );
 
@@ -2377,7 +2462,7 @@ void main() {
         send: true,
       );
       await click(
-        'كيف أولّد باركود؟',
+        'كيف أعمل باركود؟',
         'جرّب أيضًا الأسئلة المقترحة أسفل المحادثة',
       );
       await step(

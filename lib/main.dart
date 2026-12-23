@@ -223,11 +223,17 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
     _rememberCompany();
   }
 
+  bool _catalogActive = false;
   String? _rememberedCompany;
   String get _companyPreference =>
       'agronova.company.${widget.client.auth.currentUser?.id}';
   void _rememberCompany() {
-    widget.onWorkspaceReady(controller.hasCompany);
+    if (controller.hasCompany ||
+        controller.loading ||
+        controller.loadError != null) {
+      _catalogActive = false;
+    }
+    widget.onWorkspaceReady(controller.hasCompany || _catalogActive);
     if (!controller.hasCompany || controller.company.id == _rememberedCompany) {
       return;
     }
@@ -307,6 +313,11 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
         final userId = widget.client.auth.currentUser?.id;
         if (failed || userId == null) return fallback;
         return CatalogGate(
+          onAccess: (active) {
+            if (!mounted || controller.hasCompany) return;
+            _catalogActive = active;
+            widget.onWorkspaceReady(active);
+          },
           location: widget.location,
           onNavigate: widget.go,
           userId: userId,

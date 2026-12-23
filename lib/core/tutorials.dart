@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:url_launcher/url_launcher.dart';
 import 'design.dart';
 import 'help_links.dart';
+import 'workflow_assistant.dart';
 import 'workspace_route.dart';
 import 'tutorial_frame_native.dart'
     if (dart.library.js_interop) 'tutorial_frame_web.dart';
@@ -77,6 +78,23 @@ class Tutorial {
   final int seconds;
   late final _headline = _words(title);
   late final _index = _words('$title $category $keywords');
+  Iterable<String> get categories sync* {
+    yield category;
+    if (category != HelpLinks.categories['assets'] &&
+        const {
+          'manager-asset',
+          'manager-specs',
+          'manager-edit',
+          'manager-pages',
+          'manager-csv',
+          'entry-asset',
+          'entry-serial',
+          'entry-register',
+        }.contains(slug)) {
+      yield HelpLinks.categories['assets']!;
+    }
+  }
+
   String get length =>
       '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, "0")}';
   Uri get watch => Uri.https('www.youtube.com', '/watch', {'v': video});
@@ -117,20 +135,81 @@ class Tutorial {
   }
 }
 
+// IDs are read only from the signed-in directory. Never link a lesson the
+// server did not authorize for the current employee.
+List<String> _lessons(GuideTopic? topic) => switch (topic) {
+  GuideTopic.purchasePrice => const ['manager-cost', 'inventory'],
+  GuideTopic.assetSpecs => const [
+    'manager-specs',
+    'manager-asset',
+    'entry-asset',
+  ],
+  GuideTopic.companyAssets => const [
+    'manager-asset',
+    'entry-asset',
+    'manager-specs',
+  ],
+  GuideTopic.registerEdit => const ['manager-edit', 'entry-register'],
+  GuideTopic.registerSearch => const [
+    'manager-pages',
+    'entry-register',
+    'manager-edit',
+  ],
+  GuideTopic.registerExport => const ['manager-csv', 'entry-register'],
+  GuideTopic.labelPrint => const [
+    'manager-print',
+    'entry-labels',
+    'manager-asset',
+    'entry-serial',
+  ],
+  GuideTopic.sku ||
+  GuideTopic.inventoryChoices ||
+  GuideTopic.inventoryItem => const ['manager-item', 'entry-item', 'inventory'],
+  GuideTopic.barcode => const [
+    'manager-item',
+    'entry-item',
+    'manager-print',
+    'entry-labels',
+    'inventory',
+  ],
+  _ => const [],
+};
+
 List<Tutorial> findTutorials(
   Iterable<Tutorial> items,
   String query, {
   String? category,
+  GuideTopic? topic,
 }) {
   final terms = _words(query);
+  final q = _clean(query);
+  final intent = catalogTask(query) ?? topic;
+  final asset = RegExp(r'اصل|اصول|asset|مسلسل|serial').hasMatch(q);
+  final preferred = [
+    if (asset &&
+        (intent == GuideTopic.labelPrint ||
+            RegExp(r'مسلسل|باركود|serial|barcode').hasMatch(q))) ...[
+      'manager-asset',
+      'entry-serial',
+    ],
+    ..._lessons(intent),
+    if (intent == null &&
+        asset &&
+        !RegExp(r'accounting|book|دفتر|ترحيل|اهلاك').hasMatch(q))
+      ..._lessons(GuideTopic.companyAssets),
+    if (intent == null &&
+        RegExp(r'باركود|barcode|sku|تصنيف|اضيف صنف|add item').hasMatch(q))
+      ..._lessons(GuideTopic.inventoryItem),
+  ];
   final scored = <(int, Tutorial)>[];
   for (final item in items) {
-    if (category != null && category != item.category) continue;
+    if (category != null && !item.categories.contains(category)) continue;
     if (query.trim().isEmpty) {
       scored.add((0, item));
       continue;
     }
-    int score = 0;
+    final rank = preferred.indexOf(item.slug);
+    int score = rank < 0 ? 0 : 1000 - rank * 100;
     for (final term in terms) {
       if (item._headline.contains(term)) {
         score += 9;
@@ -343,7 +422,7 @@ class _TutorialPageState extends State<TutorialPage> {
                   search.text,
                   category: category,
                 );
-                final categories = all.map((e) => e.category).toSet();
+                final categories = all.expand((e) => e.categories).toSet();
                 return LayoutBuilder(
                   builder: (context, bounds) {
                     final wide =
@@ -582,6 +661,7 @@ class TutorialPlayer extends StatelessWidget {
 class ChatTutorials extends StatefulWidget {
   const ChatTutorials({
     this.limit = 3,
+    this.topic,
     super.key,
     required this.query,
     this.load = TutorialLibrary.load,
@@ -589,6 +669,7 @@ class ChatTutorials extends StatefulWidget {
   final String query;
   final TutorialLoader load;
   final int limit;
+  final GuideTopic? topic;
   @override
   State<ChatTutorials> createState() => _ChatTutorialsState();
 }
@@ -599,7 +680,9 @@ class _ChatTutorialsState extends State<ChatTutorials> {
   @override
   void didUpdateWidget(ChatTutorials oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.query != widget.query) active = null;
+    if (oldWidget.query != widget.query || oldWidget.topic != widget.topic) {
+      active = null;
+    }
   }
 
   @override
@@ -607,7 +690,11 @@ class _ChatTutorialsState extends State<ChatTutorials> {
     future: source,
     builder: (context, s) {
       if (!s.hasData) return const SizedBox.shrink();
-      final matches = findTutorials(s.data!, widget.query).take(widget.limit);
+      final matches = findTutorials(
+        s.data!,
+        widget.query,
+        topic: widget.topic,
+      ).take(widget.limit);
       if (matches.isEmpty) return const SizedBox.shrink();
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

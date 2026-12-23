@@ -7,6 +7,7 @@ String _registerTitle(bool asset) => asset
 class _CatalogRegister extends StatefulWidget {
   const _CatalogRegister({
     super.key,
+    this.standalone = false,
     required this.asset,
     required this.manager,
     required this.details,
@@ -14,7 +15,7 @@ class _CatalogRegister extends StatefulWidget {
     required this.open,
     required this.back,
   });
-  final bool asset, manager, details;
+  final bool asset, manager, details, standalone;
   final CatalogRequest request;
   final Future<bool> Function(bool asset, {Data? row, Data? variant}) open;
   final VoidCallback back;
@@ -380,6 +381,8 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
         leading: BackButton(onPressed: widget.back),
         title: Text(_registerTitle(asset)),
         actions: [
+          if (widget.standalone)
+            GuideButton(showLabel: MediaQuery.sizeOf(context).width > 720),
           IconButton(
             tooltip: bi('Refresh', 'تحديث'),
             onPressed: loading ? null : () => load(),

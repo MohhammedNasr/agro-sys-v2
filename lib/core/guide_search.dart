@@ -8,10 +8,41 @@ typedef GuideReply = ({
 typedef GuideMatch = ({GuideTopic topic, double score});
 
 const _related = <GuideTopic, List<GuideTopic>>{
+  GuideTopic.registerSearch: [
+    GuideTopic.registerEdit,
+    GuideTopic.registerExport,
+    GuideTopic.labelPrint,
+  ],
+  GuideTopic.registerExport: [
+    GuideTopic.registerSearch,
+    GuideTopic.registerEdit,
+  ],
+  GuideTopic.registerEdit: [
+    GuideTopic.purchasePrice,
+    GuideTopic.registerSearch,
+    GuideTopic.labelPrint,
+  ],
+  GuideTopic.purchasePrice: [
+    GuideTopic.registerEdit,
+    GuideTopic.stockReceipt,
+    GuideTopic.registerExport,
+  ],
+  GuideTopic.labelPrint: [
+    GuideTopic.barcode,
+    GuideTopic.registerSearch,
+    GuideTopic.companyAssets,
+  ],
+  GuideTopic.assetSpecs: [
+    GuideTopic.companyAssets,
+    GuideTopic.purchasePrice,
+    GuideTopic.registerEdit,
+  ],
   GuideTopic.inventoryItem: [
     GuideTopic.sku,
     GuideTopic.barcode,
     GuideTopic.inventoryChoices,
+    GuideTopic.purchasePrice,
+    GuideTopic.registerSearch,
     GuideTopic.tracking,
     GuideTopic.itemApproval,
   ],
@@ -21,6 +52,7 @@ const _related = <GuideTopic, List<GuideTopic>>{
     GuideTopic.itemApproval,
   ],
   GuideTopic.barcode: [
+    GuideTopic.labelPrint,
     GuideTopic.sku,
     GuideTopic.tracking,
     GuideTopic.itemApproval,
@@ -54,6 +86,9 @@ const _related = <GuideTopic, List<GuideTopic>>{
     GuideTopic.journal,
   ],
   GuideTopic.companyAssets: [
+    GuideTopic.assetSpecs,
+    GuideTopic.purchasePrice,
+    GuideTopic.registerEdit,
     GuideTopic.assetPosting,
     GuideTopic.assetBook,
     GuideTopic.assetMove,
@@ -242,6 +277,74 @@ final _rarity = <String, double>{
         math.sqrt(_index.values.where((words) => words.contains(word)).length),
 };
 
+/// Shared by the guide, its suggested questions, and video search. A topic
+/// describes a task, never the existence, contents or status of a record.
+GuideTopic? catalogTask(String query, {GuideTopic? context}) {
+  final q = _clean(query);
+  bool has(String pattern) => RegExp(pattern).hasMatch(q);
+  if (has(r'(?:^| )(?:20|٢٠) (?:صنف|اصل|سجل|items|assets|rows)(?: |$)')) {
+    return GuideTopic.registerSearch;
+  }
+  final register = has(
+    r'سجل الاص|اصناف|الصنف|صنف|اصل|اصول|مخزن|مخزون|item|asset|inventory|catalog|register',
+  );
+  final inCatalog =
+      register ||
+      const {
+        GuideTopic.inventoryItem,
+        GuideTopic.companyAssets,
+        GuideTopic.registerEdit,
+        GuideTopic.barcode,
+        GuideTopic.purchasePrice,
+        GuideTopic.registerSearch,
+        GuideTopic.labelPrint,
+        GuideTopic.registerExport,
+        GuideTopic.assetSpecs,
+      }.contains(context);
+  if (has(r'باركود|barcode|ملصق|labels?') &&
+      has(r'طباع|اطبع|طبع|print|pdf|ملصق|labels?|نسخ|لون|مقاس')) {
+    return GuideTopic.labelPrint;
+  }
+  if (has(r'barocde|barcode|باركود') &&
+      has(r'create|generate|make|اعمل|انشاء|انشي|اولد') &&
+      !has(r'اضيف صنف|add item')) {
+    return GuideTopic.barcode;
+  }
+  if (has(r'سعر (?:ال)?شراء|سعر (?:ال)?وحده|purchase price|unit price') ||
+      inCatalog &&
+          has(r'السعر|سعره|اسعار|تكلفه الشراء|price|اهلاك|depreciation')) {
+    return GuideTopic.purchasePrice;
+  }
+  if (has(
+    r'خامه|مقاسات|ابعاد الاصل|صاحب العهده|dimensions|material|asset specs',
+  )) {
+    return GuideTopic.assetSpecs;
+  }
+  if ((inCatalog ||
+          has(r'تصدير (?:الكل|النتايج|النتائج)|^(?:csv|excel|اكسل|اكسيل)$')) &&
+      has(r'csv|export|excel|تصدير|اصدر|انزل|اكسل|اكسيل')) {
+    return GuideTopic.registerExport;
+  }
+  if (has(
+        r'باقي الاصناف|باقي الاصول|الصفحه التاليه|نسخ رابط السجل|register link|next page',
+      ) ||
+      inCatalog &&
+          has(
+            r'فلتر|تصفيه|ابحث|ادور|باقي|صفحات|صفحه|الرابط|لينك|filter|search|share|link|paging',
+          )) {
+    return GuideTopic.registerSearch;
+  }
+  if (inCatalog &&
+      has(r'تعديل|اعدل|اغير|اصحح|edit|correct|update') &&
+      !has(r'فاتوره|موظف|invoice|employee|عقد|contract')) {
+    return GuideTopic.registerEdit;
+  }
+  if (has(r'تصنيف جديد|اضيف تصنيف|وحده الصرف|new category|issue unit')) {
+    return GuideTopic.inventoryChoices;
+  }
+  return null;
+}
+
 extension GuideSearch on WorkflowAssistant {
   List<GuideTopic> related(GuideTopic? topic) =>
       _related[topic] ?? const [GuideTopic.search, GuideTopic.settings];
@@ -268,11 +371,21 @@ extension GuideSearch on WorkflowAssistant {
       hits.add((topic: entry.key, score: points));
     }
     hits.sort((a, b) => b.score.compareTo(a.score));
+    final task = catalogTask(query, context: context);
+    if (task != null) {
+      hits.removeWhere((h) => h.topic == task);
+      hits.insert(0, (topic: task, score: 1.0));
+    }
     return hits.take(4).toList();
   }
 
   // Topic shortcuts can only resolve to entries the current account can see.
   String? _destination(GuideTopic? topic) => switch (topic) {
+    GuideTopic.registerEdit ||
+    GuideTopic.registerSearch ||
+    GuideTopic.labelPrint ||
+    GuideTopic.registerExport ||
+    GuideTopic.purchasePrice ||
     GuideTopic.inventoryItem ||
     GuideTopic.inventoryChoices ||
     GuideTopic.sku ||
@@ -290,7 +403,8 @@ extension GuideSearch on WorkflowAssistant {
       'التحويلات بين المخازن',
     ),
     GuideTopic.warehouse => bi('Warehouses', 'إدارة المخازن'),
-    GuideTopic.companyAssets ||
+    GuideTopic.assetSpecs ||
+    GuideTopic.companyAssets => bi('Asset register', 'سجل الأصول'),
     GuideTopic.assetPosting ||
     GuideTopic.assetMove => bi('Company assets', 'أصول الشركة'),
     GuideTopic.workers => bi('Site workforce', 'العاملون بالموقع'),
@@ -418,7 +532,9 @@ extension GuideSearch on WorkflowAssistant {
     }
     // Do not turn a status check or command into an assertion about a record.
     final statusQuery = q.replaceAll(
-      RegExp(r'(?:batch|دفعه|الدفعه) [13١٣](?= |$)|ean 13\b'),
+      RegExp(
+        r'(?:batch|دفعه|الدفعه) [13١٣](?= |$)|ean 13\b|(?:20|٢٠) (?=صنف |اصل |سجل |items|assets|rows)|(?:400|٤٠٠) (?=ملصق|قطعه|labels|copies)',
+      ),
       '',
     );
     if (RegExp(
@@ -435,6 +551,8 @@ extension GuideSearch on WorkflowAssistant {
         RegExp(r'(?:coico|كويكو)').hasMatch(q)) {
       return explain(GuideTopic.certificate);
     }
+    final task = catalogTask(query, context: context);
+    if (task != null) return explain(task);
     final terms = _terms(query);
     final stock = terms.any(
       const {

@@ -9,6 +9,48 @@ class _Article {
 
 // Search words include everyday names staff use for the tasks in the menus.
 const _articles = <GuideTopic, _Article>{
+  GuideTopic.registerSearch: _Article(
+    'Where are the rest of my items or assets?',
+    'فين باقي الأصناف والأصول؟',
+    'next page pagination find search filter share copy link list 20 باقي الصفحات الصفحة التالية بحث تصفية رابط مشاركة عشرين',
+    'Open Item register or Asset register. Search by name, code or barcode across all pages. Clear search and filters to see everything. Each page shows up to 20 records. Arrows appear below the list only when needed. Copy link shares the register without filters and keeps access permissions.',
+    'افتح «سجل الأصناف» أو «سجل الأصول». ابحث بالاسم أو الكود أو الباركود في كل الصفحات. لعرض الكل امسح البحث والتصفية. كل صفحة فيها لحد ٢٠ سجل، وأسهم التنقل بتظهر تحت لما يكون فيه أكتر من صفحة. «نسخ الرابط» بيشارك السجل من غير فلاتر مع اللي عنده صلاحية.',
+  ),
+  GuideTopic.registerExport: _Article(
+    'How do I export all or filtered records?',
+    'إزاي أنزّل السجل على إكسل؟',
+    'csv excel export all results filtered download اكسيل اكسل تصدير النتائج الكل تحميل تنزيل',
+    'Open the item or asset register. Export all CSV includes all pages even during a search. For matching rows only, set your filters and choose Export results CSV. Each register has its own file.',
+    'افتح سجل الأصناف أو سجل الأصول. «تصدير الكل CSV» بينزّل كل الصفحات حتى لو فيه بحث. لو محتاج النتائج بس، حدّد التصفية واضغط «تصدير النتائج CSV». افتح الملف في إكسل. كل سجل له ملف منفصل.',
+  ),
+  GuideTopic.registerEdit: _Article(
+    'How do I correct an item or asset?',
+    'إزاي أعدّل صنف أو أصل؟',
+    'edit change correct item asset register تعديل اعدل تصحيح بيانات سجل اصل صنف',
+    'Search the relevant register and check the code. Choose Edit beside the record and Save changes. Managers and company administrators save directly. If a colleague has changed the record, refresh and check their changes before retrying.',
+    'ابحث في السجل المناسب واتأكد من الكود. اضغط «تعديل» جنب السجل ثم «حفظ التعديلات». مدير المخزن ومسؤول الشركة بيحفظوا مباشرة. لو زميل عدّل نفس السجل، حدّث الصفحة وراجع التغيير قبل ما تحفظ تاني.',
+  ),
+  GuideTopic.purchasePrice: _Article(
+    'Where do I enter the purchase price?',
+    'فين سعر الشراء؟',
+    'unit price purchase cost change currency price invoice batch supplier depreciation سعر شراء الوحدة تعديل تكلفة الفاتورة دفعة الاهلاك',
+    'Managers and company admins can enter Purchase price per unit in Basic details. For another invoice use Edit → Price & purchase → Add purchase. Check the quantity, currency and total. Record receipt separately. Depreciation belongs to Accounting.',
+    'لمدير المخزن ومسؤول الشركة، «سعر شراء الوحدة» موجود في «البيانات الأساسية». لتسجيل دفعة تانية افتح «تعديل» ثم «السعر والفاتورة» واضغط «إضافة فاتورة شراء». راجع الكمية والعملة والإجمالي واحفظ. استلام البضاعة بيتسجل لوحده. الإهلاك من اختصاص الحسابات.',
+  ),
+  GuideTopic.labelPrint: _Article(
+    'How do I print barcode labels?',
+    'إزاي أطبع ملصقات الباركود؟',
+    'print barcode label copies identical different colour size pdf roll طباعة اطبع ملصقات باركود نسخ لون مقاس رول',
+    'Choose Barcode in the row. For identical items enter the number of copies. Different colours or sizes need a new variant and barcode. Use a separate label for each individually tracked asset. Choose the paper, export PDF and print at actual size.',
+    'اضغط «الباركود» جنب السجل. للقطع المتطابقة اكتب عدد الملصقات بنفس الباركود. للون أو مقاس مختلف انسخ الصنف وسجّله بكود وباركود جديدين. كل أصل له ملصق خاص. اختار الورق واضغط «تصدير PDF» واطبع بالحجم الفعلي ١٠٠٪.',
+  ),
+  GuideTopic.assetSpecs: _Article(
+    'Where do I enter dimensions and custody?',
+    'فين مقاسات الأصل وبيانات العهدة؟',
+    'material dimensions size specification custody furniture length width height room خامة مقاسات مواصفات الطول العرض الارتفاع غرفة العهدة',
+    'In Asset register choose Add asset or Edit. Select category and type, enter the material and dimensions in Specifications and check the unit. Enter the room and custodian in Custody.',
+    'من «سجل الأصول» اختار «إضافة أصل» أو «تعديل». حدّد التصنيف والنوع. في «المواصفات» اكتب الخامة والمقاسات وراجع وحدة القياس. من «العهدة» حدّد الغرفة وصاحب العهدة.',
+  ),
   GuideTopic.companyAssets: _Article(
     'Where do I manage company assets?',
     'أين أسجّل أجهزة الشركة والأثاث؟',
@@ -20,15 +62,15 @@ const _articles = <GuideTopic, _Article>{
     'Should I use fixed assets or inventory?',
     'أسجّل الصنف في الأصول ولا المخزون؟',
     'difference consumables supplies equipment compare فرق مستهلكات مستلزمات أصل ثابت مخزن مخزون',
-    'For PCs, desks and chairs that the company tracks individually, use Company → Company assets. For supplies issued by quantity, use Inventory → My warehouse. If the equipment is already in stock, use Send to Fixed Assets to avoid entering it twice. Check the company’s asset policy if the classification is unclear.',
-    'للكمبيوتر والمكاتب والكراسي التي تتبعها الشركة بالقطعة، افتح الشركة ← أصول الشركة. للمستهلكات التي تُصرف بالكمية افتح المخزون ← أصناف المخزن. إذا كان الجهاز موجودًا بالمخزن استخدم «تحويل للأصول الثابتة» لتفادي تسجيله مرتين. راجع سياسة الشركة إذا لم يتضح التصنيف.',
+    'For PCs, desks and chairs that the company tracks individually, use Inventory → Asset register. For supplies issued by quantity, use Inventory → My warehouse. If the equipment is already in stock, use Send to Fixed Assets to avoid entering it twice. Check the company’s asset policy if the classification is unclear.',
+    'للكمبيوتر والمكاتب والكراسي التي تتبعها الشركة بالقطعة، افتح المخزون ← سجل الأصول. للمستهلكات التي تُصرف بالكمية افتح المخزون ← أصناف المخزن. إذا كان الجهاز موجودًا بالمخزن استخدم «تحويل للأصول الثابتة» لتفادي تسجيله مرتين. راجع سياسة الشركة إذا لم يتضح التصنيف.',
   ),
   GuideTopic.assetPosting: _Article(
     'Why is my new asset missing from the register?',
     'لماذا لا يظهر الأصل بعد حفظه؟',
     'asset posting pending additions inquiry ready draft posted saved سجل الأصول إضافة معلقة اختفى حفظ ترحيل جاهز مسودة',
-    'Open Fixed assets → Asset inquiry → Pending additions in the same book. Check the asset number and complete any missing details. Set Ready to post and save. An administrator reviews the asset and selects Post asset. This adds it to Asset inquiry and creates a draft journal for separate review. Check the book and period if it shows an exception.',
-    'من «الأصول الثابتة» افتح «استعلام الأصول» ثم «إضافات معلقة» في نفس الدفتر. راجع رقم الأصل وأكمل بياناته، ثم اختر «جاهز للترحيل» واحفظ. يراجع المسؤول الأصل ويختار «ترحيل الأصل» ليظهر في «استعلام الأصول» مع مسودة قيد تُراجع بشكل منفصل. في حالة الاستثناء راجع الدفتر والفترة.',
+    'Check Asset register by code and clear filters first. For accounting, open Fixed assets → Asset inquiry → Pending additions in the same book. Check the asset number and complete any missing details. Set Ready to post and save. An administrator reviews the asset and selects Post asset. This adds it to Asset inquiry and creates a draft journal for separate review. Check the book and period if it shows an exception.',
+    'ابحث بالكود في «سجل الأصول» وامسح التصفية. لو بتراجع الترحيل المحاسبي، افتح «الأصول الثابتة» ثم «استعلام الأصول» ثم «إضافات معلقة» في نفس الدفتر. راجع رقم الأصل وأكمل بياناته، ثم اختر «جاهز للترحيل» واحفظ. يراجع المسؤول الأصل ويختار «ترحيل الأصل» ليظهر في «استعلام الأصول» مع مسودة قيد تُراجع بشكل منفصل. في حالة الاستثناء راجع الدفتر والفترة.',
   ),
   GuideTopic.assetBook: _Article(
     'Why can’t I add an asset?',
@@ -56,7 +98,7 @@ const _articles = <GuideTopic, _Article>{
     'كيف أعمل كود للصنف (SKU)؟',
     'sku item code duplicate كود الصنف رمز صنف توليد مكرر سكو',
     'The SKU identifies one item in the company catalog. Search for it first. If it exists, choose Enable existing item. Otherwise enter a code or press Generate SKU beside the field. You can edit it before saving. If the code is taken, check the existing item or generate another.',
-    'رمز الصنف يميّز الصنف داخل الشركة. ابحث عنه أولًا. لو موجود اختر «تفعيل صنف موجود». للصنف الجديد اكتب الكود أو اضغط «إنشاء كود» بجوار الحقل. يمكنك تعديله قبل الحفظ. لو الكود مستخدم راجع الصنف الموجود أو اضغط «إنشاء كود» مرة أخرى.',
+    'كود الصنف بيميّز الصنف داخل الشركة. ابحث عنه أولًا. لو موجود اختر «تفعيل صنف موجود». للصنف الجديد اكتب الكود أو اضغط «إنشاء كود» بجوار الحقل. يمكنك تعديله قبل الحفظ. لو الكود مستخدم راجع الصنف الموجود أو اضغط «إنشاء كود» مرة أخرى.',
   ),
   GuideTopic.barcode: _Article(
     'How do I create a barcode?',
@@ -102,7 +144,7 @@ const _articles = <GuideTopic, _Article>{
   ),
   GuideTopic.stockAsset: _Article(
     'How do I transfer stock to Fixed Assets?',
-    'كيف أحوّل صنفًا أصناف المخزنًا لأصل ثابت؟',
+    'إزاي أحوّل صنف من المخزن لأصل ثابت؟',
     'capitalize stock inventory to asset تحويل مخزون للاصول رسملة',
     'For an item already held as owned stock, choose Send to Fixed Assets in My warehouse. Check the source bin, quantity and asset book. Follow the transfer through the source lines in Fixed Assets. Check for an existing addition before entering another.',
     'للصنف المملوك الموجود بالمخزن اختر «تحويل للأصول الثابتة» من أصناف المخزن. راجع موقع الصرف والكمية ودفتر الأصول. تابع سطر المصدر في الأصول الثابتة وتحقق من الإضافات الموجودة قبل إدخال أصل جديد.',

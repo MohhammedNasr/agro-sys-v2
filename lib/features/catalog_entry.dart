@@ -1,4 +1,5 @@
 import '../core/paging.dart';
+import '../core/assistant_panel.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
@@ -57,11 +58,13 @@ class CatalogGate extends StatefulWidget {
     this.location,
     this.onNavigate,
     required this.request,
+    this.onAccess,
     required this.fallback,
     required this.signOut,
     required this.userId,
   });
   final CatalogRequest request;
+  final ValueChanged<bool>? onAccess;
   final Widget fallback;
   final VoidCallback signOut;
   final String userId;
@@ -70,7 +73,10 @@ class CatalogGate extends StatefulWidget {
 }
 
 class _CatalogGateState extends State<CatalogGate> {
-  late final access = widget.request('context', {});
+  late final access = widget.request('context', {}).then((info) {
+    if (mounted) widget.onAccess?.call(info?['active'] == true);
+    return info;
+  });
   @override
   Widget build(BuildContext context) => FutureBuilder<Data?>(
     future: access,
@@ -140,8 +146,30 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
 
   Data? lastLabel;
   bool lastAsset = false;
+  bool? editingAsset;
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => GuideWorkspace(
+    read: () {
+      final asset = editingAsset ?? (path == PageLinks.assets);
+      final manager = widget.info['manager'] == true;
+      return guide(
+        editingAsset != null
+            ? _title(asset)
+            : PageLinks.catalog(path)
+            ? _registerTitle(asset)
+            : bi('Inventory and assets', 'المخازن والأصول'),
+        topic: !manager
+            ? GuideTopic.itemApproval
+            : asset
+            ? GuideTopic.companyAssets
+            : GuideTopic.inventoryItem,
+        scope: (widget.userId, path, manager),
+      );
+    },
+    child: Builder(builder: _page),
+  );
+
+  Widget _page(BuildContext context) {
     final info = widget.info,
         request = widget.request,
         userId = widget.userId,
@@ -213,6 +241,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
       );
     }
     Future<bool> open(bool asset, {Data? row, Data? variant}) async {
+      editingAsset = asset;
       final saved = await showWorkspaceDialog<Data>(
         context: context,
         builder: (_) => _EntryForm(
@@ -234,7 +263,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
             entity: asset ? 'catalog-asset' : 'catalog-item',
           ),
         ),
-      );
+      ).whenComplete(() => editingAsset = null);
       if (saved != null && context.mounted) {
         setState(() {
           lastAsset = asset;
@@ -259,6 +288,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
     if (register != null) {
       return _CatalogRegister(
         key: ValueKey(register),
+        standalone: true,
         asset: register,
         manager: manager,
         details: info['details'] == true,
@@ -276,6 +306,12 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
+          GuideButton(showLabel: MediaQuery.sizeOf(context).width > 720),
+          IconButton(
+            tooltip: bi('Video help', 'دليل الفيديو'),
+            onPressed: () => openTutorials(context),
+            icon: const Icon(Icons.video_library_outlined),
+          ),
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 16),
             child: OutlinedButton.icon(
@@ -404,7 +440,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                   ],
                   if (info['active'] == true)
                     ChatTutorials(
-                      limit: registers ? 5 : 2,
+                      limit: registers ? (manager ? 8 : 5) : 2,
                       query: '',
                       load: () async {
                         final films = await TutorialLibrary.load();
@@ -419,6 +455,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                                       'manager-csv',
                                       'manager-cost',
                                       'manager-specs',
+                                      'manager-pages',
                                     }.contains(film.slug)
                                   : const {
                                       'entry-item',
@@ -1052,6 +1089,21 @@ class _EntryFormState extends State<_EntryForm> {
                       ? bi('New variant', 'إضافة لون أو مواصفات')
                       : _title(widget.asset),
                   translateTitle: false,
+                  guideStep: () {
+                    final missing = issues;
+                    if (missing.isNotEmpty) {
+                      return '${bi("Check", "راجع")} ${missing.map((k) => labels[k]).join(bi(", ", "، "))}';
+                    }
+                    return widget.manager
+                        ? bi(
+                            'Check the details and select Save.',
+                            'راجع البيانات ثم اضغط على زر الحفظ.',
+                          )
+                        : bi(
+                            'Check the details and submit for review.',
+                            'راجع البيانات ثم أرسلها للمراجعة.',
+                          );
+                  },
                   onClose: busy ? null : () => Navigator.pop(context),
                 ),
                 if (!ready)
@@ -1060,16 +1112,18 @@ class _EntryFormState extends State<_EntryForm> {
                   if (widget.details) paneBar(),
                   if (!widget.details || issues.isNotEmpty) progress(),
                   Flexible(
-                    child: SingleChildScrollView(
-                      key: ValueKey('editor-scroll-$pane'),
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 16,
-                        horizontal: 3,
-                      ),
-                      child: AbsorbPointer(
-                        absorbing: busy,
-                        child: Form(
-                          key: form,
+                    // Keep FormState mounted when switching a pane. Reparenting
+                    // a focused autocomplete overlay during layout is unsafe.
+                    child: Form(
+                      key: form,
+                      child: SingleChildScrollView(
+                        key: ValueKey('editor-scroll-$pane'),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 16,
+                          horizontal: 3,
+                        ),
+                        child: AbsorbPointer(
+                          absorbing: busy,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [

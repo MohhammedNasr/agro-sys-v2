@@ -56,6 +56,12 @@ enum GuideTopic {
   reconciliation,
   inventoryItem,
   inventoryChoices,
+  registerSearch,
+  registerExport,
+  registerEdit,
+  labelPrint,
+  assetSpecs,
+  purchasePrice,
   warehouse,
   stockTransfer,
   stockReceipt,
@@ -142,7 +148,7 @@ enum GuideTopic {
     ),
     inventoryChoices => bi(
       'How do I add a unit or category?',
-      'كيف أضيف وحدة أو فئة؟',
+      'كيف أضيف تصنيف أو وحدة صرف؟',
     ),
     warehouse => bi('How do I create a warehouse?', 'كيف أنشئ مخزناً؟'),
     stockTransfer => bi('How do I transfer stock?', 'كيف أحوّل المخزون؟'),
@@ -229,11 +235,11 @@ enum GuideTopic {
       'افتح كشوف البنك والمطابقة البنكية وحدد الحساب والكشف. للمطابقة اليدوية قارن السطر المفتوح بسطر مرحّل لنفس البنك والمبلغ والإشارة.',
     ),
     inventoryItem => bi(
-      'Open Inventory → My warehouse → Stock → Add item. Enter a unique SKU or select Generate SKU, then enter a name. Search for a category and base unit or choose Add. Check ownership, units per pack and tracking. Admins and warehouse managers can save directly. Enter the unit price on Basic details and complete Price & purchase. Use Opening balance or Receive to record quantities.',
-      'من المخزون افتح «أصناف المخزن» ثم «إضافة صنف». اكتب الاسم واختر التصنيف. اكتب كود الصنف أو اضغط «إنشاء كود». سعر شراء الوحدة موجود في البيانات الأساسية لمدير المخزن ومسؤول الشركة. أكمل بيانات الشراء من «السعر والفاتورة» ثم احفظ. لإضافة الكمية للمخزن سجّل «استلام» أو «رصيد أول المدة».',
+      'Open Item register → Add item. Enter the name and category, then enter or generate an SKU. Managers and admins can enter the unit purchase price on Basic details and save directly. Record the stock separately using Receive or Opening balance.',
+      'افتح «سجل الأصناف» واضغط «إضافة صنف». اكتب الاسم واختر التصنيف. اكتب كود الصنف أو اضغط «إنشاء كود». سعر شراء الوحدة موجود في البيانات الأساسية لمدير المخزن ومسؤول الشركة. أكمل بيانات الشراء من «السعر والفاتورة» ثم احفظ. لإضافة الكمية للمخزن سجّل «استلام» أو «رصيد أول المدة».',
     ),
     inventoryChoices => bi(
-      'In Add item, type in Category or Base unit. Choose an existing match. If the name is new, choose Add to select and remember it here. Save the item to share the choice in the catalog. Capitalization is ignored.',
+      'Search Category or Issue unit. Select a match, or type a new value and select Add to list to reuse it. Pick the type to see its specifications.',
       'اضغط على «التصنيف» لعرض القائمة. اكتب جزءًا من الاسم للبحث. لإضافة تصنيف جديد، اكتب اسمه واضغط «إضافة للقائمة». حدد النوع لعرض مواصفاته.',
     ),
     warehouse => bi(

@@ -1,0 +1,43 @@
+name: Tutorial and Help review
+on:
+  pull_request:
+    paths: ['lib/**', 'assets/fonts/**', 'pubspec.yaml', 'api/tutorials.js', 'test/**', 'tool/tutorials/**', '.github/workflows/tutorials.yml']
+  push:
+    branches: [main]
+    paths: ['lib/**', 'assets/fonts/**', 'pubspec.yaml', 'api/tutorials.js', 'test/**', 'tool/tutorials/**', '.github/workflows/tutorials.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tutorial-check-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  help:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check screen changes against the last tutorial review
+        id: review
+        run: python3 tool/tutorials/review.py
+      - name: Check authenticated catalog permissions
+        if: always()
+        run: node --test test/tutorial_api.test.cjs
+      - name: Install the same pinned Flutter SDK as the hosted app
+        if: always()
+        run: |
+          git clone -q --depth 1 --branch 3.41.4 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = ff37bef603469fb030f2b72995ab929ccfc227f0
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/flutter/bin/flutter" pub get --enforce-lockfile
+      - name: Exercise all Arabic tutorial paths on synthetic data
+        if: always()
+        run: flutter test --no-pub --dart-define=DRY=true -r expanded test/support/record_tutorials.dart
+      - name: Check video search, shared links and Ask AgroNova
+        if: always()
+        run: flutter test --no-pub test/catalog_guide_test.dart test/help_links_test.dart test/tutorials_test.dart test/workflow_assistant_test.dart

@@ -18,6 +18,19 @@ extension _FinanceGuidance on _FinancePageState {
     };
     if (busy || working) return guide('AgroNova', step: wait);
     if (page == _Page.inventory && area is _InventoryState) {
+      if (area.widget.registerOpen) {
+        final assets = widget.webPath == PageLinks.assets;
+        return dialogGuidance ??
+            guide(
+              assets
+                  ? bi('Asset register', 'سجل الأصول')
+                  : bi('Item register', 'سجل الأصناف'),
+              topic: assets
+                  ? GuideTopic.companyAssets
+                  : GuideTopic.inventoryItem,
+              scope: widget.webPath,
+            );
+      }
       return dialogGuidance ??
           guide(
             area.area.label,
