@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:file_picker/file_picker.dart';
 import 'catalog_labels.dart';
 import 'finance.dart' show FinancePage;
 import 'dart:math' as math;
@@ -7,12 +9,14 @@ import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../core/catalog_codes.dart';
 import '../core/design.dart';
-import '../core/finance.dart' show Data, western;
+import '../core/finance.dart' show Data, western, money;
 import '../core/form_drafts.dart';
 import '../core/tutorials.dart';
 import '../l10n/l10n.dart';
 
 part 'catalog_register.dart';
+part 'catalog_details.dart';
+part 'catalog_filters.dart';
 
 typedef CatalogRequest = Future<Data?> Function(String action, Data input);
 
@@ -108,6 +112,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
           asset: asset,
           registers: registers,
           manager: manager,
+          details: info['details'] == true,
           row: row,
           variant: variant,
           request: request,
@@ -148,6 +153,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
       return _CatalogRegister(
         asset: register!,
         manager: manager,
+        details: info['details'] == true,
         request: request,
         open: open,
         back: () => setState(() => register = null),
@@ -301,6 +307,8 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                                       'manager-edit',
                                       'manager-print',
                                       'manager-csv',
+                                      'manager-cost',
+                                      'manager-specs',
                                     }.contains(film.slug)
                                   : const {
                                       'entry-item',
@@ -330,19 +338,26 @@ class _EntryForm extends StatefulWidget {
     required this.draftKey,
     required this.registers,
     required this.manager,
+    required this.details,
     this.row,
     this.variant,
   });
   final bool asset;
   final CatalogRequest request;
   final FormDraftKey draftKey;
-  final bool registers, manager;
+  final bool registers, manager, details;
   final Data? row, variant;
   @override
   State<_EntryForm> createState() => _EntryFormState();
 }
 
 class _EntryFormState extends State<_EntryForm> {
+  List<Data> suggestions = [];
+  final sections = <String>{};
+  void refresh([VoidCallback? action]) => setState(action ?? () {});
+  final savingChoices = <String>{};
+  final lots = <String>[];
+  String? expandedChoice;
   final form = GlobalKey<FormState>();
   final fields = <String, TextEditingController>{};
   late final draft = FormDraftAutosave(widget.draftKey);
@@ -365,6 +380,18 @@ class _EntryFormState extends State<_EntryForm> {
       values.remove('color');
       values.remove('specification');
     }
+    if (widget.details) {
+      loadSuggestions();
+      if (widget.manager && widget.row != null) {
+        for (final l in (widget.row!['purchases'] as List? ?? const [])) {
+          final id = lots.length.toString();
+          lots.add(id);
+          for (final e in (l as Map).entries) {
+            values['buy.$id.${e.key}'] = e.value;
+          }
+        }
+      }
+    }
     restore();
   }
 
@@ -373,6 +400,20 @@ class _EntryFormState extends State<_EntryForm> {
     if (!mounted) return;
     if (previous != null) {
       values.addAll(previous.values.cast<String, String>());
+      if (widget.details) {
+        if (widget.manager && previous.values.containsKey('_lots')) {
+          lots
+            ..clear()
+            ..addAll(
+              values.remove('_lots')!.split(',').where((s) => s.isNotEmpty),
+            );
+          if (lots.isNotEmpty) sections.add('purchases');
+        } else if (!widget.manager) {
+          values.removeWhere(
+            (key, _) => key.startsWith('buy.') || key == '_lots',
+          );
+        }
+      }
       token = previous.id;
       restored = true;
     }
@@ -388,6 +429,21 @@ class _EntryFormState extends State<_EntryForm> {
   ];
   void jump() {
     if (issues.isEmpty) return;
+    final key = issues.first;
+    final hidden = key.startsWith('buy.')
+        ? 'purchases'
+        : _dimensions.containsKey(key) || key.startsWith('extra:')
+        ? 'spec'
+        : _dateField(key) || key == 'warrantyMonths'
+        ? 'dates'
+        : null;
+    if (hidden != null && !sections.contains(hidden)) {
+      setState(() => sections.add(hidden));
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) jump();
+      });
+      return;
+    }
     final node = focusNodes[issues.first]!;
     node.requestFocus();
     if (node.context != null) {
@@ -445,10 +501,19 @@ class _EntryFormState extends State<_EntryForm> {
   void stage() {
     if (error.isNotEmpty) {
       token = const Uuid().v4();
+      values.removeWhere((k, v) => k.startsWith('batch.token'));
       error = '';
     }
     setState(() {});
-    draft.stage(FormDraft(id: token, values: {...values}));
+    draft.stage(
+      FormDraft(
+        id: token,
+        values: {
+          ...values,
+          if (widget.manager && widget.details) '_lots': lots.join(','),
+        },
+      ),
+    );
   }
 
   @override
@@ -464,20 +529,22 @@ class _EntryFormState extends State<_EntryForm> {
   }
 
   String normalize(String key, String value) =>
-      const {
-        'units',
-        'pack',
-        'code',
-        'barcode',
-        'number',
-        'serial',
-      }.contains(key)
+      _numericField(key) ||
+          _dateField(key) ||
+          const {
+            'units',
+            'pack',
+            'code',
+            'barcode',
+            'number',
+            'serial',
+          }.contains(key)
       ? western(value)
       : value.trim();
 
   Future<void> save() async {
     if (busy) return;
-    if (!form.currentState!.validate()) {
+    if (!form.currentState!.validate() || issues.isNotEmpty) {
       jump();
       return;
     }
@@ -495,18 +562,33 @@ class _EntryFormState extends State<_EntryForm> {
     try {
       final payload = <String, String>{
         for (final e in values.entries)
-          if (widget.registers ||
-              !const {'serialOrigin', 'color', 'specification'}.contains(e.key))
+          if (!e.key.startsWith("buy.") &&
+              !e.key.startsWith("batch.") &&
+              (widget.registers ||
+                  !const {
+                    'serialOrigin',
+                    'color',
+                    'specification',
+                  }.contains(e.key)))
             e.key: normalize(e.key, e.value),
       };
-      final result = await widget.request(widget.asset ? 'asset' : 'item', {
-        'key': token,
-        if (widget.row != null) ...{
-          'id': widget.row!['id'],
-          'version': widget.row!['version'],
+      final result = await widget.request(
+        batch
+            ? 'asset_batch'
+            : widget.asset
+            ? 'asset'
+            : 'item',
+        {
+          if (batch) 'labels': batchLabels(),
+          'key': token,
+          if (widget.row != null) ...{
+            'id': widget.row!['id'],
+            'version': widget.row!['version'],
+          },
+          ...payload,
+          if (widget.details && widget.manager) 'purchases': purchaseData(),
         },
-        ...payload,
-      });
+      );
       if (result?['saved'] != true) throw StateError('Save unconfirmed');
       await draft.clear();
       if (mounted) Navigator.pop(context, payload);
@@ -560,6 +642,10 @@ class _EntryFormState extends State<_EntryForm> {
       if (quantity && !RegExp(r'^[1-9][0-9]{0,5}$').hasMatch(text)) {
         return bi('Enter 1 to 999999', 'أدخل عددًا من 1 إلى 999999');
       }
+      if (text.isNotEmpty && widget.details) {
+        final problem = checkDetail(key, text);
+        if (problem != null) return problem;
+      }
       if (key == 'serial' &&
           text.isNotEmpty &&
           normalize('units', values['units'] ?? '') != '1') {
@@ -593,30 +679,75 @@ class _EntryFormState extends State<_EntryForm> {
 
     rules[key] = validate;
     labels[key] = name;
+    final suggest = widget.details && _remember(key);
     final input = TextFormField(
       key: ValueKey('entry-$key'),
       autofocus: focus,
       controller: ctrl,
-      textDirection: quantity || generate || key == 'serial'
+      readOnly:
+          widget.row?['linked'] == true &&
+          const {'number', 'units', 'serial'}.contains(key),
+      textDirection:
+          quantity ||
+              generate ||
+              key == 'serial' ||
+              _numericField(key) ||
+              _dateField(key)
           ? TextDirection.ltr
           : null,
-      keyboardType: quantity ? TextInputType.number : null,
+      keyboardType: quantity
+          ? TextInputType.number
+          : _numericField(key)
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : null,
       textInputAction: TextInputAction.next,
       maxLength: max,
       decoration: InputDecoration(
         labelText: required ? '$name *' : name,
         counterText: '',
+        hintText: _dateField(key) ? 'YYYY-MM-DD' : null,
+        suffixIcon: suggest
+            ? IconButton(
+                tooltip: bi('Search saved values', 'بحث في القيم المحفوظة'),
+                icon: Icon(
+                  expandedChoice == key ? Icons.expand_less : Icons.expand_more,
+                ),
+                style: IconButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                ),
+                onPressed: () {
+                  setState(
+                    () => expandedChoice = expandedChoice == key ? null : key,
+                  );
+                },
+              )
+            : _dateField(key)
+            ? IconButton(
+                tooltip: bi('Choose date', 'اختيار التاريخ'),
+                icon: const Icon(Icons.calendar_today_outlined, size: 19),
+                onPressed: () => pickDate(key),
+              )
+            : null,
       ),
       validator: validate,
       focusNode: focusNodes.putIfAbsent(key, () => FocusNode()),
       autovalidateMode: AutovalidateMode.onUserInteraction,
       onChanged: (s) {
         values[key] = s;
+        if (suggest) expandedChoice = key;
+        if (key == 'type') clearOldExtras();
+        if (key == 'units') values.remove('batch.active');
+        if (key.startsWith('batch.sn')) {
+          values['batch.manual${key.substring(8)}'] = 'true';
+        }
         if (key == 'serial') values['serialOrigin'] = 'manual';
         stage();
       },
     );
-    if (!generate) return input;
+    if (suggest) return searchable(key, input);
+    if (!generate || widget.row?['linked'] == true && widget.asset) {
+      return input;
+    }
     final caption = switch (key) {
       'serial' => bi('Generate serial', 'توليد مسلسل'),
       'number' => bi('Generate number', 'توليد رقم'),
@@ -680,24 +811,36 @@ class _EntryFormState extends State<_EntryForm> {
             max: 50,
           ),
           field('description', bi('Asset name', 'اسم الأصل'), required: true),
+          if (widget.details) ...classification(),
           field('location', bi('Location', 'الموقع'), required: true, max: 120),
           field('units', bi('Units', 'عدد الوحدات'), required: true, max: 6),
-          field('category', bi('Category', 'الفئة')),
-          field('serial', bi('Serial number', 'الرقم المسلسل'), generate: true),
-          Text(
-            bi(
-              'Use the device serial if available, or generate an internal label for one asset.',
-              'اكتب الرقم الموجود على الجهاز أو ولّد رقمًا داخليًا لأصل واحد.',
+          if (!widget.details) field('category', bi('Category', 'الفئة')),
+          if (batchEligible) ...batchFields(),
+          if (!batch) ...[
+            field(
+              'serial',
+              bi('Serial number', 'الرقم المسلسل'),
+              generate: true,
             ),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          if ((values['serial'] ?? '').trim().isNotEmpty)
-            BarcodePreview(normalize('serial', values['serial']!)),
-          field('tag', bi('Asset tag', 'ملصق الأصل')),
-          field('manufacturer', bi('Manufacturer', 'الشركة المصنعة')),
-          field('model', bi('Model', 'الموديل')),
-          field('employee', bi('Custodian', 'صاحب العهدة')),
-          field('comments', bi('Notes', 'ملاحظات'), max: 160),
+            Text(
+              bi(
+                'Use the device serial if available, or generate an internal label for one asset.',
+                'اكتب الرقم الموجود على الجهاز أو ولّد رقمًا داخليًا لأصل واحد.',
+              ),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            if ((values['serial'] ?? '').trim().isNotEmpty)
+              BarcodePreview(normalize('serial', values['serial']!)),
+          ],
+          if (widget.details)
+            ...detailGroups()
+          else ...[
+            field('tag', bi('Asset tag', 'ملصق الأصل')),
+            field('manufacturer', bi('Manufacturer', 'الشركة المصنعة')),
+            field('model', bi('Model', 'الموديل')),
+            field('employee', bi('Custodian', 'صاحب العهدة')),
+            field('comments', bi('Notes', 'ملاحظات'), max: 160),
+          ],
         ]
       : [
           field(
@@ -713,7 +856,10 @@ class _EntryFormState extends State<_EntryForm> {
           field('barcode', bi('Barcode', 'الباركود'), generate: true, max: 80),
           if ((values['barcode'] ?? '').trim().isNotEmpty)
             BarcodePreview(labelValue(values, false)),
-          field('category', bi('Category', 'الفئة'), required: true, max: 70),
+          if (widget.details)
+            ...classification()
+          else
+            field('category', bi('Category', 'الفئة'), required: true, max: 70),
           choice('kind', bi('Ownership and use', 'الملكية والاستخدام'), {
             'stock': bi('Stock', 'مخزون'),
             'consumable': bi('Consumable', 'مستهلكات'),
@@ -761,9 +907,12 @@ class _EntryFormState extends State<_EntryForm> {
                 stage();
               },
             ),
+          if (widget.details) ...detailGroups(),
         ];
   @override
   Widget build(BuildContext context) {
+    labels.clear();
+    rules.clear();
     final controls = ready ? inputs() : <Widget>[];
     return PopScope(
       canPop: !busy,
@@ -808,6 +957,16 @@ class _EntryFormState extends State<_EntryForm> {
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: Text(
                                     bi('Draft restored', 'تم استرجاع المسودة'),
+                                  ),
+                                ),
+                              if (widget.row?['linked'] == true)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: Text(
+                                    bi(
+                                      'Linked to accounting. Price edits here do not change the book.',
+                                      'الأصل مرتبط بدفتر الحسابات. تصحيح سعر الشراء هنا لا يغير قيمة الدفتر.',
+                                    ),
                                   ),
                                 ),
                               for (final input in controls)

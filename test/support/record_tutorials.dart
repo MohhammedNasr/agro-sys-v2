@@ -577,7 +577,10 @@ Future<void> step(
   final initialRect = r;
   // The dialog keeps its header and Save button fixed over the scrolling form.
   if (id.startsWith('manager-') &&
-      value != null &&
+      (value != null ||
+          !look &&
+              find.byType(Dialog).evaluate().isNotEmpty &&
+              r.height < 150) &&
       (r.top < 150 || r.bottom > 630)) {
     await Scrollable.ensureVisible(item.evaluate().single, alignment: .45);
     await settle();
@@ -840,6 +843,7 @@ Future<void> showCatalogDemo({bool manager = false}) async {
     CatalogEntryPage(
       info: {
         'manager': manager,
+        'details': manager,
         'active': true,
         'registers': true,
         'warehouse': 'المخزن الرئيسي',
@@ -848,6 +852,9 @@ Future<void> showCatalogDemo({bool manager = false}) async {
       userId: 'training-demo',
       signOut: () {},
       request: (action, data) async {
+        if (action == 'choices') return {'rows': []};
+        if (action == 'option') return {'saved': true};
+        if (action == 'history') return {'rows': []};
         if (action == 'register') {
           final status = data['status'] ?? '';
           final search = data['search'] ?? '';
@@ -868,6 +875,7 @@ Future<void> showCatalogDemo({bool manager = false}) async {
           ..remove('id')
           ..remove('version')
           ..remove('key');
+        final purchases = p.remove('purchases');
         rows.removeWhere((r) => r['id'] == key);
         rows.insert(0, {
           'id': key,
@@ -875,6 +883,8 @@ Future<void> showCatalogDemo({bool manager = false}) async {
           'status': manager ? 'active' : 'pending',
           if (manager) 'editable': true,
           'payload': p,
+          'purchases': purchases ?? [],
+          'quantity': action == 'asset' ? int.parse(p['units']) : 0,
         });
         return {'saved': true};
       },
@@ -1041,6 +1051,74 @@ Future<void> _printPreview({required bool asset}) async {
 
 void managerLessons() {
   lesson(
+    'manager-cost',
+    'شراء صنف وتعديل سعر الوحدة',
+    'المخزون',
+    'تكلفة شراء سعر المورد الفاتورة سعر الوحدة سجل الأصناف تشغيلات',
+    () async {
+      await _managerDemo();
+      await click('سجل الأصناف', 'افتح السجل لتسجيل شراء على صنف موجود');
+      await key('edit-1', 'حدد الصنف واضغط تعديل');
+      await key('section-purchases', 'افتح المشتريات وسعر الوحدة');
+      await key('add-purchase', 'أضف سطر شراء مستقل لكل دفعة');
+      await type(
+        'المورد',
+        'النيل',
+        'اكتب اسم المورد أو ابحث في الأسماء المحفوظة',
+      );
+      await type('رقم الفاتورة', 'INV-27', 'اكتب رقم الفاتورة للرجوع إليها');
+      await type(
+        'تاريخ الشراء',
+        '2026-12-20',
+        'سجل تاريخ الشراء بالسنة ثم الشهر ثم اليوم',
+      );
+      await type('الكمية المشتراة', '250', 'أدخل كمية الدفعة بوحدة الصنف');
+      await type('سعر شراء الوحدة', '12.50', 'أدخل سعر القطعة وتأكد من العملة');
+      await step(
+        contains('3125.00'),
+        'راجع الإجمالي قبل الحفظ. سجّل الاستلام الفعلي من حركات المخزن',
+        look: true,
+      );
+      await click('حفظ التعديلات', 'احفظ بيانات الفاتورة');
+      await key('edit-1', 'لتصحيح السعر افتح نفس الصنف');
+      await key('section-purchases', 'استخدم السطر الموجود لنفس الفاتورة');
+      await type(
+        'سعر شراء الوحدة',
+        '12.75',
+        'صحح سعر الوحدة وراجع الإجمالي الجديد',
+      );
+      await click('حفظ التعديلات', 'احفظ التعديل من غير إضافة دفعة مكررة');
+    },
+    shell: false,
+  );
+  lesson(
+    'manager-specs',
+    'تصنيف الأصول والخامة والمقاسات والعهدة',
+    'المخزون',
+    'مكتب أثاث أصول قياسات خشب عهدة خصائص نوع تصنيف',
+    () async {
+      await _managerDemo();
+      await click('إضافة أصل', 'افتح إضافة أصل لتسجيل الأثاث الموجود');
+      await key('generate-number', 'ولّد كود الأصل');
+      await type('اسم الأصل', 'مكتب خشب', 'اكتب اسمًا واضحًا للأصل');
+      await type('الفئة', 'أثاث مكتبي', 'حدد الفئة الرئيسية');
+      await type('النوع', 'مكتب', 'حدد النوع لتظهر خصائصه');
+      await type('حالة الأصل', 'مستعمل', 'صف الحالة الفعلية');
+      await type('الموقع', 'المقر', 'حدد موقع المكتب');
+      await key('section-spec', 'افتح الخامة والمقاسات والمواصفات');
+      await type('الخامة', 'خشب', 'اختر الخامة من القائمة أو اكتبها');
+      await type('الشكل', 'مستطيل', 'حدد الشكل ثم راجع وحدة القياس');
+      await type('الطول', '160', 'أدخل الطول بالسنتيمتر');
+      await type('العرض', '80', 'أدخل العرض بنفس الوحدة');
+      await key('section-custody', 'افتح الموقع والعهدة');
+      await type('الغرفة', 'الإدارة 2', 'حدد الغرفة أو مكان الاستخدام');
+      await type('صاحب العهدة', 'موظف التدريب', 'اختر مستلم العهدة');
+      await click('حفظ', 'احفظ الأصل ويمكنك استكمال بيانات الشراء لاحقًا');
+    },
+    shell: false,
+  );
+
+  lesson(
     'manager-item',
     'إضافة صنف وتوليد الرمز والباركود',
     'المخزون',
@@ -1062,7 +1140,16 @@ void managerLessons() {
         'generate-barcode',
         'لو الصنف من غير باركود، ولّد له باركود من هنا',
       );
-      await type('الفئة', 'مستلزمات الري', 'اكتب الفئة التي ينتمي إليها الصنف');
+      await type(
+        'الفئة',
+        'مستلزمات الري',
+        'ابحث عن الفئة أو اكتب اسمًا جديدًا',
+      );
+      await key(
+        'remember-category',
+        'اضغط إضافة للقائمة لاستخدامها في المرات القادمة',
+      );
+      await type('النوع', 'محبس', 'اختر النوع أو اكتب نوعًا جديدًا');
       await type('الوحدة الأساسية', 'قطعة', 'حدّد وحدة العد، مثل قطعة أو متر');
       await type(
         'الوحدات بالعبوة',

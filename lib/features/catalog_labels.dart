@@ -425,6 +425,68 @@ Uint8List catalogCsv(Iterable<Data> rows, bool asset) {
       'expires': 'إلزام الصلاحية',
     },
     'category': 'الفئة',
+    'type': 'النوع',
+    'material': 'الخامة',
+    'shape': 'الشكل',
+    'length': 'الطول',
+    'width': 'العرض',
+    'height': 'الارتفاع',
+    'diameter': 'القطر',
+    'measure': 'وحدة القياس',
+    'brand': 'الماركة',
+    'color': 'اللون',
+    'manufacturer': 'المصنع',
+    'model': 'الموديل',
+    'alias': 'اسم آخر',
+    'thread': 'نوع السن',
+    'power': 'القدرة',
+    'ram': 'الذاكرة',
+    'processor': 'المعالج',
+    'storage': 'التخزين',
+    'upholstery': 'التنجيد',
+    if (asset) ...{
+      'building': 'المبنى',
+      'room': 'الغرفة',
+      'department': 'الإدارة',
+      'condition': 'الحالة الفعلية',
+      'serviceDate': 'بداية التشغيل',
+      'made': 'تاريخ الصنع',
+      'expiresOn': 'الصلاحية',
+      'warrantyMonths': 'مدة الضمان',
+      'warrantyEnd': 'انتهاء الضمان',
+    },
+    for (final r in rows)
+      for (final k in (r['payload'] as Map).keys)
+        if (k.toString().startsWith('extra:'))
+          k.toString(): k.toString().substring(6).replaceAll('|', ' '),
+  };
+  final purchaseFields = {
+    'supplier': 'المورد',
+    'invoice': 'الفاتورة',
+    'purchaseDate': 'تاريخ الشراء',
+    'price': 'سعر الوحدة',
+    'currency': 'العملة',
+    'quantity': 'كمية الشراء',
+    'orderRef': 'مرجع الشراء',
+    'received': 'الاستلام',
+    'bin': 'التخزين',
+    'lot': 'التشغيلة',
+    'made': 'تاريخ الإنتاج',
+    'expiryDate': 'تاريخ الصلاحية',
+  };
+  final maxLines = rows.fold<int>(
+    0,
+    (m, r) => math.max(m, (r['purchases'] as List? ?? []).length),
+  );
+  final extra = <String, String>{
+    if (!asset) ...{
+      'quantity': 'الرصيد',
+      'available': 'المتاح',
+      'reserved': 'المحجوز',
+      'expired': 'منتهي',
+      'expiring': 'قرب الانتهاء',
+    },
+    'missing': 'بيانات ناقصة',
   };
   String cell(Object? value) {
     var s = (value ?? '').toString();
@@ -435,8 +497,10 @@ Uint8List catalogCsv(Iterable<Data> rows, bool asset) {
   String line(Iterable<Object?> fields) => fields.map(cell).join(',');
   return utf8.encode(
     '\ufeff${[
-      line(['#', 'الحالة', ...fields.values, 'تاريخ التسجيل', 'آخر تحديث']),
-      for (final row in rows) line([row['id'], catalogStatus(row['status']), for (final k in fields.keys) row['payload'][k], row['submitted_at'], row['updated_at']]),
+      line(['#', 'الحالة', ...fields.values, ...extra.values, for (var i = 0; i < maxLines; i++)
+        for (final f in purchaseFields.values) '$f ${i + 1}', 'تاريخ التسجيل', 'آخر تحديث']),
+      for (final row in rows) line([row['id'], catalogStatus(row['status']), for (final k in fields.keys) row['payload'][k], for (final k in extra.keys) row[k], for (var i = 0; i < maxLines; i++)
+          for (final k in purchaseFields.keys) i < (row['purchases'] as List? ?? []).length ? row['purchases'][i][k] : '', row['submitted_at'], row['updated_at']]),
     ].join('\r\n')}\r\n',
   );
 }

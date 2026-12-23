@@ -8,11 +8,12 @@ class _CatalogRegister extends StatefulWidget {
   const _CatalogRegister({
     required this.asset,
     required this.manager,
+    required this.details,
     required this.request,
     required this.open,
     required this.back,
   });
-  final bool asset, manager;
+  final bool asset, manager, details;
   final CatalogRequest request;
   final Future<bool> Function(bool asset, {Data? row, Data? variant}) open;
   final VoidCallback back;
@@ -22,14 +23,16 @@ class _CatalogRegister extends StatefulWidget {
 
 Future<List<Data>> fetchCatalogExport(
   CatalogRequest request,
-  bool asset,
-) async {
+  bool asset, [
+  Data criteria = const {},
+]) async {
   final result = <Data>[];
   int? before;
   while (true) {
     final page = await request('register', {
       'kind': asset ? 'asset' : 'item',
       'limit': 200,
+      ...criteria,
       'before': ?before,
     });
     if (page == null || page['more'] is! bool) {
@@ -56,6 +59,10 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
   bool loading = true, exporting = false, more = false;
   String status = '', error = '';
   int revision = 0;
+  Map<String, String> filters = {};
+  int count = 0;
+  num total = 0;
+  void toggleExport(bool value) => setState(() => exporting = value);
   bool get asset => widget.asset;
   @override
   void initState() {
@@ -86,6 +93,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
         'status': status,
         'before': ?target.last,
         'limit': 25,
+        if (filters.isNotEmpty) 'filters': filters,
       });
       if (!mounted || seq != revision) return;
       final result = (data!['rows'] as List).cast<Data>();
@@ -95,6 +103,8 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
       }
       setState(() {
         rows = result;
+        count = data['count'] ?? result.length;
+        total = data['quantity'] ?? 0;
         more = data['more'] == true;
         cursors = target;
         loading = false;
@@ -110,11 +120,24 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
     }
   }
 
-  Future<void> export() async {
+  Future<void> export({bool filtered = false}) async {
     if (exporting) return;
     setState(() => exporting = true);
     try {
-      final all = await fetchCatalogExport(widget.request, asset);
+      final all = await fetchCatalogExport(
+        widget.request,
+        asset,
+        filtered ? criteria : {},
+      );
+      if (filtered && filters.isNotEmpty) {
+        for (final r in all) {
+          if (r['purchases'] is List) {
+            r['purchases'] = (r['purchases'] as List)
+                .where((l) => matchesPurchase(l, filters))
+                .toList();
+          }
+        }
+      }
       if (!mounted) return;
       if (all.isEmpty) {
         showFeedback(
@@ -151,6 +174,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
     if (!mounted) return;
     if (saved && row == null) {
       query.clear();
+      filters.clear();
       status = '';
     }
     await load(reset: saved && row == null);
@@ -183,6 +207,24 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
     final canEdit =
         row['editable'] as bool? ?? (state == 'pending' || state == 'rejected');
     final id = (p[asset ? 'number' : 'code'] ?? '').toString();
+    final gaps = <String>[
+      if ((p['category'] ?? '') == '') bi('Category', 'الفئة'),
+      if ((p['type'] ?? '') == '') bi('Type', 'النوع'),
+      if (asset && (p['condition'] ?? '') == '') bi('Condition', 'الحالة'),
+      if (widget.manager) ...[
+        if ((row['purchases'] as List? ?? []).isEmpty)
+          bi('Purchase', 'الشراء')
+        else
+          for (final e in {
+            'supplier': 'المورد',
+            'invoice': 'الفاتورة',
+            'purchaseDate': 'التاريخ',
+            'price': 'السعر',
+          }.entries)
+            if ((row['purchases'] as List).any((l) => (l[e.key] ?? '') == ''))
+              e.value,
+      ],
+    ];
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -197,6 +239,36 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
           ].whereType<String>().join(' · '),
           style: const TextStyle(color: mutedInk),
         ),
+        if (widget.details) ...[
+          Text(
+            [
+              p['type'],
+              p['material'],
+              p['room'],
+              p['employee'],
+              if (row['quantity'] != null)
+                '${row['quantity']} ${asset ? 'وحدة' : p['uom']}',
+              if (row['missing'] == true)
+                bi('Missing ', 'ناقص ') + gaps.join('، '),
+            ].whereType<String>().where((v) => v.isNotEmpty).join(' · '),
+            style: const TextStyle(color: financeOliveDark),
+          ),
+          if (!asset && row['available'] != null)
+            Text(
+              "متاح ${row['available']} · محجوز ${row['reserved']} · منتهي ${row['expired']} · قرب الانتهاء ${row['expiring']}",
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          if (widget.manager && (row['purchases'] as List? ?? []).isNotEmpty)
+            Text(
+              [
+                for (final l in row['purchases'])
+                  if (matchesPurchase(l, filters))
+                    "${l['supplier'] ?? '—'} · ${l['price'] ?? '—'} ${l['currency']} × ${l['quantity']}",
+              ].join('  /  '),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+        ],
       ],
     );
     final barcode = Text(
@@ -209,6 +281,12 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
       runSpacing: 7,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
+        if (widget.details && widget.manager)
+          IconButton(
+            onPressed: () => recordTools(row),
+            tooltip: bi('Documents and history', 'المرفقات وسجل التعديلات'),
+            icon: const Icon(Icons.folder_open_outlined),
+          ),
         if (canEdit)
           OutlinedButton.icon(
             key: ValueKey('edit-${row['id']}'),
@@ -366,6 +444,32 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                             onSubmitted: (_) => load(reset: true),
                           ),
                         ),
+                        if (widget.details) ...[
+                          OutlinedButton.icon(
+                            key: const ValueKey('catalog-filter'),
+                            onPressed: filterDialog,
+                            icon: const Icon(Icons.filter_list),
+                            label: Text(
+                              filters.isEmpty
+                                  ? bi('Filters', 'تصفية')
+                                  : bi('Filters applied', 'فلاتر مفعلة'),
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: exporting || loading ? null : breakdown,
+                            icon: const Icon(Icons.summarize_outlined),
+                            label: Text(bi('Summary', 'ملخص النتائج')),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: exporting || loading
+                                ? null
+                                : () => export(filtered: true),
+                            icon: const Icon(Icons.download_outlined),
+                            label: Text(
+                              bi('Export results CSV', 'تصدير النتائج CSV'),
+                            ),
+                          ),
+                        ],
                         if (!widget.manager)
                           SizedBox(
                             width: 210,
@@ -399,6 +503,13 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                           ),
                       ],
                     ),
+                    if (widget.details) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        '${bi('Records', 'عدد السجلات')}  $count${asset ? '     ${bi('Units', 'إجمالي الوحدات')}  $total' : ''}',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     SizedBox(
                       height: 3,

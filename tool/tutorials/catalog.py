@@ -2,7 +2,7 @@
 import os, re, json, shutil, subprocess
 from pathlib import Path
 dest=Path(os.getenv('TUTORIAL_DIR','.local/tutorials'))
-order='login finder ask company employees permissions contracts project workers caravans devices attendance open-contract pivot bulk date inspection foe coico followup reports matrix finance periods warehouse inventory entry-item entry-asset entry-register entry-serial entry-labels manager-item manager-asset manager-edit manager-print manager-csv purchase journal customer supplier bank asset'.split()
+order='login finder ask company employees permissions contracts project workers caravans devices attendance open-contract pivot bulk date inspection foe coico followup reports matrix finance periods warehouse inventory entry-item entry-asset entry-register entry-serial entry-labels manager-item manager-asset manager-edit manager-print manager-csv manager-cost manager-specs purchase journal customer supplier bank asset'.split()
 mapping=json.loads((dest/'production'/'unlisted.json').read_text())
 assert len(set(mapping.values()))==len(mapping)
 records=[]

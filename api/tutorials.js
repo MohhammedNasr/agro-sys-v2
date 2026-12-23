@@ -40,7 +40,7 @@ module.exports = async function tutorials(req, res) {
     const items = JSON.parse(process.env.AGRO_TUTORIALS || 'null');
     if (!Array.isArray(items)) return res.status(503).end();
     const allowed = manager
-      ? ['manager-item','manager-asset','manager-edit','manager-print','manager-csv']
+      ? ['manager-item','manager-asset','manager-edit','manager-print','manager-csv','manager-cost','manager-specs']
       : ['entry-item','entry-asset','entry-labels','entry-register','entry-serial'];
     const visible = member?.id ? items : items.filter(({slug}) => allowed.includes(slug));
     return res.status(200).json(visible);

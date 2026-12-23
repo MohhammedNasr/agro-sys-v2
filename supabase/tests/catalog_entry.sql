@@ -31,7 +31,7 @@ begin
   assert not exists(select from public.companies);
   assert not exists(select from public.employees);
   assert not exists(select from public.contracts);
-  assert public.catalog_entry('context')='{"name":"Tester","warehouse":"Main store","active":true,"registers":true}'::jsonb;
+  assert public.catalog_entry('context')='{"name":"Tester","warehouse":"Main store","active":true,"registers":true,"details":true}'::jsonb;
   foreach action in array array['list','edit','delete','inv_approve','inv_load','op_post','accept','inv_issue'] loop
     begin
       perform public.catalog_entry(action);
@@ -187,12 +187,21 @@ begin
    raise exception 'direct ledger post'; exception when raise_exception then assert sqlerrm='access_denied'; end;
 end $movement$;
 reset role;
+set local role authenticated;
+\ir catalog_details.sql
 update agronova_private.catalog_access set inventory_manager=false where user_id=auth.uid();
 set local role authenticated;
 do $$ declare r jsonb;
 begin
  r:=public.catalog_entry('register','{"kind":"asset","search":"CAB1"}')#>'{rows,0}';
  assert (r->>'editable')::boolean=false;
+ assert public.catalog_entry('register','{"kind":"asset","search":"482.34"}')->>'count'='0';
+ assert public.catalog_entry('register','{"kind":"asset","search":"WOOD-3"}')#>'{rows,0,purchases}'='[]';
+ assert public.catalog_entry('choices','{"kind":"asset"}')::text not like '%Vendor91%';
+ begin perform public.catalog_entry('asset',jsonb_build_object('key',gen_random_uuid(),'purchases','[]'::jsonb));
+   raise exception 'cost permission';exception when insufficient_privilege then null;end;
+ begin perform public.catalog_entry('document',jsonb_build_object('id',current_setting('agronova.test_id'),'category','invoice'));
+   raise exception 'document permission';exception when insufficient_privilege then null;end;
  begin perform public.catalog_entry('asset',(r->'payload')||jsonb_build_object('key',gen_random_uuid(),'id',r->'id','version',r->'version'));
    raise exception 'revoked manager allowed to edit'; exception when raise_exception then assert sqlerrm='stale'; end;
  begin perform public.catalog_entry('inv_load'); raise exception 'retained warehouse role'; exception when insufficient_privilege then null; end;
