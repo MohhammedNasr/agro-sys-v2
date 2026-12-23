@@ -1,10 +1,18 @@
 part of 'finance.dart';
 
+String _lotLabel(Data row) => [
+  _binLabel(row['bin']),
+  if ((row['lot'] ?? '') != '') row['lot'],
+  row['bucket'] == 'hold' ? row['qty'] : row['available'],
+  if (row['expiry'] != null) row['expiry'],
+].join(' · ');
+
 class _StockDialog extends StatefulWidget {
   const _StockDialog({
     super.key,
     required this.owner,
     required this.action,
+    required this.support,
     this.row,
     this.product,
     this.position,
@@ -12,6 +20,7 @@ class _StockDialog extends StatefulWidget {
   });
   final _InventoryState owner;
   final String action;
+  final Data support;
   final Data? row, product, position;
   final List<Data>? batch;
   @override
@@ -25,7 +34,16 @@ class _StockDialogState extends State<_StockDialog>
   Data get row => widget.row ?? {};
   Data get store =>
       ['bin', 'access', 'state'].contains(a) ? row : page.warehouse ?? {};
-  Data? get product => page.find('items', x['item']);
+  Data? get product =>
+      _rows(
+        widget.support,
+        'items',
+      ).where((r) => r['id'] == x['item']).firstOrNull ??
+      (widget.product?['id'] == x['item'] ? widget.product : null) ??
+      page.find('items', x['item']);
+  List<Data> get formPositions =>
+      page.paged ? _rows(widget.support, 'positions') : page.positions;
+  final selectedRefs = <String, Data>{};
   bool get owned => ['stock', 'consumable'].contains(product?['kind']);
   final form = GlobalKey<FormState>();
   final Data x = {};
@@ -278,7 +296,7 @@ class _StockDialogState extends State<_StockDialog>
             },
       )
       .toList();
-  List<Data> get lots => page.positions
+  List<Data> get lots => formPositions
       .where(
         (l) =>
             l['item'] == x['item'] &&
@@ -289,18 +307,21 @@ class _StockDialogState extends State<_StockDialog>
             (a != 'supplier_return' || l['lot'] == row['lot']),
       )
       .toList();
-  List<Data> get orders => page.purchases
-      .where((r) => r['kind'] == 'order' && r['item'] == x['item'])
-      .toList();
-  List<Data> get destinations => page
-      .rows('destinations')
-      .where(
-        (v) =>
-            v['id'] != store['id'] &&
-            v['entity'] == store['entity'] &&
-            (v['items'] as List? ?? []).contains(x['item']),
-      )
-      .toList();
+  List<Data> get orders =>
+      (page.paged ? _rows(widget.support, 'purchases') : page.purchases)
+          .where((r) => r['kind'] == 'order' && r['item'] == x['item'])
+          .toList();
+  List<Data> get destinations =>
+      (page.paged
+              ? _rows(widget.support, 'destinations')
+              : page.rows('destinations'))
+          .where(
+            (v) =>
+                v['id'] != store['id'] &&
+                v['entity'] == store['entity'] &&
+                (v['items'] as List? ?? []).contains(x['item']),
+          )
+          .toList();
 
   @override
   void initState() {
@@ -372,7 +393,7 @@ class _StockDialogState extends State<_StockDialog>
         final l = page.links.firstWhere((l) => l['item'] == x['item']);
         for (final key in ['minimum', 'maximum']) x[key] = l[key].toString();
       } else if (!['activate', 'reject_item', 'enable'].contains(a)) {
-        if (x['item'] == null && options.length == 1)
+        if (!page.paged && x['item'] == null && options.length == 1)
           x['item'] = options.first['id'];
         x.addAll({
           'day': today,
@@ -398,14 +419,28 @@ class _StockDialogState extends State<_StockDialog>
   }
 
   void resetPosition() {
+    selectedRefs.remove('position');
     x.remove('lot');
     x.remove('expiry');
     x.remove('position');
     x['bin'] = a == 'delivery' ? row['target'] : 'MAIN';
     if (useBin && lots.isNotEmpty) {
-      final selected = lots.contains(widget.position)
-          ? widget.position!
-          : lots.first;
+      final selected =
+          lots
+              .where(
+                (l) =>
+                    widget.position != null &&
+                    [
+                      'item',
+                      'store',
+                      'lot',
+                      'bin',
+                      'bucket',
+                      'expiry',
+                    ].every((k) => l[k] == widget.position![k]),
+              )
+              .firstOrNull ??
+          lots.first;
       selectLot(selected);
       x['position'] = lots.indexOf(selected);
     }
@@ -434,7 +469,9 @@ class _StockDialogState extends State<_StockDialog>
           x.remove(k);
         resetPosition();
       }
-      if (key == 'position' && value != null) selectLot(lots[value]);
+      if (key == 'position' && value != null) {
+        selectLot(selectedRefs[key] ?? lots[value]);
+      }
       if (key == 'direction') {
         resetPosition();
         if (value == 'in') {
@@ -520,6 +557,98 @@ class _StockDialogState extends State<_StockDialog>
     Map<dynamic, String> choices, {
     bool optional = false,
   }) {
+    if (page.paged &&
+        const {
+          'employee',
+          'supplier',
+          'task',
+          'repair',
+          'device',
+          'dest',
+          'position',
+          'order',
+          'book',
+        }.contains(key)) {
+      return FormField<dynamic>(
+        key: _fieldKey((key, x[key], x['task']), title),
+        initialValue: x[key],
+        validator: (v) =>
+            !optional && v == null ? bi('Choose an option', 'اختر قيمة') : null,
+        builder: (state) {
+          final chosen =
+              selectedRefs[key]?['label'] ??
+              choices[x[key]] ??
+              (key == 'supplier' ? row['supplier'] : null);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OutlinedButton.icon(
+                icon: const Icon(Icons.search),
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final picked = await page.pickRemote(
+                          title,
+                          key,
+                          at: store['id'],
+                          args: {
+                            if (key == 'device') 'task': x['task'],
+                            if (const [
+                              'dest',
+                              'order',
+                              'position',
+                            ].contains(key))
+                              'item': x['item'],
+                            if (key == 'position') ...{
+                              'bucket':
+                                  a == 'release' ||
+                                      a == 'supplier_return' &&
+                                          x['hold'] == true
+                                  ? 'hold'
+                                  : 'free',
+                              if (a == 'supplier_return')
+                                'originalLot': row['lot'] ?? '',
+                            },
+                            if (key == 'supplier' && a != 'pr')
+                              'supplier': ?row['supplierId'],
+                          },
+                        );
+                        if (!mounted || picked == null) return;
+                        selectedRefs[key] = key == 'position'
+                            ? {...picked, 'label': _lotLabel(picked)}
+                            : picked;
+                        if (key == 'task') selectedRefs.remove('device');
+                        change(
+                          key,
+                          key == 'position'
+                              ? 0
+                              : const ['repair', 'order', 'dest'].contains(key)
+                              ? int.parse(picked['id'])
+                              : picked['id'],
+                        );
+                      },
+                label: Text(
+                  '$title${optional ? "" : " *"}  ${chosen ?? bi("Select", "اختر")}',
+                ),
+              ),
+              if (optional && x[key] != null)
+                TextButton(
+                  onPressed: () {
+                    selectedRefs.remove(key);
+                    change(key, null);
+                  },
+                  child: Text(bi('Clear', 'مسح الاختيار')),
+                ),
+              if (state.hasError)
+                Text(
+                  state.errorText!,
+                  style: const TextStyle(color: _financeError),
+                ),
+            ],
+          );
+        },
+      );
+    }
     final current = choices.containsKey(x[key]) ? x[key] : null;
     return DropdownButtonFormField<dynamic>(
       key: _fieldKey((key, current, x['item']), title),
@@ -712,7 +841,11 @@ class _StockDialogState extends State<_StockDialog>
             'customer',
           ]),
           choice('uom', bi('Base unit', 'وحدة الصرف'), 16),
-          field('pack', bi('Units per pack', 'عدد الوحدات في العبوة'), number: true),
+          field(
+            'pack',
+            bi('Units per pack', 'عدد الوحدات في العبوة'),
+            number: true,
+          ),
           choose('tracking', bi('Tracking', 'التتبع'), [
             'none',
             'lot',
@@ -763,7 +896,9 @@ class _StockDialogState extends State<_StockDialog>
       case 'enable':
       case 'link':
         return [
-          if (a == 'enable')
+          if (a == 'enable' && page.paged)
+            Text(page.caption(product!))
+          else if (a == 'enable')
             pick('item', bi('Company item', 'صنف الشركة'), {
               for (final i in page.rows('items'))
                 if (i['entity'] == store['entity'] &&
@@ -794,7 +929,11 @@ class _StockDialogState extends State<_StockDialog>
         ];
       case 'match':
         final sites =
-            page.find('suppliers', x['supplier'])?['sites'] as List? ?? [];
+            (selectedRefs['supplier']?['sites'] ??
+                    row['supplierSites'] ??
+                    page.find('suppliers', x['supplier'])?['sites'])
+                as List? ??
+            [];
         return [
           if (row['price'] != null)
             Text(
@@ -866,10 +1005,14 @@ class _StockDialogState extends State<_StockDialog>
                 'stock',
                 'consumable',
               ].contains(page.find('items', row['item'])?['kind']) &&
-              page.find('docs', row['original'])?['kind'] != 'project')
+              (row['originalKind'] ??
+                      page.find('docs', row['original'])?['kind']) !=
+                  'project')
             finalCheck,
           if (['project', 'capitalize'].contains(row['kind']) ||
-              page.find('docs', row['original'])?['kind'] == 'project')
+              (row['originalKind'] ??
+                      page.find('docs', row['original'])?['kind']) ==
+                  'project')
             Text(bi('This creates a final journal.', 'ينشئ قيداً نهائياً.')),
         ];
       case 'cancel':
@@ -924,7 +1067,9 @@ class _StockDialogState extends State<_StockDialog>
               for (final r in widget.batch!)
                 [
                   Text(r['ref']),
-                  Text(page.sku(r['item'])),
+                  Text(
+                    widget.support['codes']?[r['item']] ?? page.sku(r['item']),
+                  ),
                   Text(r['qty']),
                   Text(page.fmt(r['amount'])),
                   Text(r['existingGL'] ? '✓' : r['offset']?.join('-') ?? '—'),
@@ -945,9 +1090,11 @@ class _StockDialogState extends State<_StockDialog>
       return Text(
         '${bi("Requested units", "الوحدات المطلوبة")} · ${_displayQty(units)} $uom',
       );
-    final free = page.positions
-        .where((p) => p['item'] == current['id'])
-        .fold<num>(0, (sum, p) => sum + _qty(p['available']));
+    final free = page.paged
+        ? _qty(widget.support['available'])
+        : formPositions
+              .where((p) => p['item'] == current['id'])
+              .fold<num>(0, (sum, p) => sum + _qty(p['available']));
     final delta = switch (a) {
       'move' || 'loss' => 0,
       'supplier_return' when x['hold'] == true => 0,
@@ -987,9 +1134,9 @@ class _StockDialogState extends State<_StockDialog>
   List<Widget> movement() {
     final current = product;
     final task = x['task'];
-    final selected = destinations
-        .where((v) => v['id'] == x['dest'])
-        .firstOrNull;
+    final selected = page.paged
+        ? selectedRefs['dest']
+        : destinations.where((v) => v['id'] == x['dest']).firstOrNull;
     final dev = page.rows('devices').where((v) => v['task'] == task);
     final tracked = current != null && current['tracking'] != 'none';
     final capture =
@@ -998,7 +1145,11 @@ class _StockDialogState extends State<_StockDialog>
         a == 'count' && lots.isEmpty;
     final role = page.admin;
     return [
-      if (!fromOriginal && widget.position == null && row['kind'] != 'order')
+      if (page.paged && current != null)
+        RecordValue(label: bi('Item', 'الصنف'), value: page.caption(current))
+      else if (!fromOriginal &&
+          widget.position == null &&
+          row['kind'] != 'order')
         pick('item', bi('Item', 'الصنف'), {
           for (final i in options) i['id']: page.caption(i),
         }),
@@ -1044,9 +1195,13 @@ class _StockDialogState extends State<_StockDialog>
           }),
           if (selected != null)
             pick('target', bi('Destination bin', 'الموقع المستلم'), {
-              for (final k in selected['bins']) k: _binLabel(k),
+              for (final k
+                  in (page.paged ? selected['sites'] : selected['bins']))
+                k: _binLabel(k),
             }),
-          if (destinations.isEmpty)
+          if (page.paged
+              ? widget.support['hasDestination'] != true
+              : destinations.isEmpty)
             Text(_stockError(const PostgrestException(message: 'inv_dest'))),
         ],
         if (a == 'receive' && owned) ...[
@@ -1080,7 +1235,7 @@ class _StockDialogState extends State<_StockDialog>
             for (final t in page.rows('tasks'))
               if (t['unit'] == store['unit']) t['id']: t['label'],
           }),
-          if (dev.isNotEmpty)
+          if (dev.isNotEmpty || page.paged && task != null)
             pick('device', bi('Device', 'الجهاز'), {
               for (final v in dev) v['id']: v['label'],
             }, optional: true),
@@ -1096,7 +1251,10 @@ class _StockDialogState extends State<_StockDialog>
         ],
         if (a == 'capitalize')
           pick('book', bi('Corporate book', 'دفتر الأصول'), {
-            for (final r in page.rows('books'))
+            for (final r
+                in page.paged
+                    ? _rows(widget.support, 'books')
+                    : page.rows('books'))
               if (r['unit'] == store['unit']) r['code']: r['code'],
           }),
         if (['pr', 'receive'].contains(a) &&

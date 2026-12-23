@@ -1,3 +1,4 @@
+import '../core/paging.dart';
 import 'installations.dart';
 import 'installation_documents.dart';
 import 'installation_reports.dart';
@@ -18,7 +19,7 @@ import '../l10n/l10n.dart';
 
 const _gutter = 20.0;
 const _tableBreakpoint = 760.0;
-const _pageSize = 30;
+const _pageSize = registerPageSize;
 
 String _date(BuildContext context, DateTime value) =>
     DateFormat.yMMMMd(Localizations.localeOf(context).toString()).format(value);

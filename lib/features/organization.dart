@@ -1,3 +1,4 @@
+import '../core/paging.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -136,7 +137,7 @@ class _EmployeesPageState extends State<EmployeesPage>
   @override
   void refreshOnReturn() => _workspaceChanged();
 
-  static const _pageSize = 30;
+  static const _pageSize = registerPageSize;
 
   final _search = TextEditingController();
   final _searchFocus = FocusNode();

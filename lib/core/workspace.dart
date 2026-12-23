@@ -1,3 +1,4 @@
+import 'paging.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -181,7 +182,7 @@ class WorkspaceRepository {
     DateTime? createdFrom,
     DateTime? createdTo,
     int page = 0,
-    int pageSize = 30,
+    int pageSize = registerPageSize,
   }) => _page(
     'search_employees',
     {
@@ -217,7 +218,7 @@ class WorkspaceRepository {
     ContractSort sort = ContractSort.reference,
     bool ascending = false,
     int page = 0,
-    int pageSize = 30,
+    int pageSize = registerPageSize,
   }) async => ContractRegisterPage.fromRow(
     await client.rpc<RowData>(
       'list_contract_register',
@@ -279,7 +280,7 @@ class WorkspaceRepository {
     DateTime? from,
     DateTime? to,
     int page = 0,
-    int pageSize = 30,
+    int pageSize = registerPageSize,
   }) => _page(
     'search_contract_goals',
     _entryQuery(companyId, id, query, from, to),
@@ -295,7 +296,7 @@ class WorkspaceRepository {
     DateTime? from,
     DateTime? to,
     int page = 0,
-    int pageSize = 30,
+    int pageSize = registerPageSize,
   }) => _page(
     'search_contract_history',
     _entryQuery(companyId, id, query, from, to),
@@ -542,7 +543,7 @@ class WorkspaceController extends ChangeNotifier {
     ContractSort sort = ContractSort.reference,
     bool ascending = false,
     int page = 0,
-    int pageSize = 30,
+    int pageSize = registerPageSize,
   }) => repository.loadContractPage(
     company.id,
     query: query,
@@ -577,7 +578,7 @@ class WorkspaceController extends ChangeNotifier {
     DateTime? createdFrom,
     DateTime? createdTo,
     int page = 0,
-    int pageSize = 30,
+    int pageSize = registerPageSize,
   }) => repository.loadEmployeePage(
     company.id,
     query: query,
@@ -596,7 +597,7 @@ class WorkspaceController extends ChangeNotifier {
     DateTime? from,
     DateTime? to,
     int page = 0,
-    int pageSize = 30,
+    int pageSize = registerPageSize,
   }) => repository.loadContractGoalsPage(
     company.id,
     id,
@@ -612,7 +613,7 @@ class WorkspaceController extends ChangeNotifier {
     DateTime? from,
     DateTime? to,
     int page = 0,
-    int pageSize = 30,
+    int pageSize = registerPageSize,
   }) => repository.loadContractHistoryPage(
     company.id,
     id,

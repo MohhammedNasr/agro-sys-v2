@@ -32,8 +32,9 @@ Future<List<Data>> fetchCatalogExport(
   while (true) {
     final page = await request('register', {
       'kind': asset ? 'asset' : 'item',
-      'limit': 200,
       ...criteria,
+      'paged': true,
+      'limit': registerPageSize,
       'before': ?before,
     });
     if (page == null || page['more'] is! bool) {
@@ -93,19 +94,20 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
         'search': query.text.trim(),
         'status': status,
         'before': ?target.last,
-        'limit': 25,
+        'paged': true,
+        'limit': registerPageSize,
         if (filters.isNotEmpty) 'filters': filters,
       });
       if (!mounted || seq != revision) return;
       final result = (data!['rows'] as List).cast<Data>();
       if (result.isEmpty && target.length > 1) {
-        await load(pages: target.sublist(0, target.length - 1));
+        await load(reset: true);
         return;
       }
       setState(() {
         rows = result;
-        count = data['count'] ?? result.length;
-        total = data['quantity'] ?? 0;
+        count = data['count'] ?? (target.length == 1 ? result.length : count);
+        total = data['quantity'] ?? (target.length == 1 ? 0 : total);
         more = data['more'] == true;
         cursors = target;
         loading = false;
@@ -178,7 +180,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
       filters.clear();
       status = '';
     }
-    await load(reset: saved && row == null);
+    if (saved) await load(reset: true);
   }
 
   Widget badge(String state) {
@@ -450,6 +452,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                             ),
                             onChanged: (s) {
                               revision++;
+                              setState(() => loading = true);
                               debounce?.cancel();
                               debounce = Timer(
                                 const Duration(milliseconds: 280),
@@ -587,42 +590,24 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                           ),
                         ),
                       for (final row in rows) record(row, wide),
-                      if (cursors.length > 1 || more)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              IconButton(
-                                tooltip: bi('Previous', 'السابق'),
-                                onPressed: loading || cursors.length == 1
-                                    ? null
-                                    : () => load(
-                                        pages: cursors.sublist(
-                                          0,
-                                          cursors.length - 1,
-                                        ),
-                                      ),
-                                icon: const Icon(Icons.arrow_back),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                child: Text('${cursors.length}'),
-                              ),
-                              IconButton(
-                                tooltip: bi('Next', 'التالي'),
-                                onPressed: loading || !more || rows.isEmpty
-                                    ? null
-                                    : () => load(
-                                        pages: [...cursors, rows.last['id']],
-                                      ),
-                                icon: const Icon(Icons.arrow_forward),
-                              ),
-                            ],
+                      Center(
+                        child: WorkspacePager(
+                          page: cursors.length - 1,
+                          totalPages:
+                              count > 0 &&
+                                  count >
+                                      (cursors.length - 1) * registerPageSize
+                              ? (count / registerPageSize).ceil()
+                              : null,
+                          enabled: !loading,
+                          hasNext: more && rows.isNotEmpty,
+                          onChanged: (page) => load(
+                            pages: page < cursors.length
+                                ? cursors.sublist(0, page + 1)
+                                : [...cursors, rows.last['id']],
                           ),
                         ),
+                      ),
                     ],
                   ],
                 );

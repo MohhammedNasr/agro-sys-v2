@@ -97,14 +97,56 @@ class _ChoicePopupState extends State<_ChoicePopup> {
   final portal = OverlayPortalController();
   final scroll = ScrollController();
   int highlighted = -1;
+  Timer? _timer;
+  int _revision = 0;
+  String? _requested;
+  void _search() {
+    final query = editor.fields[id]!.text.trim();
+    final scope = editor.choiceScope(id);
+    final key = jsonEncode([query, scope]);
+    if (key == _requested) return;
+    _requested = key;
+    final revision = ++_revision;
+    _timer?.cancel();
+    _timer = Timer(Duration(milliseconds: query.isEmpty ? 80 : 250), () async {
+      final field = id.startsWith('buy.') ? id.split('.').last : id;
+      try {
+        final result = await editor.widget.request('choices', {
+          'kind': editor.scopeKind,
+          'field': field,
+          'scope': scope,
+          'search': query,
+          'limit': registerPageSize,
+        });
+        if (!mounted || revision != _revision || !portal.isShowing) return;
+        final rows = (result?['rows'] as List? ?? const []).cast<Data>();
+        setState(() {
+          highlighted = -1;
+          editor.suggestions = [
+            for (final entry in editor.suggestions)
+              if (entry['field'] != field) entry,
+            for (final entry in rows)
+              if (entry['field'] == field) entry,
+          ];
+        });
+      } catch (_) {
+        // Always allow manual entry and the built-in choices when offline.
+        if (mounted && revision == _revision) _requested = null;
+      }
+    });
+  }
+
   _EntryFormState get editor => widget.editor;
   String get id => widget.id;
   FocusNode get focus => editor.focusNodes[id]!;
   String get typed => editor.value(id);
   List<String> get matches {
     final list = editor.choices(id), term = _norm(typed);
-    if (term.isEmpty || list.any((s) => _norm(s) == term)) return list;
-    return list.where((s) => _norm(s).contains(term)).toList();
+    if (term.isEmpty) return list.take(registerPageSize).toList();
+    return list
+        .where((s) => _norm(s).contains(term))
+        .take(registerPageSize)
+        .toList();
   }
 
   bool get canAdd =>
@@ -133,18 +175,23 @@ class _ChoicePopupState extends State<_ChoicePopup> {
   }
 
   void open() {
+    _search();
     highlighted = -1;
     if (scroll.hasClients) scroll.jumpTo(0);
     portal.show();
   }
 
   void hide() {
+    _timer?.cancel();
+    _requested = null;
+    ++_revision;
     if (portal.isShowing) portal.hide();
     highlighted = -1;
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     focus.removeListener(focusChange);
     editor.fields[id]?.removeListener(textChange);
     scroll.dispose();

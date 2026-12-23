@@ -572,7 +572,8 @@ void main() {
       await tester.tap(next);
       await tester.pumpAndSettle();
       expect(controller.requests.last.page, 1);
-      expect(find.text('Worker 30'), findsOneWidget);
+      expect(find.text('Worker 20'), findsOneWidget);
+      expect(find.text('Worker 19'), findsNothing);
       expect(find.text('Worker 0'), findsNothing);
     },
   );

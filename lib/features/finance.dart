@@ -1,3 +1,5 @@
+import 'dart:async' show Timer;
+import '../core/paging.dart';
 import 'dart:convert' show jsonEncode, base64Encode, base64Decode;
 import '../core/repairs.dart';
 import 'dart:math' as math;
@@ -34,6 +36,7 @@ part 'finance_ar_invoice.dart';
 part 'finance_home.dart';
 part 'finance_paths.dart';
 part 'inventory.dart';
+part 'inventory_paging.dart';
 part 'inventory_choices.dart';
 part 'inventory_forms.dart';
 part 'finance_app_finder.dart';

@@ -1,3 +1,4 @@
+import '../core/paging.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -833,7 +834,7 @@ class _ReportPoints extends StatefulWidget {
 }
 
 class _ReportPointsState extends State<_ReportPoints> {
-  static const _pageSize = 25;
+  static const _pageSize = registerPageSize;
   int _page = 0;
   late Future<_Json> _result = _load();
 

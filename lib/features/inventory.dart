@@ -291,6 +291,100 @@ class _InventoryState extends State<_Inventory>
   String get status => _notice?.call() ?? '';
   final query = TextEditingController();
   Data data = {};
+  final scroll = ScrollController();
+  List<Object?> cursors = [null];
+  int revision = 0;
+  Timer? debounce;
+  String? requestedView;
+  bool get paged => data['paged'] == true;
+  String get view => widget.registerOpen
+      ? 'catalog'
+      : area == _StockArea.mine
+      ? tab
+      : area.name;
+  Future<Data> fetch(Data params) async =>
+      await host.widget.request('inv_load', {
+            'limit': registerPageSize,
+            ...params,
+          })
+          as Data;
+
+  Future<Data?> pickRemote(
+    String title,
+    String action, {
+    Data args = const {},
+    int? at,
+  }) {
+    final stores = action == 'stores';
+    final ref = const {
+      'employee',
+      'task',
+      'repair',
+      'device',
+      'supplier',
+      'dest',
+      'book',
+      'order',
+    }.contains(action);
+    final position = action == 'position';
+    return showWorkspaceDialog<Data>(
+      context: context,
+      useRootNavigator: false,
+      builder: (_) => _InventoryPicker(
+        fetch: fetch,
+        title: title,
+        request: stores
+            ? {'view': 'stores', 'picker': true}
+            : {
+                'view': position ? 'positions' : 'lookup',
+                if (position) 'picker': true,
+                'store': at ?? store,
+                'action': action,
+                ...args,
+              },
+        field: position
+            ? 'positions'
+            : stores
+            ? 'stores'
+            : ref
+            ? 'options'
+            : 'items',
+        label: (r) => position
+            ? _lotLabel(r)
+            : stores
+            ? '${r["code"]} · ${r["name"]}'
+            : ref
+            ? r['label']
+            : caption(r),
+      ),
+    );
+  }
+
+  void searchChanged(String value) {
+    debounce?.cancel();
+    if (!paged) {
+      setState(() {});
+      return;
+    }
+    ++revision;
+    setState(() => busy = true);
+    debounce = Timer(
+      const Duration(milliseconds: 300),
+      () => refresh(reset: true),
+    );
+  }
+
+  void filterBy(String value) {
+    setState(() => filter = value);
+    if (paged) refresh(reset: true);
+  }
+
+  Future<void> switchStore() async {
+    final choice = await pickRemote(bi('Warehouse', 'المخزن'), 'stores');
+    if (mounted && choice != null && choice['id'] != store)
+      navigate(area, view: tab, at: choice['id']);
+  }
+
   bool get manager => host.widget.inventoryOnly;
   bool get admin => data['admin'] == true;
   List<Data> rows(String key) => _rows(data, key);
@@ -329,6 +423,7 @@ class _InventoryState extends State<_Inventory>
 
   String caption(Data i) => '${i['code']} · ${displayName(i)}';
   bool hits(Iterable values) =>
+      paged ||
       query.text.trim().isEmpty ||
       values.join(' ').toLowerCase().contains(query.text.trim().toLowerCase());
   List<Data> get positions =>
@@ -339,43 +434,52 @@ class _InventoryState extends State<_Inventory>
   List<Data> get purchases =>
       rows('purchases').where((p) => p['store'] == store).toList();
   bool linked(Data d) => item == null || item == d['item'];
-  List<Data> get results => items
-      .where(
-        (i) => hits([
-          i['code'],
-          i['name'],
-          i['arabic'],
-          i['color'],
-          i['specification'],
-          i['category'],
-          i['uom'],
-          i['barcode'],
-          for (final p in positions.where((p) => p['item'] == i['id'])) ...[
-            p['lot'],
-            _binLabel(p['bin']),
-          ],
-        ]),
-      )
-      .toList();
+  List<Data> get results => paged
+      ? items
+      : items
+            .where(
+              (i) => hits([
+                i['code'],
+                i['name'],
+                i['arabic'],
+                i['color'],
+                i['specification'],
+                i['category'],
+                i['uom'],
+                i['barcode'],
+                for (final p in positions.where(
+                  (p) => p['item'] == i['id'],
+                )) ...[p['lot'], _binLabel(p['bin'])],
+              ]),
+            )
+            .toList();
 
   @override
   void initState() {
     super.initState();
-    refresh();
+    if (widget.visible) refresh();
   }
 
   @override
   void didUpdateWidget(_Inventory old) {
     super.didUpdateWidget(old);
-    if (widget.visible &&
-        (!old.visible || old.registerOpen && !widget.registerOpen)) {
-      refresh();
+    if (widget.visible && (!old.visible || requestedView != view)) {
+      if (requestedView != view) {
+        query.clear();
+        filter = '';
+        data = {};
+        refresh(reset: true);
+      } else {
+        refresh();
+      }
     }
   }
 
   @override
   void dispose() {
+    debounce?.cancel();
     query.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
@@ -395,34 +499,73 @@ class _InventoryState extends State<_Inventory>
       _failure = null;
       _notice = null;
     });
+    if (paged || busy) {
+      data = {};
+      refresh(reset: true);
+    }
     host._publishPage();
   }
 
   void show(String view, {int? selected}) =>
       navigate(_StockArea.mine, view: view, selected: selected);
-  Future<void> refresh() async {
-    if (busy) return;
+  Future<void> refresh({
+    bool reset = false,
+    List<Object?>? pages,
+    bool scan = false,
+  }) async {
+    debounce?.cancel();
+    final current = ++revision;
+    final target = reset ? <Object?>[null] : pages ?? cursors;
+    final name = view;
+    requestedView = name;
     setState(() {
       busy = true;
       _failure = null;
     });
     try {
-      final loaded = await host.widget.request('inv_load', {});
-      if (!mounted) return;
-      data = loaded as Data;
-      if (manager) host.setup = data['stockSetup'] as Data?;
-      if (warehouse == null)
+      final loaded = await fetch({
+        'view': name,
+        if (name != 'stores') 'store': ?store,
+        if (name != 'catalog') ...{
+          'search': query.text.trim(),
+          'state': filter,
+          'item': ?item,
+          'cursor': ?target.last,
+        },
+      });
+      if (!mounted || current != revision) return;
+      final key = switch (name) {
+        'reorder' || 'stock' => 'items',
+        'transfers' || 'loans' || 'purchases' => 'docs',
+        _ => name,
+      };
+      if (target.length > 1 &&
+          _rows(loaded, key).isEmpty &&
+          _rows(loaded, 'purchases').isEmpty) {
+        await refresh(reset: true);
+        return;
+      }
+      data = loaded;
+      cursors = target;
+      if (manager && data['stockSetup'] != null)
+        host.setup = data['stockSetup'] as Data?;
+      if (warehouse == null && (name != 'stores' || !paged)) {
         host.stockStore =
             (rows('stores').where((s) => s['state'] == 'active').firstOrNull ??
             rows('stores').firstOrNull)?['id'];
+      }
       if (!items.any((i) => i['id'] == item)) host.stockItem = null;
+      if (scroll.hasClients && (reset || pages != null)) scroll.jumpTo(0);
+      if (scan &&
+          name == 'stock' &&
+          results.length == 1 &&
+          loaded['next'] == null) {
+        show('positions', selected: results.single['id']);
+      }
     } catch (e) {
-      _failure = e;
+      if (mounted && current == revision) _failure = e;
     } finally {
-      if (mounted)
-        setState(() {
-          busy = false;
-        });
+      if (mounted && current == revision) setState(() => busy = false);
     }
   }
 
@@ -458,22 +601,86 @@ class _InventoryState extends State<_Inventory>
     Data? product,
     Data? position,
     List<Data>? batch,
+    Map<int, String>? importCodes,
   }) async {
     if (busy) return;
     if (catalogEnabled && action == 'item') {
       final saved = await catalog.edit(context, false);
       if (saved && mounted) {
-        show('stock');
-        await refresh();
+        query.clear();
+        await refresh(reset: true);
       }
       return;
     }
+    final movement = const {
+      'receive',
+      'opening',
+      'issue',
+      'project',
+      'repair',
+      'pr',
+      'loan',
+      'transfer',
+      'move',
+      'hold',
+      'release',
+      'count',
+      'adjust',
+      'capitalize',
+      'return',
+      'delivery',
+      'loss',
+      'supplier_return',
+    };
+    Data support = {if (importCodes != null) 'codes': importCodes};
+    if (paged &&
+        (movement.contains(action) ||
+            action == 'enable' ||
+            action == 'activate' ||
+            action == 'store')) {
+      final productId = product?['id'] ?? position?['item'] ?? row?['item'];
+      if (productId == null &&
+          (movement.contains(action) || action == 'enable')) {
+        product = await pickRemote(
+          action == 'enable'
+              ? bi('Company item', 'صنف الشركة')
+              : bi('Item', 'الصنف'),
+          action == 'repair' ? 'repair_item' : action,
+        );
+        if (!mounted || product == null) return;
+      }
+      if (action != 'enable') {
+        setState(() => busy = true);
+        try {
+          support = await fetch({
+            'view': 'form',
+            'action': action,
+            'store': ?store,
+            'item': ?(productId ?? product?['id']),
+            if (position != null)
+              for (final k in ['bin', 'lot', 'expiry']) k: position[k],
+            if (action == 'supplier_return') 'originalLot': row?['lot'] ?? '',
+            if (row?['kind'] == 'order') 'order': row?['id'],
+          });
+          if (!mounted) return;
+          if (manager && support['stockSetup'] != null)
+            host.setup = support['stockSetup'];
+        } catch (e) {
+          if (mounted) setState(() => _failure = e);
+          return;
+        } finally {
+          if (mounted) setState(() => busy = false);
+        }
+      }
+    }
+    if (!mounted) return;
     final result = await showWorkspaceDialog<Data>(
       context: context,
       useRootNavigator: false,
       builder: (_) => _StockDialog(
         key: dialogKey,
         owner: this,
+        support: support,
         action: action,
         row: row,
         product: product,
@@ -482,6 +689,7 @@ class _InventoryState extends State<_Inventory>
       ),
     );
     if (!mounted || result == null) return;
+    final oldRevision = revision;
     if (result['store'] != null)
       navigate(_StockArea.stores, at: result['store']);
     if (action == 'transfer') navigate(_StockArea.transfers);
@@ -507,7 +715,7 @@ class _InventoryState extends State<_Inventory>
         bi('Awaiting administrator approval', 'بانتظار اعتماد المسؤول'),
       if (result['state'] == null) bi('Saved', 'تم الحفظ'),
     ].whereType<String>().join('  ·  ');
-    await refresh();
+    if (oldRevision == revision) await refresh(reset: true);
   }
 
   Widget button(
@@ -714,6 +922,7 @@ class _InventoryState extends State<_Inventory>
             const Divider(height: 1),
           Expanded(
             child: ListView(
+              controller: scroll,
               key: ValueKey((area, tab, store, item)),
               padding: const EdgeInsets.all(16),
               children: [
@@ -749,35 +958,46 @@ class _InventoryState extends State<_Inventory>
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     child: _wrap([
                       if (area != _StockArea.stores && warehouse != null)
-                        SizedBox(
-                          width: 300,
-                          child: DropdownButtonFormField<int>(
-                            key: ValueKey(store),
-                            initialValue: store,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                              labelText: bi('Warehouse', 'المخزن'),
+                        if (paged)
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.warehouse_outlined),
+                            onPressed: busy ? null : switchStore,
+                            label: Text(
+                              '${warehouse!["code"]} · ${warehouse!["name"]}  ▾',
                             ),
-                            items: [
-                              for (final w in rows('stores'))
-                                DropdownMenuItem<int>(
-                                  value: w['id'],
-                                  child: Text(
-                                    '${w['code']} · ${w['name']}',
-                                    overflow: TextOverflow.ellipsis,
+                          )
+                        else
+                          SizedBox(
+                            width: 300,
+                            child: DropdownButtonFormField<int>(
+                              key: ValueKey(store),
+                              initialValue: store,
+                              isExpanded: true,
+                              decoration: InputDecoration(
+                                labelText: bi('Warehouse', 'المخزن'),
+                              ),
+                              items: [
+                                for (final w in rows('stores'))
+                                  DropdownMenuItem<int>(
+                                    value: w['id'],
+                                    child: Text(
+                                      '${w['code']} · ${w['name']}',
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
-                                ),
-                            ],
-                            onChanged: busy
-                                ? null
-                                : (v) => navigate(area, view: tab, at: v),
+                              ],
+                              onChanged: busy
+                                  ? null
+                                  : (v) => navigate(area, view: tab, at: v),
+                            ),
                           ),
-                        ),
                       SizedBox(
                         width: 355,
                         child: TextField(
                           controller: query,
+                          maxLength: 160,
                           decoration: InputDecoration(
+                            counterText: "",
                             labelText: area == _StockArea.stores
                                 ? bi('Warehouse or site', 'المخزن أو الموقع')
                                 : bi(
@@ -789,11 +1009,25 @@ class _InventoryState extends State<_Inventory>
                                 ? null
                                 : IconButton(
                                     icon: const Icon(Icons.close),
-                                    onPressed: () => setState(query.clear),
+                                    onPressed: () {
+                                      query.clear();
+                                      if (paged) {
+                                        refresh(reset: true);
+                                      } else {
+                                        setState(() {});
+                                      }
+                                    },
                                   ),
                           ),
-                          onChanged: (_) => setState(() {}),
+                          onChanged: searchChanged,
                           onSubmitted: (_) {
+                            if (paged) {
+                              refresh(
+                                reset: true,
+                                scan: query.text.trim().isNotEmpty,
+                              );
+                              return;
+                            }
                             if (area == _StockArea.mine &&
                                 tab == 'stock' &&
                                 results.length == 1)
@@ -820,6 +1054,18 @@ class _InventoryState extends State<_Inventory>
                     ...transferPage()
                   else
                     ...mine(),
+                  Center(
+                    child: WorkspacePager(
+                      page: cursors.length - 1,
+                      hasNext: data['next'] != null,
+                      enabled: !busy,
+                      onChanged: (p) => refresh(
+                        pages: p < cursors.length
+                            ? cursors.sublist(0, p + 1)
+                            : [...cursors, data['next']],
+                      ),
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -841,7 +1087,9 @@ class _InventoryState extends State<_Inventory>
   }
 
   List<Widget> stores() => [
-    if (rows('stores').isEmpty)
+    if (rows('stores').isEmpty && query.text.trim().isNotEmpty)
+      empty(bi('No matching warehouses', 'لا توجد مخازن مطابقة'))
+    else if (rows('stores').isEmpty)
       empty(
         bi(
           'Start with a warehouse code, business unit and site. New warehouses start empty.',
@@ -875,7 +1123,7 @@ class _InventoryState extends State<_Inventory>
                   .where((a) => a['store'] == s['id'])
                   .map(
                     (a) => [
-                      find("staff", a["employee"])?["name"] ?? "—",
+                      a['name'] ?? find("staff", a["employee"])?["name"] ?? "—",
                       _stockLabel(a["role"]),
                       if (a["valid_from"] != null || a["valid_to"] != null)
                         '${a["valid_from"] ?? "…"} – ${a["valid_to"] ?? "…"}',
@@ -899,6 +1147,19 @@ class _InventoryState extends State<_Inventory>
       ),
   ];
   List<Widget> transferPage() {
+    int stateCount(String k) {
+      if (!paged)
+        return docs
+            .where(
+              (d) => d['kind'] == 'transfer' && (k.isEmpty || d['state'] == k),
+            )
+            .length;
+      final states = data['states'] as Map? ?? {};
+      return k.isEmpty
+          ? states.values.cast<int>().fold(0, (a, b) => a + b)
+          : states[k] ?? 0;
+    }
+
     final all = docs
         .where(
           (d) =>
@@ -910,7 +1171,7 @@ class _InventoryState extends State<_Inventory>
                 wh(d['store']),
                 wh(d['dest']),
                 d['handover'],
-                find('docs', d['split_from'])?['ref'],
+                d['splitRef'] ?? find('docs', d['split_from'])?['ref'],
               ]),
         )
         .toList();
@@ -927,10 +1188,10 @@ class _InventoryState extends State<_Inventory>
         ])
           ChoiceChip(
             label: Text(
-              '${k.isEmpty ? bi("All", "الكل") : _stockLabel(k)} · ${all.where((d) => k.isEmpty || d["state"] == k).length}',
+              '${k.isEmpty ? bi("All", "الكل") : _stockLabel(k)} · ${stateCount(k)}',
             ),
             selected: filter == k,
-            onSelected: (_) => setState(() => filter = k),
+            onSelected: (_) => filterBy(k),
           ),
       ]),
       const SizedBox(height: 12),
@@ -986,16 +1247,16 @@ class _InventoryState extends State<_Inventory>
           if (k == 'transfer') ...[
             pair(
               bi('From', 'من'),
-              '${wh(d['store'])} / ${_binLabel(d['bin'])}',
+              '${d['sourceCode'] ?? wh(d['store'])} / ${_binLabel(d['bin'])}',
             ),
             pair(
               bi('To', 'إلى'),
-              '${wh(d['dest'])} / ${_binLabel(d['target'])}',
+              '${d['destCode'] ?? wh(d['dest'])} / ${_binLabel(d['target'])}',
             ),
             if (d['split_from'] != null)
               pair(
                 bi('Balance from', 'متبقي من'),
-                find('docs', d['split_from'])?['ref'],
+                d['splitRef'] ?? find('docs', d['split_from'])?['ref'],
               ),
             if (d['handover'] != null)
               pair(bi('Handover', 'التسليم'), d['handover']),
@@ -1024,11 +1285,16 @@ class _InventoryState extends State<_Inventory>
               bi('Opening offset', 'مقابل الافتتاحي'),
               d['offset'].join('-'),
             ),
-          if (origin != null) pair(bi('Original', 'الأصل'), origin['ref']),
+          if (origin != null || d['originalRef'] != null)
+            pair(bi('Original', 'الأصل'), d['originalRef'] ?? origin?['ref']),
           if (d['po'] != null) pair(bi('PO', 'أمر الشراء'), d['po']),
-          if (task != null)
-            pair(bi('Project / task', 'المشروع والمهمة'), task['label']),
-          if (repair != null) pair(bi('Repair', 'الإصلاح'), repair['label']),
+          if (task != null || d['taskLabel'] != null)
+            pair(
+              bi('Project / task', 'المشروع والمهمة'),
+              d['taskLabel'] ?? task?['label'],
+            ),
+          if (repair != null || d['repairLabel'] != null)
+            pair(bi('Repair', 'الإصلاح'), d['repairLabel'] ?? repair?['label']),
           if (d['book'] != null)
             pair(
               bi('Asset book', 'دفتر الأصول'),
@@ -1037,7 +1303,7 @@ class _InventoryState extends State<_Inventory>
           if (d['employee'] != null)
             pair(
               bi('Custodian', 'صاحب العهدة'),
-              find('staff', d['employee'])?['name'],
+              d['custodian'] ?? find('staff', d['employee'])?['name'],
             ),
           if (d['due'] != null) pair(bi('Due back', 'تاريخ الرد'), d['due']),
           if (['receive', 'issue', 'repair', 'project', 'loan'].contains(k) &&
@@ -1047,9 +1313,10 @@ class _InventoryState extends State<_Inventory>
         ]),
         if ((d['note'] ?? '') != '') Text(d['note']),
         if (k == 'transfer')
-          for (final child in rows(
-            'docs',
-          ).where((r) => r['original'] == d['id']))
+          for (final child
+              in paged
+                  ? _rows(d, 'children')
+                  : rows('docs').where((r) => r['original'] == d['id']))
             Text(
               '${child["ref"]} · ${_stockLabel(child["kind"])} · ${child["qty"]} · ${_stockLabel(child["state"])}',
             ),
@@ -1119,13 +1386,15 @@ class _InventoryState extends State<_Inventory>
     final i = find('items', item);
     final valid = i?['state'] == 'active',
         owned = ['stock', 'consumable'].contains(i?['kind']);
-    final pending = docs
-        .where(
-          (d) =>
-              ['counting', 'review'].contains(d['state']) &&
-              d['store'] == store,
-        )
-        .length;
+    final pending =
+        data["pending"] ??
+        docs
+            .where(
+              (d) =>
+                  ['counting', 'review'].contains(d['state']) &&
+                  d['store'] == store,
+            )
+            .length;
     final existing = rows('items')
         .where(
           (v) =>
@@ -1134,7 +1403,10 @@ class _InventoryState extends State<_Inventory>
               !items.contains(v),
         )
         .toList();
-    final active = items.where((v) => v['state'] == 'active').isNotEmpty;
+    final hasExisting = data['existing'] ?? existing.isNotEmpty;
+    final active =
+        data['hasActive'] ??
+        items.where((v) => v['state'] == 'active').isNotEmpty;
     final selection = docs
         .where(
           (r) =>
@@ -1261,7 +1533,7 @@ class _InventoryState extends State<_Inventory>
                     ].join(' '),
                   ),
                 ),
-            if (existing.isNotEmpty)
+            if (hasExisting)
               button(
                 bi('Enable existing item', 'تفعيل صنف موجود'),
                 () => form('enable'),
@@ -1273,11 +1545,13 @@ class _InventoryState extends State<_Inventory>
             ],
           ]),
         const SizedBox(height: 12),
-        if (items.isEmpty)
+        if (items.isEmpty && query.text.trim().isNotEmpty)
+          empty(bi('No matching items', 'لا توجد أصناف مطابقة'))
+        else if (items.isEmpty)
           empty(
             bi(
               'Add an item or enable a company item here. The opening quantity is zero.',
-              existing.isEmpty
+              !hasExisting
                   ? 'لا توجد أصناف مسجلة في هذا المخزن. اضغط «إضافة صنف» للبدء.'
                   : 'المخزن فارغ. اختر «تفعيل صنف موجود» لإضافة صنف من أصناف الشركة.',
             ),
@@ -1414,7 +1688,7 @@ class _InventoryState extends State<_Inventory>
             FilterChip(
               selected: filter == 'review',
               label: Text(_stockLabel('review')),
-              onSelected: (yes) => setState(() => filter = yes ? 'review' : ''),
+              onSelected: (yes) => filterBy(yes ? 'review' : ''),
             ),
         ]),
         const SizedBox(height: 10),
@@ -1450,15 +1724,19 @@ class _InventoryState extends State<_Inventory>
     final cells = <List<Widget>>[];
     for (final i in results) {
       final ps = positions.where((p) => p['item'] == i['id']);
-      num sum(String key, [String? bucket]) => ps
-          .where((p) => bucket == null || p['bucket'] == bucket)
-          .fold<num>(0, (t, p) => t + _qty(p[key]));
+      final balance = data['balances']?['${i["id"]}'];
+      num sum(String key, [String? bucket]) => paged
+          ? _qty(balance?[bucket ?? key])
+          : ps
+                .where((p) => bucket == null || p['bucket'] == bucket)
+                .fold<num>(0, (t, p) => t + _qty(p[key]));
       final transit = sum('qty', 'transit'), free = sum('available');
-      final expected =
-          purchases
-              .where((p) => p['item'] == i['id'])
-              .fold<num>(0, (n, p) => n + _qty(p['balance'])) +
-          transit;
+      final expected = paged
+          ? _qty(data['expected']?['${i["id"]}']) + transit
+          : purchases
+                    .where((p) => p['item'] == i['id'])
+                    .fold<num>(0, (n, p) => n + _qty(p['balance'])) +
+                transit;
       final policy = links.firstWhere((p) => p['item'] == i['id']);
       final min = _qty(policy['minimum']),
           max = _qty(policy['maximum']),
@@ -1550,8 +1828,18 @@ class _InventoryState extends State<_Inventory>
   }
 
   Future<void> reconcile() async {
-    final months = (data['months'] as List? ?? []).cast<String>();
-    final closed = rows('closed');
+    Data periods = data;
+    if (paged) {
+      try {
+        periods = await fetch({'view': 'periods'});
+      } catch (e) {
+        if (mounted) setState(() => _failure = e);
+        return;
+      }
+      if (!mounted) return;
+    }
+    final months = (periods['months'] as List? ?? []).cast<String>();
+    final closed = _rows(periods, 'closed');
     final selected = await showWorkspaceDialog<String>(
       context: context,
       useRootNavigator: false,
@@ -1693,70 +1981,95 @@ class _InventoryState extends State<_Inventory>
     }
   }
 
+  bool exporting = false;
   Future<void> export() async {
+    if (exporting || store == null) return;
+    exporting = true;
+    final selectedStore = store!, code = wh(store), showCost = admin;
+    final scale = data['scale'], currency = data['currency'];
+    final stock = <List<String>>[
+      [
+        bi('Warehouse', 'المخزن'),
+        bi('SKU', 'كود الصنف'),
+        bi('Bin', 'موقع التخزين'),
+        bi('Lot', 'الدفعة'),
+        bi('Expiry', 'الصلاحية'),
+        bi('Bucket', 'الحالة'),
+        bi('Quantity', 'الكمية'),
+        _stockLabel('reserved'),
+        _stockLabel('free'),
+      ],
+    ];
+    final moves = <List<String>>[
+      [
+        bi('Date', 'التاريخ'),
+        bi('Reference', 'المرجع'),
+        bi('Kind', 'نوع الحركة'),
+        bi('SKU', 'كود الصنف'),
+        bi('Bin', 'موقع التخزين'),
+        bi('Lot', 'الدفعة'),
+        bi('Quantity', 'الكمية'),
+        if (showCost) currency,
+        bi('Journal', 'القيد'),
+      ],
+    ];
     try {
+      for (final name in ['positions', 'movements']) {
+        final stream = paged
+            ? _exportPages(fetch, selectedStore, name)
+            : Stream.value(data);
+        await for (final page in stream) {
+          if (!mounted) return;
+          final codes = {
+            for (final i in _rows(page, 'items')) i['id']: i['code'],
+          };
+          final documents = {for (final d in _rows(page, 'docs')) d['id']: d};
+          for (final line in _rows(
+            page,
+            name,
+          ).where((l) => l['store'] == selectedStore)) {
+            final sku = codes[line['item']] as String;
+            if (name == 'positions') {
+              stock.add([
+                code,
+                sku,
+                line['bin'],
+                line['lot'],
+                line['expiry'] ?? '',
+                bi(line['bucket'], _stockLabel(line['bucket'])),
+                '${line["qty"]}',
+                '${line["reserved"]}',
+                '${line["available"]}',
+              ]);
+            } else {
+              final d = documents[line['doc']]!;
+              moves.add([
+                d['day'],
+                d['ref'],
+                bi(d['kind'], _stockLabel(d['kind'])),
+                sku,
+                line['bin'],
+                line['lot'],
+                '${line["qty"]}',
+                if (showCost) money(line['value'], scale),
+                '${d["journal_id"] ?? ""}',
+              ]);
+            }
+          }
+        }
+      }
+      if (!mounted) return;
       await FilePicker.platform.saveFile(
-        fileName: 'Inventory-${warehouse!['code']}.xlsx',
+        fileName: 'Inventory-$code.xlsx',
         bytes: operationWorkbook({
-          bi('Stock', 'الأرصدة'): [
-            [
-              bi('Warehouse', 'المخزن'),
-              bi('SKU', 'كود الصنف'),
-              bi('Bin', 'موقع التخزين'),
-              bi('Lot', 'الدفعة'),
-              bi('Expiry', 'الصلاحية'),
-              bi('Bucket', 'الحالة'),
-              bi('Quantity', 'الكمية'),
-              _stockLabel('reserved'),
-              _stockLabel('free'),
-            ],
-            for (final p in positions)
-              [
-                wh(store),
-                sku(p['item']),
-                p['bin'],
-                p['lot'],
-                p['expiry'] ?? '',
-                bi(p['bucket'], _stockLabel(p['bucket'])),
-                '${p["qty"]}',
-                '${p["reserved"]}',
-                '${p["available"]}',
-              ],
-          ],
-          bi('Movements', 'الحركات'): [
-            [
-              bi('Date', 'التاريخ'),
-              bi('Reference', 'المرجع'),
-              bi('Kind', 'نوع الحركة'),
-              bi('SKU', 'كود الصنف'),
-              bi('Bin', 'موقع التخزين'),
-              bi('Lot', 'الدفعة'),
-              bi('Quantity', 'الكمية'),
-              if (admin) data['currency'],
-              bi('Journal', 'القيد'),
-            ],
-            for (final l in rows('movements').where((l) => l['store'] == store))
-              [
-                for (final k in ['day', 'ref', 'kind'])
-                  if (k == 'kind')
-                    bi(
-                      find('docs', l['doc'])![k],
-                      _stockLabel(find('docs', l['doc'])![k]),
-                    )
-                  else
-                    find('docs', l['doc'])![k],
-                sku(l['item']),
-                l['bin'],
-                l['lot'],
-                '${l['qty']}',
-                if (admin) money(l['value'], data['scale']),
-                '${find("docs", l["doc"])?["journal_id"] ?? ""}',
-              ],
-          ],
+          bi('Stock', 'الأرصدة'): stock,
+          bi('Movements', 'الحركات'): moves,
         }),
       );
     } catch (e) {
       if (mounted) setState(() => _failure = e);
+    } finally {
+      exporting = false;
     }
   }
 
@@ -1872,11 +2185,28 @@ class _InventoryState extends State<_Inventory>
           ),
         );
       final batch = <Data>[];
+      final importItems = paged ? <Data>[] : items;
+      if (paged) {
+        final codes = rows_.entries
+            .where((e) => e.key > 1)
+            .map((e) => e.value[1].toUpperCase())
+            .toSet()
+            .toList();
+        for (int start = 0; start < codes.length; start += registerPageSize) {
+          final result = await fetch({
+            'view': 'import',
+            'store': store,
+            'codes': codes.skip(start).take(registerPageSize).toList(),
+          });
+          if (!mounted) return;
+          importItems.addAll(_rows(result, 'items'));
+        }
+      }
       final refs = <String>{};
       final keys = <(Object?, String, String)>{};
       for (final entry in rows_.entries.where((e) => e.key > 1)) {
         final v = entry.value,
-            i = items
+            i = importItems
                 .where(
                   (m) =>
                       m['code'] == v[1].toUpperCase() && m['state'] == 'active',
@@ -1925,7 +2255,11 @@ class _InventoryState extends State<_Inventory>
           'day': v[10],
         });
       }
-      await form('import', batch: batch);
+      await form(
+        'import',
+        batch: batch,
+        importCodes: {for (final i in importItems) i['id']: i['code']},
+      );
     } catch (e) {
       if (mounted) setState(() => _failure = e);
     }

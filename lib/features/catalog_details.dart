@@ -197,24 +197,61 @@ extension _DetailForm on _EntryFormState {
   ];
   String get scopeKind => widget.asset ? 'asset' : 'item';
   String value(String k) => values[k]?.trim() ?? '';
-  Future<void> loadSuggestions() async {
+  void updateProperties() {
+    final scope = _norm(value('type'));
+    if (propertyScope == scope) return;
+    propertyTimer?.cancel();
+    propertyScope = scope;
+    propertyOffset = 0;
+    fetchingProperties = moreProperties = false;
+    if (scope.isNotEmpty) {
+      propertyTimer = Timer(const Duration(milliseconds: 250), loadProperties);
+    }
+  }
+
+  Future<void> loadProperties() async {
+    final scope = propertyScope;
+    if (fetchingProperties || scope.isEmpty) return;
+    refresh(() => fetchingProperties = true);
     try {
-      final result = await widget.request('choices', {'kind': scopeKind});
-      if (mounted) {
-        refresh(
-          () =>
-              suggestions = (result?['rows'] as List? ?? const []).cast<Data>(),
-        );
-      }
+      final result = await widget.request('choices', {
+        'kind': scopeKind,
+        'field': 'property',
+        'scope': scope,
+        'limit': registerPageSize,
+        'offset': propertyOffset,
+      });
+      if (!mounted || scope != propertyScope) return;
+      final rows = (result?['rows'] as List? ?? const []).cast<Data>();
+      refresh(() {
+        suggestions = [
+          ...suggestions,
+          ...rows.where(
+            (r) =>
+                r['field'] == 'property' &&
+                !suggestions.any(
+                  (v) =>
+                      v['field'] == 'property' &&
+                      v['label'] == r['label'] &&
+                      v['scope'] == r['scope'],
+                ),
+          ),
+        ];
+        propertyOffset += rows.length;
+        moreProperties = result?['more'] == true && rows.isNotEmpty;
+      });
     } catch (_) {
-      if (mounted) {
+      if (mounted && scope == propertyScope) {
         refresh(
           () => error = bi(
-            'Saved options unavailable. You can still type.',
-            'تعذّر تحميل القوائم. يمكنك الكتابة مباشرة.',
+            'Could not load custom fields',
+            'تعذّر تحميل الخصائص الإضافية',
           ),
         );
       }
+    } finally {
+      if (mounted && scope == propertyScope)
+        refresh(() => fetchingProperties = false);
     }
   }
 
@@ -475,6 +512,11 @@ extension _DetailForm on _EntryFormState {
         field('manufacturer', bi('Manufacturer', 'الشركة المصنعة')),
         field('alias', bi('Alternate name', 'اسم آخر للبحث')),
         for (final prop in props) field(prop, _propertyTitle(prop)),
+        if (moreProperties)
+          OutlinedButton(
+            onPressed: fetchingProperties ? null : loadProperties,
+            child: Text(bi('More fields', 'عرض خصائص أخرى')),
+          ),
         if (widget.manager)
           OutlinedButton.icon(
             onPressed: type.isEmpty || savingChoices.contains('property')

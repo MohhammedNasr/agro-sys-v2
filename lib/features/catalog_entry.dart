@@ -1,3 +1,4 @@
+import '../core/paging.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
@@ -462,6 +463,10 @@ class _EntryForm extends StatefulWidget {
 
 class _EntryFormState extends State<_EntryForm> {
   List<Data> suggestions = [];
+  Timer? propertyTimer;
+  String propertyScope = '';
+  int propertyOffset = 0;
+  bool moreProperties = false, fetchingProperties = false;
   String pane = 'base';
   final paneFields = <String, String>{};
   String building = 'base';
@@ -494,7 +499,6 @@ class _EntryFormState extends State<_EntryForm> {
     }
     if (widget.details) {
       if (!widget.asset && source == null) values['uom'] = 'قطعة';
-      loadSuggestions();
       if (widget.manager && widget.row != null) {
         for (final l in (widget.row!['purchases'] as List? ?? const [])) {
           final id = lots.length.toString();
@@ -530,6 +534,7 @@ class _EntryFormState extends State<_EntryForm> {
       restored = true;
     }
     setState(() => ready = true);
+    if (widget.details) updateProperties();
   }
 
   final focusNodes = <String, FocusNode>{};
@@ -605,6 +610,7 @@ class _EntryFormState extends State<_EntryForm> {
   }
 
   void stage() {
+    if (widget.details) updateProperties();
     if (error.isNotEmpty) {
       token = const Uuid().v4();
       values.removeWhere((k, v) => k.startsWith('batch.token'));
@@ -624,6 +630,7 @@ class _EntryFormState extends State<_EntryForm> {
 
   @override
   void dispose() {
+    propertyTimer?.cancel();
     for (final c in fields.values) {
       c.dispose();
     }

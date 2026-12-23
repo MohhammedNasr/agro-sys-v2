@@ -9,17 +9,10 @@ extension _CatalogTools on _CatalogRegisterState {
   Future<void> filterDialog() async {
     final f = {...filters};
     final form = GlobalKey<FormState>();
-    List<Data> choices = [];
-    try {
-      choices =
-          ((await widget.request('choices', {
-                        'kind': asset ? 'asset' : 'item',
-                      }))?['rows']
-                      as List? ??
-                  [])
-              .cast<Data>();
-    } catch (_) {}
-    if (!mounted) return;
+    final kind = asset ? 'asset' : 'item';
+    int offset = 0;
+    bool more = false, pending = false;
+    final revisions = <String, int>{};
     final labels = {
       'category': bi('Category', 'التصنيف'),
       'type': bi('Type', 'النوع'),
@@ -44,9 +37,8 @@ extension _CatalogTools on _CatalogRegisterState {
         'from': 'الشراء من',
         'to': 'الشراء إلى',
       },
-      for (final r in choices)
-        if (r['field'] == 'property')
-          r['label'] as String: _propertyTitle(r['label']),
+      for (final field in f.keys.where((k) => k.startsWith('extra:')))
+        field: _propertyTitle(field),
     };
     final pickers = <String, Set<String>>{
       'category': {...(asset ? _assetFamilies : _itemFamilies).keys},
@@ -56,13 +48,57 @@ extension _CatalogTools on _CatalogRegisterState {
       },
       for (final e in _starter.entries) e.key: e.value.toSet(),
     };
-    for (final option in choices) {
-      if (option['field'] != 'property') {
-        pickers
-            .putIfAbsent(option['field'], () => <String>{})
-            .add(option['label']);
+    Future<void> properties() async {
+      try {
+        final result = await widget.request('choices', {
+          'kind': kind,
+          'field': 'property',
+          'limit': registerPageSize,
+          'offset': offset,
+        });
+        final rows = (result?['rows'] as List? ?? const []).cast<Data>();
+        offset += rows.length;
+        more = result?['more'] == true && rows.isNotEmpty;
+        for (final row in rows) {
+          if (row['field'] == 'property')
+            labels[row['label']] = _propertyTitle(row['label']);
+        }
+      } catch (_) {
+        // Static filters are still available offline.
       }
     }
+
+    await properties();
+    if (!mounted) return;
+    Future<Iterable<String>> searchOptions(
+      String key,
+      TextEditingValue input,
+    ) async {
+      final revision = revisions.update(key, (v) => v + 1, ifAbsent: () => 1);
+      final term = _norm(input.text.trim());
+      final matches = <String>{
+        for (final v in pickers[key] ?? const <String>{})
+          if (_norm(v).contains(term)) v,
+      };
+      await Future<void>.delayed(const Duration(milliseconds: 240));
+      if (!mounted ||
+          form.currentContext?.mounted != true ||
+          revisions[key] != revision)
+        return const [];
+      try {
+        final result = await widget.request('choices', {
+          'kind': kind,
+          'field': key,
+          'limit': registerPageSize,
+          'search': term,
+        });
+        for (final row in (result?['rows'] as List? ?? const []).cast<Data>()) {
+          if (row['field'] == key) matches.add(row['label']);
+        }
+      } catch (_) {}
+      return matches.take(registerPageSize);
+    }
+
     final chosen = await showWorkspaceDialog<Map<String, String>>(
       context: context,
       builder: (d) => StatefulBuilder(
@@ -123,17 +159,21 @@ extension _CatalogTools on _CatalogRegisterState {
                         for (final e in labels.entries)
                           SizedBox(
                             width: 250,
-                            child: pickers[e.key]?.isNotEmpty == true
+                            child:
+                                !_numericField(e.key) &&
+                                    !_dateField(e.key) &&
+                                    !const [
+                                      'from',
+                                      'to',
+                                      'invoice',
+                                      'lot',
+                                    ].contains(e.key)
                                 ? Autocomplete<String>(
                                     initialValue: TextEditingValue(
                                       text: f[e.key] ?? '',
                                     ),
-                                    optionsBuilder: (t) => pickers[e.key]!
-                                        .where(
-                                          (v) =>
-                                              _norm(v).contains(_norm(t.text)),
-                                        )
-                                        .take(35),
+                                    optionsBuilder: (t) =>
+                                        searchOptions(e.key, t),
                                     onSelected: (v) => f[e.key] = v,
                                     fieldViewBuilder:
                                         (d, controller, node, onSubmit) =>
@@ -194,6 +234,18 @@ extension _CatalogTools on _CatalogRegisterState {
                                     },
                                   ),
                           ),
+                        if (more)
+                          OutlinedButton(
+                            onPressed: pending
+                                ? null
+                                : () async {
+                                    change(() => pending = true);
+                                    await properties();
+                                    if (d.mounted)
+                                      change(() => pending = false);
+                                  },
+                            child: Text(bi('More fields', 'عرض خصائص أخرى')),
+                          ),
                       ],
                     ),
                   ],
@@ -228,7 +280,12 @@ extension _CatalogTools on _CatalogRegisterState {
   Future<void> recordTools(Data row) async {
     final files = (row['files'] as List? ?? []);
     final p = row['payload'] as Data;
-    final history = widget.request('history', {'id': row['id']});
+    int historyPage = 0;
+    Future<Data?> requestHistory() => widget.request('history', {
+      'id': row['id'],
+      'offset': historyPage * registerPageSize,
+    });
+    var history = requestHistory();
     bool saving = false;
     String warning = '';
     final changed = await showWorkspaceDialog<bool>(
@@ -348,6 +405,7 @@ extension _CatalogTools on _CatalogRegisterState {
                         style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                       FutureBuilder<Data?>(
+                        key: ValueKey(historyPage),
                         future: history,
                         builder: (_, s) {
                           if (s.hasError) return const Text('تعذّر عرض السجل');
@@ -386,6 +444,14 @@ extension _CatalogTools on _CatalogRegisterState {
                                     ].join(' · '),
                                   ),
                                 ),
+                              WorkspacePager(
+                                page: historyPage,
+                                hasNext: s.data?['more'] == true,
+                                onChanged: (page) => change(() {
+                                  historyPage = page;
+                                  history = requestHistory();
+                                }),
+                              ),
                             ],
                           );
                         },

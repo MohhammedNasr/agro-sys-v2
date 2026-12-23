@@ -33,3 +33,5 @@ do $$ declare r jsonb; begin
  assert r->>'count'='1' and r#>>'{rows,0,purchases,0,price}'='125.40' and r#>>'{rows,0,editable}'='true';
 end $$;
 reset role;
+
+\ir inventory_pages.sql

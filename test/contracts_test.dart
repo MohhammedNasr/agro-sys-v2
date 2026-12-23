@@ -340,6 +340,7 @@ Finder _field(String label) => find.widgetWithText(TextFormField, label);
 Future<void> _tapText(WidgetTester tester, String label) async {
   final target = find.text(label).last;
   await tester.ensureVisible(target);
+  await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pumpAndSettle();
 }
@@ -809,10 +810,16 @@ void main() {
     await _tapText(tester, 'سجل العقد');
     expect(controller.historyRequests.single.page, 0);
     expect(find.text('First meeting'), findsOneWidget);
+    await tester.ensureVisible(next);
+    await tester.pumpAndSettle();
     await tester.tap(next);
     await tester.pumpAndSettle();
     expect(controller.historyRequests.last.page, 1);
     expect(find.text('First meeting'), findsNothing);
+    await tester.ensureVisible(
+      find.widgetWithText(TextField, 'بحث في سجل العقد'),
+    );
+    await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextField, 'بحث في سجل العقد'),
       'second',

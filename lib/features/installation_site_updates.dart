@@ -58,7 +58,7 @@ class _SiteUpdatesState extends State<_SiteUpdates> {
               'p_from': null,
               'p_to': null,
               'p_offset': offset,
-              'p_limit': 200,
+              'p_limit': _pageSize,
             },
           ),
         );

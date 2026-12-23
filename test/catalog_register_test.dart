@@ -22,7 +22,7 @@ void main() {
       final rows = await fetchCatalogExport((a, p) async {
         expect(a, 'register');
         expect(p['kind'], 'item');
-        expect(p['limit'], 200);
+        expect(p['limit'], 20);
         expect(p.containsKey('search'), false);
         final i = p['before'] == null ? 3 : p['before'] - 1;
         return {

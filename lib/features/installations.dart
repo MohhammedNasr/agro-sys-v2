@@ -1,3 +1,4 @@
+import '../core/paging.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -23,7 +24,7 @@ typedef InstallationDocumentUpload =
     Future<void> Function(String pivotId, String code, bool coico);
 typedef InstallationDocumentOpen = Future<void> Function(String documentId);
 
-const _pageSize = 24;
+const _pageSize = registerPageSize;
 const _filters = {
   'all': 'كل النقاط',
   'missing_date': 'مركّب بلا تاريخ',
