@@ -249,7 +249,7 @@ class _ReceivablesState extends State<_Receivables>
       batch = '';
       filter = bucket;
       limit = 25;
-      if (next != _ArView.posting) widget.remember(next);
+      widget.remember(next);
     });
   }
 

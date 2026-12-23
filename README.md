@@ -14,6 +14,12 @@ Successful builds from GitHub’s `main` branch go live on the same address. Ope
 
 Vercel builds the Flutter frontend with `tool/build_hosted_web.sh`. The Windows installer workflow runs on changes to its packaging and verifies installation, app launch and removal on Windows before publishing the download. Database migrations for schema-changing releases are a separate administrator operation.
 
+### Sharing a page
+
+Copy the address bar after opening a page. The [asset register](https://agro-sys-v2.vercel.app/assets) and [item register](https://agro-sys-v2.vercel.app/items) also have **نسخ الرابط** for users in the desktop window. Other useful links include [inventory](https://agro-sys-v2.vercel.app/inventory), [warehouses](https://agro-sys-v2.vercel.app/warehouses), [projects](https://agro-sys-v2.vercel.app/projects), [daily attendance](https://agro-sys-v2.vercel.app/attendance), and [fixed asset accounting](https://agro-sys-v2.vercel.app/finance/fixed-assets).
+
+These links open a page in the recipient’s own authorized workspace. They do not grant permissions or carry unsaved values or search filters. Contract links retain the company and contract IDs. Previously saved hash links still work. The exact `/assets` rewrite must never match Flutter resources below `/assets/`.
+
 ## Run on another device
 
 Anyone can clone the repository. This checkout was tested with Flutter 3.41.4 and Dart 3.11.1. Run `flutter doctor` to check the toolchain for your target. The Mac app requires macOS, Xcode and CocoaPods.

@@ -6,6 +6,7 @@ String _registerTitle(bool asset) => asset
 
 class _CatalogRegister extends StatefulWidget {
   const _CatalogRegister({
+    super.key,
     required this.asset,
     required this.manager,
     required this.details,
@@ -407,6 +408,15 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                           onPressed: () => open(),
                           icon: const Icon(Icons.add),
                           label: Text(_title(asset)),
+                        ),
+                        OutlinedButton.icon(
+                          key: const ValueKey('copy-register-link'),
+                          onPressed: () => copyPageLink(
+                            context,
+                            asset ? PageLinks.assets : PageLinks.items,
+                          ),
+                          icon: const Icon(Icons.link, size: 20),
+                          label: Text(bi('Copy link', 'نسخ الرابط')),
                         ),
                         OutlinedButton.icon(
                           key: const ValueKey('catalog-export'),

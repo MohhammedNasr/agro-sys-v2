@@ -1,23 +1,21 @@
 import 'package:flutter_web_plugins/url_strategy.dart';
-import 'help_links.dart';
 
-void configureHelpUrls() => setUrlStrategy(_HelpUrlStrategy());
+void configureHelpUrls() =>
+    setUrlStrategy(_WorkspaceUrls(BrowserPlatformLocation()));
 
-/// Only Help has server-side path rewrites. Keep all existing ERP hash links.
-class _HelpUrlStrategy extends HashUrlStrategy {
-  final PlatformLocation location = BrowserPlatformLocation();
-
-  @override
-  String getPath() => HelpLinks.matches(location.pathname)
-      ? location.pathname
-      : super.getPath();
+/// Keep previously shared /#/settings/... and contract links usable.
+class _WorkspaceUrls extends PathUrlStrategy {
+  _WorkspaceUrls(this.location) : super(location);
+  final PlatformLocation location;
 
   @override
-  String prepareExternalUrl(String internalUrl) {
-    if (HelpLinks.matches(internalUrl)) return internalUrl;
-    if (!HelpLinks.matches(location.pathname)) {
-      return super.prepareExternalUrl(internalUrl);
+  String getPath() {
+    final hash = location.hash;
+    if (location.pathname == '/' &&
+        hash.startsWith('#/') &&
+        !hash.startsWith('#//')) {
+      return hash.substring(1);
     }
-    return internalUrl.isEmpty || internalUrl == '/' ? '/' : '/#$internalUrl';
+    return super.getPath();
   }
 }

@@ -9,6 +9,7 @@ import '../core/assistant_panel.dart';
 import '../core/tutorials.dart';
 import '../core/workspace.dart';
 import '../core/workspace_route.dart';
+import '../core/page_links.dart';
 import '../l10n/l10n.dart';
 import 'contracts.dart';
 import 'finance.dart';
@@ -228,8 +229,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     final home = widget.controller.canManage
         ? WorkspaceSection.overview
         : WorkspaceSection.settings;
-    // A finance task launched from Home still lives at the root URL.
-    // Reset that view even when the router has no new URL to navigate to.
+    // Confirm before leaving an open form, even for tasks without their own URL.
     final overview = _overview.currentState;
     if (home == WorkspaceSection.overview &&
         overview != null &&
@@ -597,12 +597,37 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     );
   }
 
+  @override
+  void initState() {
+    super.initState();
+    _restoreProjects();
+  }
+
+  @override
+  void didUpdateWidget(WorkspaceShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.location?.path != oldWidget.location?.path) _restoreProjects();
+  }
+
+  void _restoreProjects() {
+    if (_location.path != PageLinks.projects) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _location.path == PageLinks.projects && _overlay == null) {
+        _openProjects();
+      }
+    });
+  }
+
   Future<void> _openProjects() async {
     final controller = widget.controller;
     if (!controller.canManage) return;
     final company = controller.company;
     final client = controller.repository.client;
     final numbers = _accountNumbers(company.id);
+    if (_overlay != null) return;
+    if (widget.location != null && _location.path != PageLinks.projects) {
+      widget.onNavigate?.call(Uri(path: PageLinks.projects));
+    }
     await _showOverlay<void>(
       (ctx) => Scaffold(
         body: SafeArea(
@@ -662,6 +687,14 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       ),
       isPage: true,
     );
+    // A browser navigation may have already replaced the projects page.
+    if (mounted && _location.path == PageLinks.projects) {
+      final router = Router.maybeOf(context)?.routerDelegate;
+      if (router is! WorkspaceRouter ||
+          router.currentConfiguration.path == PageLinks.projects) {
+        widget.onNavigate?.call(Uri(path: '/'));
+      }
+    }
   }
 
   Map<String, List<HomeTask>> _companyModules() {
@@ -730,7 +763,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
     final parent => ui('العودة إلى ${_label(context, parent)}'),
   };
 
-  Widget _feature(WorkspaceSection section) {
+  Widget _feature(BuildContext context, WorkspaceSection section) {
     final controller = widget.controller;
     final company = controller.company;
     return switch (section) {
@@ -746,6 +779,14 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
             ? _settingsFinance
             : _finance,
         useWorkspaceHeader: true,
+        webPath: section == WorkspaceSection.overview
+            ? WorkspaceLocation.of(context)?.path
+            : null,
+        onNavigate:
+            section == WorkspaceSection.overview &&
+                WorkspaceLocation.of(context) != null
+            ? widget.onNavigate
+            : null,
         exitWorkspace: section == WorkspaceSection.overview
             ? null
             : _previousWorkspace,
@@ -877,13 +918,13 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                 onGenerateRoute: (_) => MaterialPageRoute<void>(
                   builder: (_) => ListenableBuilder(
                     listenable: controller,
-                    builder: (_, _) {
+                    builder: (routeContext, _) {
                       if (!controller.hasCompany ||
                           controller.role.isEmpty ||
                           !section.canOpen(controller)) {
                         return const SizedBox.shrink();
                       }
-                      final page = _feature(section);
+                      final page = _feature(routeContext, section);
                       if (section.parent == null) {
                         if (controller.canManage &&
                             ((section == WorkspaceSection.settings &&

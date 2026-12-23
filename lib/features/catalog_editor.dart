@@ -55,18 +55,23 @@ class WarehouseCatalog {
     return result != null;
   }
 
+  Widget register(BuildContext context, bool asset, VoidCallback back) =>
+      _CatalogRegister(
+        key: ValueKey((storeId, asset)),
+        asset: asset,
+        manager: true,
+        details: true,
+        request: request,
+        open: (asset, {row, variant}) =>
+            edit(context, asset, row: row, variant: variant),
+        back: back,
+      );
+
   Future<void> showRegister(BuildContext context, bool asset) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (page) => _CatalogRegister(
-          asset: asset,
-          manager: true,
-          details: true,
-          request: request,
-          open: (asset, {row, variant}) =>
-              edit(page, asset, row: row, variant: variant),
-          back: () => Navigator.of(page).pop(),
-        ),
+        builder: (page) =>
+            register(page, asset, () => Navigator.of(page).pop()),
       ),
     );
   }

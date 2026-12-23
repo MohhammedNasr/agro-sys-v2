@@ -266,7 +266,9 @@ List<Data> _rows(Data value, String key) =>
     (value[key] as List? ?? const []).cast<Data>();
 
 class _Inventory extends StatefulWidget {
-  const _Inventory({super.key, required this.host, required this.visible});
+  _Inventory({super.key, required this.host, required this.visible})
+    : registerOpen = PageLinks.catalog(host.widget.webPath);
+  final bool registerOpen;
   final _FinancePageState host;
   final bool visible;
   @override
@@ -365,7 +367,10 @@ class _InventoryState extends State<_Inventory>
   @override
   void didUpdateWidget(_Inventory old) {
     super.didUpdateWidget(old);
-    if (widget.visible && !old.visible) refresh();
+    if (widget.visible &&
+        (!old.visible || old.registerOpen && !widget.registerOpen)) {
+      refresh();
+    }
   }
 
   @override
@@ -390,6 +395,7 @@ class _InventoryState extends State<_Inventory>
       _failure = null;
       _notice = null;
     });
+    host._publishPage();
   }
 
   void show(String view, {int? selected}) =>
@@ -438,6 +444,10 @@ class _InventoryState extends State<_Inventory>
 
   Future<void> register(bool asset) async {
     if (busy || !catalogEnabled) return;
+    if (host.widget.onNavigate != null) {
+      host._publishPage(asset ? PageLinks.assets : PageLinks.items);
+      return;
+    }
     await catalog.showRegister(context, asset);
     if (mounted) await refresh();
   }
@@ -635,6 +645,40 @@ class _InventoryState extends State<_Inventory>
   @override
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
+    if (widget.registerOpen) {
+      void close() => host._publishPage(PageLinks.inventory);
+      if (busy && data.isEmpty) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (catalogEnabled) {
+        return catalog.register(
+          context,
+          host.widget.webPath == PageLinks.assets,
+          close,
+        );
+      }
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              error.isNotEmpty
+                  ? error
+                  : bi(
+                      'Register unavailable for this account or warehouse.',
+                      'السجل غير متاح لهذا الحساب أو المخزن.',
+                    ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: close,
+              icon: const Icon(Icons.arrow_back),
+              label: Text(bi('Back', 'رجوع')),
+            ),
+          ],
+        ),
+      );
+    }
     final title = Text(
       area.label,
       style: Theme.of(

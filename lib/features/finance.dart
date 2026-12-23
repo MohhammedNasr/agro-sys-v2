@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'package:uuid/uuid.dart';
 import '../core/design.dart';
 import '../core/catalog_codes.dart';
+import '../core/page_links.dart';
 import 'asset_inbox.dart';
 import 'catalog_labels.dart';
 import 'catalog_entry.dart'
@@ -31,6 +32,7 @@ part 'finance_ar.dart';
 part 'finance_ar_forms.dart';
 part 'finance_ar_invoice.dart';
 part 'finance_home.dart';
+part 'finance_paths.dart';
 part 'inventory.dart';
 part 'inventory_choices.dart';
 part 'inventory_forms.dart';
@@ -199,10 +201,14 @@ class FinancePage extends StatefulWidget {
     this.exitWorkspace,
     this.inventoryOnly = false,
     this.warehouseCatalog,
+    this.webPath,
+    this.onNavigate,
   });
   final VoidCallback? exitWorkspace;
   final bool inventoryOnly;
   final CatalogRequest? warehouseCatalog;
+  final String? webPath;
+  final ValueChanged<Uri>? onNavigate;
   final bool useWorkspaceHeader;
   final Widget Function(BuildContext, List<HomeTask>)? settingsBuilder;
   final Map<String, List<HomeTask>> extraModules;
@@ -228,6 +234,16 @@ abstract class FinanceHomeState extends State<FinancePage> {
 }
 
 class _FinancePageState extends FinanceHomeState {
+  String? _published;
+  int _routeGeneration = 0;
+  @override
+  void didUpdateWidget(FinancePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.webPath != null && widget.webPath != oldWidget.webPath) {
+      _acceptPath(widget.webPath!);
+    }
+  }
+
   @override
   GuideSnapshot? get dialogGuidance {
     final area = _areaKey.currentState;
@@ -780,6 +796,10 @@ class _FinancePageState extends FinanceHomeState {
   @override
   void initState() {
     super.initState();
+    if (PageLinks.task(widget.webPath)) {
+      _acceptPath(widget.webPath!);
+      return;
+    }
     if (widget.inventoryOnly) {
       page = _Page.inventory;
       return;
@@ -882,6 +902,7 @@ class _FinancePageState extends FinanceHomeState {
       error = '';
       page = target;
     });
+    _publishPage();
     if (target == _Page.home) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && page == _Page.home && lastTask?.context != null) {
@@ -1576,13 +1597,21 @@ class _FinancePageState extends FinanceHomeState {
         journal: (kind) => _start(kind),
         busy: busy,
         parentError: error,
-        remember: (view) => arView = view,
+        remember: (view) {
+          arView = view;
+          _publishPage(PageLinks.receivables[view.name]);
+        },
       );
     }
     return _Payables(
       key: _areaKey,
       initialView: apView,
       initialPosting: openPosting,
+      onSection: (view) {
+        openPosting = false;
+        apView = view;
+        _publishPage(PageLinks.payables[view.name]);
+      },
       setup: config,
       admin: widget.admin,
       request: widget.request,

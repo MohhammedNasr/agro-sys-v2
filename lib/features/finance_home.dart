@@ -34,11 +34,16 @@ extension _HomeActions on _FinancePageState {
         (
           label: bi('Company assets', 'أصول الشركة'),
           icon: Icons.computer_outlined,
-          open: () => _launchTask('FA', (
-            label: opLabel('inquiry'),
-            icon: Icons.manage_search,
-            open: () => operations('inquiry'),
-          )),
+          open:
+              widget.admin &&
+                  widget.warehouseCatalog != null &&
+                  widget.onNavigate != null
+              ? () => _publishPage(PageLinks.assets)
+              : () => _launchTask('FA', (
+                  label: opLabel('inquiry'),
+                  icon: Icons.manage_search,
+                  open: () => operations('inquiry'),
+                )),
         ),
       ];
     }
@@ -46,6 +51,20 @@ extension _HomeActions on _FinancePageState {
       return [
         for (final area in _StockArea.values)
           (label: area.label, icon: area.icon, open: () => _inventory(area)),
+        if (widget.admin &&
+            widget.warehouseCatalog != null &&
+            widget.onNavigate != null) ...[
+          (
+            label: bi('Item register', 'سجل الأصناف'),
+            icon: Icons.table_rows_outlined,
+            open: () => _publishPage(PageLinks.items),
+          ),
+          (
+            label: bi('Asset register', 'سجل الأصول'),
+            icon: Icons.chair_outlined,
+            open: () => _publishPage(PageLinks.assets),
+          ),
+        ],
       ];
     }
     if (target == 'PO') {

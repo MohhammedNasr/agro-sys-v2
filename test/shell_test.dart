@@ -8,6 +8,7 @@ import 'package:agronova/features/site_workforce.dart';
 import 'package:agronova/features/caravan_plan.dart';
 import 'package:agronova/features/contracts.dart';
 import 'package:agronova/features/shell.dart';
+import 'package:agronova/features/catalog_entry.dart';
 import 'package:agronova/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -62,7 +63,10 @@ class _WarehouseRepository extends _Repository {
             'body': {'unit': 'BU1', 'life': '60', 'description': 'Corporate'},
           },
         ],
+        'choices' => {'rows': []},
+        'register' => {'rows': [], 'more': false, 'count': 0},
         'inv_load' => {
+          if (firstRole == 'admin') 'admin': true,
           'employee': 'member-first',
           'currency': 'EGP',
           'scale': 2,
@@ -321,6 +325,228 @@ Future<void> _openSetting(WidgetTester tester, String section) async {
 }
 
 void main() {
+  test(
+    'Shared paths retain only the page, with help and static assets separate',
+    () async {
+      final parser = WorkspaceRouteParser();
+      for (final path in [
+        '/assets',
+        '/items',
+        '/inventory',
+        '/inventory/documents',
+        '/finance/fixed-assets',
+        '/purchasing/orders',
+        '/warehouses',
+      ]) {
+        final uri = await parser.parseRouteInformation(
+          RouteInformation(
+            uri: Uri.parse('$path/?search=private&token=example'),
+          ),
+        );
+        expect(uri.toString(), path);
+        expect(WorkspaceSection.parse(uri), WorkspaceSection.overview);
+      }
+      expect(
+        WorkspaceSection.parse(Uri.parse('/assets/FontManifest.json')),
+        isNull,
+      );
+      expect(
+        WorkspaceSection.parse(Uri.parse('/settings/housing?site=one')),
+        WorkspaceSection.housing,
+      );
+      expect(WorkspaceSection.parse(Uri.parse('/help/assets')), isNull);
+    },
+  );
+
+  for (final admin in [true, false]) {
+    testWidgets(
+      'Direct asset link and browser navigation share both registers admin=$admin',
+      (t) async {
+        appLanguage.value = 'ar';
+        SharedPreferences.setMockInitialValues({});
+        FormDraftStore.testInstance = FormDraftStore(_MemoryDraftStorage());
+        addTearDown(() => FormDraftStore.testInstance = null);
+        await t.binding.setSurfaceSize(const Size(1366, 768));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        final repo = _WarehouseRepository()
+          ..firstRole = 'admin'
+          ..singleCompany = true;
+        addTearDown(() => unawaited(repo.client.dispose()));
+        final controller = WorkspaceController(repo);
+        addTearDown(controller.dispose);
+        await controller.refresh();
+        final router = WorkspaceRouter(
+          (uri, go) => admin
+              ? WorkspaceShell(
+                  controller: controller,
+                  location: uri,
+                  onNavigate: go,
+                  onSignOut: () async {},
+                )
+              : CatalogEntryPage(
+                  userId: 'employee',
+                  location: uri,
+                  onNavigate: go,
+                  signOut: () {},
+                  info: const {
+                    'active': true,
+                    'manager': true,
+                    'details': true,
+                    'registers': true,
+                    'warehouse': 'Main',
+                    'name': 'مخازن',
+                  },
+                  request: (action, data) async {
+                    if (action == 'register') {
+                      return {'rows': [], 'more': false, 'count': 0};
+                    }
+                    if (action == 'choices') return {'rows': []};
+                    if (action == 'inv_load') {
+                      return {
+                        'employee': 'manager',
+                        'admin': true,
+                        'months': ['2026-12'],
+                        'stores': [
+                          {
+                            'id': 1,
+                            'role': 'admin',
+                            'code': 'WH',
+                            'state': 'active',
+                            'name': 'Main',
+                            'entity': '01',
+                            'bins': ['MAIN'],
+                          },
+                        ],
+                      };
+                    }
+                    fail(action);
+                  },
+                ),
+          helpBuilder: (_, _) => const SizedBox.shrink(),
+        );
+        addTearDown(router.dispose);
+        final provider = PlatformRouteInformationProvider(
+          initialRouteInformation: RouteInformation(uri: Uri.parse('/assets')),
+        );
+        addTearDown(provider.dispose);
+        await t.pumpWidget(
+          MaterialApp.router(
+            theme: agronovaTheme(),
+            locale: const Locale('ar'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            routeInformationParser: WorkspaceRouteParser(),
+            routeInformationProvider: provider,
+            routerDelegate: router,
+          ),
+        );
+        await t.pumpAndSettle();
+        Future<void> tap(Finder f) async {
+          expect(f, findsWidgets);
+          await t.ensureVisible(f.first);
+          await t.pumpAndSettle();
+          await t.tap(f.first);
+          await t.pumpAndSettle();
+        }
+
+        Future<void> browse(String path) async {
+          await router.setNewRoutePath(Uri.parse(path));
+          await t.pumpAndSettle();
+          expect(router.currentConfiguration.path, path);
+        }
+
+        expect(find.text('سجل الأصول'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('copy-register-link')),
+          findsOneWidget,
+        );
+        String? copied;
+        t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = call.arguments['text'];
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+        await tap(find.byKey(const ValueKey('copy-register-link')));
+        expect(copied, 'https://agro-sys-v2.vercel.app/assets');
+        await tap(find.text('إضافة أصل'));
+        expect(
+          t
+              .state<ScrollableState>(
+                find
+                    .descendant(
+                      of: find.byKey(const ValueKey('editor-scroll-base')),
+                      matching: find.byType(Scrollable),
+                    )
+                    .first,
+              )
+              .position
+              .maxScrollExtent,
+          0,
+        );
+        expect(
+          find.byKey(const ValueKey('entry-buy.quick.price')).hitTestable(),
+          findsOneWidget,
+        );
+        expect(find.text('إهلاك'), findsNothing);
+        await tap(find.byKey(const ValueKey('entry-category')));
+        expect(find.text('أثاث مكتبي'), findsWidgets);
+        await browse('/items');
+        expect(find.text('سجل الأصناف'), findsOneWidget);
+        expect(find.text('إضافة أصل'), findsNothing);
+        await browse('/inventory');
+        await tap(find.byKey(const ValueKey('warehouse-assets')));
+        expect(router.currentConfiguration.path, '/assets');
+        expect(find.text('سجل الأصول'), findsOneWidget);
+        await tap(find.byType(BackButton));
+        expect(router.currentConfiguration.path, '/inventory');
+        await browse('/inventory/documents');
+        expect(find.text('المستندات'), findsWidgets);
+        await tap(find.text('الأرصدة'));
+        expect(router.currentConfiguration.path, '/inventory');
+        await tap(find.byKey(const ValueKey('warehouse-items')));
+        expect(router.currentConfiguration.path, '/items');
+        expect(find.text('سجل الأصناف'), findsOneWidget);
+        await tap(find.byKey(const ValueKey('copy-register-link')));
+        expect(copied, 'https://agro-sys-v2.vercel.app/items');
+        await browse('/');
+        if (admin) {
+          await tap(find.byKey(const ValueKey('finance-INV')));
+          await tap(find.text('سجل الأصول'));
+          expect(router.currentConfiguration.path, '/assets');
+          expect(find.text('إضافة أصل'), findsOneWidget);
+          await browse('/');
+          await tap(find.byKey(const ValueKey('finance-الشركة')));
+          await tap(find.text('أصول الشركة'));
+          expect(router.currentConfiguration.path, '/assets');
+          expect(find.text('إضافة أصل'), findsOneWidget);
+          await browse('/finance/fixed-assets');
+          expect(find.text('استعلام الأصول'), findsWidgets);
+          await browse('/inventory');
+          expect(
+            find.byKey(const ValueKey('warehouse-assets')),
+            findsOneWidget,
+          );
+        } else {
+          await tap(find.text('سجل الأصول'));
+          expect(router.currentConfiguration.path, '/assets');
+          await browse('/finance/fixed-assets');
+          expect(find.text('استعلام الأصول'), findsNothing);
+        }
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
+
   test(
     'Cabin labels isolate mixed scripts without changing occupancy rules',
     () {

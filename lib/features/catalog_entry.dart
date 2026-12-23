@@ -13,6 +13,8 @@ import '../core/design.dart';
 import '../core/finance.dart' show Data, western, money;
 import '../core/form_drafts.dart';
 import '../core/tutorials.dart';
+import '../core/page_links.dart';
+import '../core/help_links.dart';
 import '../l10n/l10n.dart';
 
 part 'catalog_register.dart';
@@ -22,11 +24,37 @@ part 'catalog_filters.dart';
 
 typedef CatalogRequest = Future<Data?> Function(String action, Data input);
 
+Future<void> copyPageLink(BuildContext context, String path) async {
+  final url = Uri.https(HelpLinks.host, path).toString();
+  try {
+    await Clipboard.setData(ClipboardData(text: url));
+    if (context.mounted) {
+      showFeedback(context, bi('Link copied', 'تم نسخ الرابط'));
+    }
+  } catch (_) {
+    if (!context.mounted) return;
+    await showWorkspaceDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: PopupHeading(
+          title: bi('Copy link', 'نسخ الرابط'),
+          onClose: () => Navigator.pop(ctx),
+        ),
+        content: SelectableText(url, textDirection: TextDirection.ltr),
+      ),
+    );
+  }
+}
+
 /// Only mounted after the normal company snapshot returned no membership.
 /// Deep links cannot place the full workspace underneath this screen.
 class CatalogGate extends StatefulWidget {
+  final Uri? location;
+  final ValueChanged<Uri>? onNavigate;
   const CatalogGate({
     super.key,
+    this.location,
+    this.onNavigate,
     required this.request,
     required this.fallback,
     required this.signOut,
@@ -52,6 +80,8 @@ class _CatalogGateState extends State<CatalogGate> {
       final info = snapshot.data;
       if (info == null) return widget.fallback;
       return CatalogEntryPage(
+        location: widget.location,
+        onNavigate: widget.onNavigate,
         info: info,
         request: widget.request,
         signOut: widget.signOut,
@@ -65,8 +95,12 @@ String _title(bool asset) =>
     asset ? bi('Add asset', 'إضافة أصل') : bi('Add item', 'إضافة صنف');
 
 class CatalogEntryPage extends StatefulWidget {
+  final Uri? location;
+  final ValueChanged<Uri>? onNavigate;
   const CatalogEntryPage({
     super.key,
+    this.location,
+    this.onNavigate,
     required this.info,
     required this.request,
     required this.signOut,
@@ -81,8 +115,28 @@ class CatalogEntryPage extends StatefulWidget {
 }
 
 class _CatalogEntryPageState extends State<CatalogEntryPage> {
-  bool? register;
-  bool stock = false;
+  String localPath = '/';
+  String registerReturn = '/';
+
+  @override
+  void didUpdateWidget(CatalogEntryPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (PageLinks.catalog(path) &&
+        !PageLinks.catalog(oldWidget.location?.path)) {
+      final previous = oldWidget.location?.path;
+      registerReturn = PageLinks.warehouse(previous) ? previous! : '/';
+    }
+  }
+
+  String get path => widget.location?.path ?? localPath;
+  void visit(String target) {
+    if (widget.onNavigate != null) {
+      widget.onNavigate!(Uri(path: target));
+    } else {
+      setState(() => localPath = target);
+    }
+  }
+
   Data? lastLabel;
   bool lastAsset = false;
   @override
@@ -94,9 +148,47 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
     final theme = Theme.of(context).textTheme;
     final registers = info['registers'] == true;
     final manager = info['manager'] == true;
-    if (stock && manager) {
+    final canRegister = registers && (manager || info['active'] == true);
+    final register = canRegister && PageLinks.catalog(path)
+        ? path == PageLinks.assets
+        : null;
+    if (path != '/' &&
+        register == null &&
+        !(manager && PageLinks.warehouse(path))) {
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    bi(
+                      'This account cannot open this page.',
+                      'الحساب الحالي ليس له صلاحية لفتح هذه الصفحة.',
+                    ),
+                    textAlign: TextAlign.center,
+                    style: theme.titleMedium,
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () => visit('/'),
+                    icon: const Icon(Icons.home_outlined),
+                    label: Text(bi('Home', 'الرئيسية')),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    if (PageLinks.warehouse(path) && manager) {
       return FinancePage(
         inventoryOnly: true,
+        webPath: widget.location?.path,
+        onNavigate: widget.onNavigate,
         warehouseCatalog: info['details'] == true
             ? (action, data) {
                 final clean = {...data}..remove('_store');
@@ -116,7 +208,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
           if (!action.startsWith('inv_')) throw StateError('access_denied');
           return request(action, data);
         },
-        exitWorkspace: () => setState(() => stock = false),
+        exitWorkspace: () => visit('/'),
       );
     }
     Future<bool> open(bool asset, {Data? row, Data? variant}) async {
@@ -165,12 +257,13 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
 
     if (register != null) {
       return _CatalogRegister(
-        asset: register!,
+        key: ValueKey(register),
+        asset: register,
         manager: manager,
         details: info['details'] == true,
         request: request,
         open: open,
-        back: () => setState(() => register = null),
+        back: () => visit(registerReturn),
       );
     }
     return Scaffold(
@@ -244,7 +337,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                           'المخازن وحركات المخزون',
                         ),
                         translateLabel: false,
-                        onPressed: () => setState(() => stock = true),
+                        onPressed: () => visit(PageLinks.inventory),
                       ),
                     ),
                   if (info['active'] != true)
@@ -278,7 +371,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                           onPressed: () => open(asset),
                         ),
                       ),
-                  if ((manager || info['active'] == true) && registers) ...[
+                  if (canRegister) ...[
                     Wrap(
                       spacing: 12,
                       runSpacing: 10,
@@ -287,7 +380,9 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                           OutlinedButton.icon(
                             icon: const Icon(Icons.table_rows_outlined),
                             label: Text(_registerTitle(asset)),
-                            onPressed: () => setState(() => register = asset),
+                            onPressed: () => visit(
+                              asset ? PageLinks.assets : PageLinks.items,
+                            ),
                           ),
                       ],
                     ),
@@ -774,7 +869,7 @@ class _EntryFormState extends State<_EntryForm> {
     }
     final caption = switch (key) {
       'serial' => bi('Generate serial', 'إنشاء رقم'),
-      'number' => bi('Generate number', 'إنشاء رقم'),
+      'number' => bi('Generate number', 'إنشاء كود'),
       'barcode' => bi('Generate barcode', 'إنشاء باركود'),
       _ => bi('Generate SKU', 'إنشاء كود'),
     };

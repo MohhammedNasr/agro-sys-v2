@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/design.dart';
 import 'core/help_links.dart';
+import 'core/page_links.dart';
 import 'core/help_url_strategy.dart'
     if (dart.library.js_interop) 'core/help_url_strategy_web.dart';
 import 'core/tutorials.dart';
@@ -306,6 +307,8 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
         final userId = widget.client.auth.currentUser?.id;
         if (failed || userId == null) return fallback;
         return CatalogGate(
+          location: widget.location,
+          onNavigate: widget.go,
           userId: userId,
           fallback: fallback,
           signOut: signOut,
@@ -317,10 +320,15 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
       }
       final address = _address;
       final section = WorkspaceSection.parse(widget.location);
+      final task = PageLinks.task(widget.location.path);
       final restricted =
-          section != null &&
-          section.relation != null &&
-          !section.canOpen(controller);
+          (task &&
+              (!controller.canManage ||
+                  (PageLinks.catalog(widget.location.path) &&
+                      !controller.canAdmin))) ||
+          (section != null &&
+              section.relation != null &&
+              !section.canOpen(controller));
       if (restricted ||
           (section == null &&
               widget.location.path.isNotEmpty &&
@@ -329,7 +337,12 @@ class _AuthorizedState extends State<_Authorized> with WidgetsBindingObserver {
           title: restricted
               ? bi('Access restricted', 'لا توجد صلاحية لعرض هذه الصفحة')
               : context.l10n.ctrUnavailable,
-          body: restricted
+          body: task
+              ? bi(
+                  'This account does not have access to this page.',
+                  'الحساب الحالي ليس له صلاحية لفتح هذه الصفحة.',
+                )
+              : restricted
               ? bi(
                   'Site records require a manager or company administrator.',
                   'يتطلب فتح سجلات الموقع صلاحية المدير أو مسؤول الشركة.',

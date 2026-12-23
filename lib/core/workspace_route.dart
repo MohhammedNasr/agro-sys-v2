@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'workspace.dart';
 import 'help_links.dart';
+import 'page_links.dart';
 
 enum WorkspaceSection {
   overview('/'),
@@ -32,9 +33,11 @@ enum WorkspaceSection {
     residents || matches => housing,
     _ => settings,
   };
-  static WorkspaceSection? parse(Uri uri) => values
-      .where((section) => section.path == canonical(uri).path)
-      .firstOrNull;
+  static WorkspaceSection? parse(Uri uri) => PageLinks.task(uri.path)
+      ? overview
+      : values
+            .where((section) => section.path == canonical(uri).path)
+            .firstOrNull;
 
   static Uri canonical(Uri uri) => uri.path == '/setup-and-maintenance'
       ? uri.replace(path: settings.path)
@@ -85,11 +88,29 @@ class WorkspaceRouteParser extends RouteInformationParser<Uri> {
       SynchronousFuture(
         HelpLinks.matches(routeInformation.uri.path)
             ? HelpLinks.route(HelpLinks.category(routeInformation.uri))
-            : WorkspaceSection.canonical(routeInformation.uri),
+            : WorkspaceSection.canonical(
+                PageLinks.canonical(routeInformation.uri),
+              ),
       );
   @override
   RouteInformation restoreRouteInformation(Uri configuration) =>
       RouteInformation(uri: configuration);
+}
+
+/// Nested navigators keep their initial route builder. Expose address changes
+/// through an inherited dependency without destroying the underlying forms.
+class WorkspaceLocation extends InheritedWidget {
+  const WorkspaceLocation({
+    super.key,
+    required this.location,
+    required super.child,
+  });
+  final Uri location;
+  static Uri? of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<WorkspaceLocation>()?.location;
+  @override
+  bool updateShouldNotify(WorkspaceLocation oldWidget) =>
+      oldWidget.location != location;
 }
 
 class WorkspaceRouter extends RouterDelegate<Uri>
@@ -163,7 +184,10 @@ class WorkspaceRouter extends RouterDelegate<Uri>
     pages: [
       MaterialPage<void>(
         key: const ValueKey('workspace-session'),
-        child: screen(_workspace, go),
+        child: WorkspaceLocation(
+          location: _workspace,
+          child: screen(_workspace, go),
+        ),
       ),
       if (_ready && _inHelp)
         MaterialPage<void>(

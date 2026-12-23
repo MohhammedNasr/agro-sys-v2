@@ -211,6 +211,9 @@ class _OperationsState extends State<_Operations>
       selected = null;
       host.operationView = next;
     });
+    if (PageLinks.operations.containsKey(next)) {
+      host._publishPage(PageLinks.operations[next]);
+    }
     top();
   }
 

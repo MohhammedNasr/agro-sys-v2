@@ -13,8 +13,8 @@ const _articles = <GuideTopic, _Article>{
     'Where do I manage company assets?',
     'أين أسجّل أجهزة الشركة والأثاث؟',
     companyAssetKeywords,
-    'Home → Company → Company assets opens the register for the selected book. Search by asset number, location or employee. For a new PC or desk choose Add asset, enter its number, description, category, cost, units, service date and location. Add the custodian and serial when available. Check Pending additions after saving.',
-    'من الرئيسية ← الشركة ← أصول الشركة اختر الدفتر. ابحث برقم الأصل أو الموقع أو الموظف. لتسجيل كمبيوتر أو مكتب اختر «إضافة أصل يدوياً». أدخل الرقم والوصف والفئة والتكلفة والعدد وتاريخ بدء الخدمة والموقع. أضف اسم الموظف والمسلسل إن وُجدا. بعد الحفظ راجع «إضافات معلقة».',
+    'To register desks, chairs or computers, open Inventory → Asset register → Add asset. Enter the name, category, location, quantity and purchase price. Use Copy link to share the register. For accounting, use Fixed assets → Asset inquiry and select the book.',
+    'لتسجيل مكتب أو كرسي أو كمبيوتر، افتح المخزون ← سجل الأصول ← إضافة أصل. اكتب الاسم واختر التصنيف وحدد المكان والعدد وسعر الشراء. اضغط «نسخ الرابط» لمشاركة السجل. لمراجعة الدفتر المحاسبي، افتح الأصول الثابتة ← استعلام الأصول واختر الدفتر.',
   ),
   GuideTopic.assetOrStock: _Article(
     'Should I use fixed assets or inventory?',
@@ -27,8 +27,8 @@ const _articles = <GuideTopic, _Article>{
     'Why is my new asset missing from the register?',
     'لماذا لا يظهر الأصل بعد حفظه؟',
     'asset posting pending additions inquiry ready draft posted saved سجل الأصول إضافة معلقة اختفى حفظ ترحيل جاهز مسودة',
-    'Open Company assets → Pending additions in the same book. Check the asset number and complete any missing details. Set Ready to post and save. An administrator reviews the asset and selects Post asset. This adds it to Asset inquiry and creates a draft journal for separate review. Check the book and period if it shows an exception.',
-    'من «أصول الشركة» افتح «إضافات معلقة» في نفس الدفتر. راجع رقم الأصل وأكمل بياناته، ثم اختر «جاهز للترحيل» واحفظ. يراجع المسؤول الأصل ويختار «ترحيل الأصل» ليظهر في «استعلام الأصول» مع مسودة قيد تُراجع بشكل منفصل. في حالة الاستثناء راجع الدفتر والفترة.',
+    'Open Fixed assets → Asset inquiry → Pending additions in the same book. Check the asset number and complete any missing details. Set Ready to post and save. An administrator reviews the asset and selects Post asset. This adds it to Asset inquiry and creates a draft journal for separate review. Check the book and period if it shows an exception.',
+    'من «الأصول الثابتة» افتح «استعلام الأصول» ثم «إضافات معلقة» في نفس الدفتر. راجع رقم الأصل وأكمل بياناته، ثم اختر «جاهز للترحيل» واحفظ. يراجع المسؤول الأصل ويختار «ترحيل الأصل» ليظهر في «استعلام الأصول» مع مسودة قيد تُراجع بشكل منفصل. في حالة الاستثناء راجع الدفتر والفترة.',
   ),
   GuideTopic.assetBook: _Article(
     'Why can’t I add an asset?',

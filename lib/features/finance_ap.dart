@@ -17,6 +17,7 @@ class _Payables extends StatefulWidget implements _PostingSource {
     super.key,
     required this.initialView,
     required this.initialPosting,
+    required this.onSection,
     required this.setup,
     required this.request,
     required this.admin,
@@ -29,6 +30,7 @@ class _Payables extends StatefulWidget implements _PostingSource {
     required this.busy,
     required this.parentError,
   });
+  final ValueChanged<_ApView> onSection;
   final _ApView initialView;
   final bool initialPosting;
   @override
@@ -187,6 +189,7 @@ class _PayablesState extends State<_Payables>
         limit = 25;
       }
     });
+    if (dashboard) widget.onSection(next);
     if (next == _ApView.payments) _run(_load);
   }
 
@@ -218,6 +221,7 @@ class _PayablesState extends State<_Payables>
         error = '';
         current = null;
       });
+      widget.onSection(view);
       return;
     }
     if (dashboard) {
@@ -695,10 +699,12 @@ class _PayablesState extends State<_Payables>
             _text('الرقم الضريبي', p['taxId'], (v) => p['taxId'] = v),
             _text('الهاتف', p['phone'], (v) => p['phone'] = v),
             _text('البريد الإلكتروني', p['email'], (v) => p['email'] = v),
-            _filter('حالة المورد', p['active'] ? 'on' : 'off', const {
-              'on': 'نشط',
-              'off': 'موقوف',
-            }, (s) => setState(() => p['active'] = s == 'on')),
+            _filter(
+              'حالة المورد',
+              p['active'] ? 'on' : 'off',
+              const {'on': 'نشط', 'off': 'موقوف'},
+              (s) => setState(() => p['active'] = s == 'on'),
+            ),
           ]),
         ],
         hint:
