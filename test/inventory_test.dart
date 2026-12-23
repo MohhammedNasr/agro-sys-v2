@@ -144,7 +144,7 @@ void main() {
 
       await tap(find.byKey(const ValueKey('finance-INV')));
       final warehouse = ar ? 'إدارة المخازن' : 'Warehouses',
-          mine = ar ? 'مخزني' : 'My warehouse',
+          mine = ar ? 'أصناف المخزن' : 'My warehouse',
           transfers = ar ? 'التحويلات بين المخازن' : 'Warehouse transfers';
       for (final title in [warehouse, mine, transfers]) {
         expect(find.text(title), findsOneWidget);
@@ -160,8 +160,8 @@ void main() {
       expect(find.byType(Dialog), findsOneWidget);
       GuideSnapshot snapshot() => finance.currentState!.dialogGuidance!;
       expect(snapshot().topic, GuideTopic.inventoryItem);
-      expect(snapshot().step, contains(ar ? 'رمز الصنف' : 'SKU'));
-      expect(snapshot().step, contains(ar ? 'الفئة' : 'Category'));
+      expect(snapshot().step, contains(ar ? 'كود الصنف' : 'SKU'));
+      expect(snapshot().step, contains(ar ? 'التصنيف' : 'Category'));
       Finder field(String label) => find.byWidgetPredicate(
         (w) => w is TextField && w.decoration?.labelText == '$label *',
       );
@@ -173,14 +173,14 @@ void main() {
         await t.pumpAndSettle();
       }
 
-      final category = ar ? 'الفئة' : 'Category';
-      final unit = ar ? 'الوحدة الأساسية' : 'Base unit';
+      final category = ar ? 'التصنيف' : 'Category';
+      final unit = ar ? 'وحدة الصرف' : 'Base unit';
       final plus = find.descendant(
         of: find.byType(Dialog),
         matching: find.byIcon(Icons.add),
       );
       await tap(find.byKey(const ValueKey('generate-code')));
-      final code = field(ar ? 'رمز الصنف (SKU)' : 'SKU');
+      final code = field(ar ? 'كود الصنف (SKU)' : 'SKU');
       final first = t.widget<TextField>(code).controller!.text;
       expect(first, matches(r'^SKU-[A-Z2-9]{10}$'));
       await tap(find.byKey(const ValueKey('generate-code')));
@@ -198,7 +198,7 @@ void main() {
         checksum += int.parse(number[i]) * (i.isEven ? 1 : 3);
       }
       expect(checksum % 10, 0);
-      await type(ar ? 'رمز الصنف (SKU)' : 'SKU', '5123456');
+      await type(ar ? 'كود الصنف (SKU)' : 'SKU', '5123456');
       expect(snapshot().step, contains('SKU'));
       await type(category, 'wat');
       expect(find.text('Water'), findsOneWidget);
@@ -228,7 +228,7 @@ void main() {
       expect(finance.currentState!.dialogGuidance, isNull);
       expect(created, isEmpty);
       await tap(find.text(ar ? 'إضافة صنف' : 'Add item'));
-      await type(ar ? 'رمز الصنف (SKU)' : 'SKU', 'P-123');
+      await type(ar ? 'كود الصنف (SKU)' : 'SKU', 'P-123');
       await type(ar ? 'الاسم' : 'Name', 'private entry');
       await tap(find.byKey(const ValueKey('generate-barcode')));
       final savedBarcode = t.widget<TextField>(barcode).controller!.text;
@@ -242,7 +242,7 @@ void main() {
       }
       await type(unit, 'bOx');
       expect(plus, findsNothing);
-      final pack = ar ? 'الوحدات بالعبوة' : 'Units per pack';
+      final pack = ar ? 'عدد الوحدات في العبوة' : 'Units per pack';
       await type(pack, '1.5');
       expect(snapshot().step, contains(pack));
       await type(pack, '10');

@@ -67,3 +67,5 @@ do $$ begin
  assert exists(select from agronova_private.finance_items where kind='asset' and body->>'number'='WOOD-3' and state='new' and body->>'cost'='144702');
 end $$;
 set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000006';
+
+\ir warehouse_catalog.sql

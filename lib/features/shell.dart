@@ -762,6 +762,15 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
             : const {},
         company: company.name,
         admin: controller.canAdmin,
+        warehouseCatalog: controller.canAdmin
+            ? (action, data) async => await controller.repository.client.rpc(
+                'catalog_entry',
+                params: {
+                  'p_action': action,
+                  'p_data': {...data, '_company': company.id},
+                },
+              )
+            : null,
         request: _numbered
             .putIfAbsent((
               company.id,

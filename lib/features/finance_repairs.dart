@@ -42,7 +42,7 @@ String get _reportTitle => bi(
 );
 String get _noStock => bi(
   'For stocked parts, use My Warehouse → Issue to repair. Only enter direct purchases here.',
-  'لقطع الغيار المخزنة استخدم مخزني ← صرف لإصلاح. أدخل المشتريات المباشرة فقط هنا.',
+  'لقطع الغيار المخزنة استخدم أصناف المخزن ← صرف لإصلاح. أدخل المشتريات المباشرة فقط هنا.',
 );
 String get _na => bi('Unavailable', 'غير متاح');
 String? repairMessage(PostgrestException e) => switch (e.message) {

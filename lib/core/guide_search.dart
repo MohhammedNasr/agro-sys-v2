@@ -284,7 +284,7 @@ extension GuideSearch on WorkflowAssistant {
     GuideTopic.opening ||
     GuideTopic.itemApproval ||
     GuideTopic.custody ||
-    GuideTopic.counts => bi('My warehouse', 'مخزني'),
+    GuideTopic.counts => bi('My warehouse', 'أصناف المخزن'),
     GuideTopic.stockTransfer => bi(
       'Warehouse transfers',
       'التحويلات بين المخازن',

@@ -70,6 +70,18 @@ void main() {
               (w.decoration?.labelText ?? '').startsWith(name),
         );
         await tap(find.text('إضافة أصل'));
+        if (width == 360) {
+          t.view.viewInsets = const FakeViewPadding(bottom: 380);
+          addTearDown(t.view.resetViewInsets);
+          await t.pumpAndSettle();
+          expect(k('compact-editor-section').hitTestable(), findsOneWidget);
+          expect(find.text('حفظ').hitTestable(), findsOneWidget);
+          await type(k('entry-description'), 'شاشة');
+          expect(t.takeException(), isNull);
+          t.view.resetViewInsets();
+          await t.pumpAndSettle();
+          expect(find.text('شاشة'), findsOneWidget);
+        }
         await tap(k('generate-number'));
         await type(k('entry-description'), 'شاشة فرعية');
         await type(k('entry-category'), 'معدات حقلية');

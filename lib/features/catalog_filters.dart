@@ -21,7 +21,7 @@ extension _CatalogTools on _CatalogRegisterState {
     } catch (_) {}
     if (!mounted) return;
     final labels = {
-      'category': bi('Category', 'الفئة'),
+      'category': bi('Category', 'التصنيف'),
       'type': bi('Type', 'النوع'),
       'material': bi('Material', 'الخامة'),
       'shape': bi('Shape', 'الشكل'),
@@ -40,7 +40,7 @@ extension _CatalogTools on _CatalogRegisterState {
       if (widget.manager) ...{
         'supplier': 'المورد',
         'invoice': 'رقم الفاتورة',
-        if (!asset) 'lot': 'رقم التشغيلة',
+        if (!asset) 'lot': 'رقم الدفعة',
         'from': 'الشراء من',
         'to': 'الشراء إلى',
       },

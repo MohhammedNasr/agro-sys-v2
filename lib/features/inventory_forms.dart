@@ -68,14 +68,14 @@ class _StockDialogState extends State<_StockDialog>
     final sku = key == 'code';
     final input = field(
       key,
-      sku ? bi('SKU', 'رمز الصنف (SKU)') : bi('Barcode', 'الباركود'),
+      sku ? bi('SKU', 'كود الصنف (SKU)') : bi('Barcode', 'الباركود'),
       focus: sku,
       required: sku,
       max: sku ? 48 : 80,
     );
     final label = sku
-        ? bi('Generate SKU', 'توليد رمز')
-        : bi('Generate barcode', 'توليد باركود');
+        ? bi('Generate SKU', 'إنشاء كود')
+        : bi('Generate barcode', 'إنشاء باركود');
     final button = OutlinedButton.icon(
       key: ValueKey('generate-$key'),
       onPressed: busy ? null : () => _generate(key),
@@ -179,7 +179,7 @@ class _StockDialogState extends State<_StockDialog>
               (_failure as PostgrestException).message == 'inv_duplicate'
         ? bi(
             'Search for the existing code or barcode first. For a different item, generate a new identifier and save again.',
-            'ابحث بالكود أو الباركود أولًا. إذا كان صنفًا مختلفًا، ولّد رمزًا جديدًا وأعد الحفظ.',
+            'ابحث بالكود أو الباركود أولًا. لو الصنف مختلف، اضغط «إنشاء كود» وأعد الحفظ.',
           )
         : error.isNotEmpty
         ? bi(
@@ -194,7 +194,7 @@ class _StockDialogState extends State<_StockDialog>
         : a == 'item'
         ? bi(
             'Review the SKU, ownership, pack size and tracking. Save submits the item for administrator approval. Stock starts at zero.',
-            'راجع رمز الصنف والملكية وحجم العبوة والتتبع. اضغط «حفظ» لإرسال الصنف لاعتماد المسؤول. يبدأ الرصيد بصفر.',
+            'راجع كود الصنف والملكية وحجم العبوة والتتبع. اضغط «حفظ» لإرسال الصنف لاعتماد المسؤول. يبدأ الرصيد بصفر.',
           )
         : bi(
             'Review the details before confirming. Availability and permissions are checked when you submit.',
@@ -233,7 +233,7 @@ class _StockDialogState extends State<_StockDialog>
           value.toUpperCase() == x[other]?.toString().toUpperCase()) {
         return bi(
           'Already used. Enter or generate a different code.',
-          'الرمز مستخدم. اكتب رمزًا آخر أو ولّد رمزًا جديدًا.',
+          'الكود مستخدم. اكتب كود آخر أو اضغط «إنشاء كود».',
         );
       }
     }
@@ -335,6 +335,11 @@ class _StockDialogState extends State<_StockDialog>
           final value = _cleanChoice(item[key] ?? '');
           if (value.isNotEmpty)
             catalog[key]!.putIfAbsent(_choiceKey(value), () => value);
+        }
+      }
+      for (final key in ['category', 'uom']) {
+        for (final label in catalogPresets(key)) {
+          catalog[key]!.putIfAbsent(_choiceKey(label), () => label);
         }
       }
       final ea = catalog['uom']!.putIfAbsent('ea', () => 'EA');
@@ -697,17 +702,17 @@ class _StockDialogState extends State<_StockDialog>
         return [
           identifier('code'),
           name,
-          field('arabic', bi('Arabic name', 'الاسم بالعربية'), required: false),
+          field('arabic', bi('Arabic name', 'الاسم بالعربي'), required: false),
           identifier('barcode'),
-          choice('category', bi('Category', 'الفئة'), 70),
-          choose('kind', bi('Ownership / use', 'الملكية والاستخدام'), [
+          choice('category', bi('Category', 'التصنيف'), 70),
+          choose('kind', bi('Ownership / use', 'استخدام الصنف'), [
             'stock',
             'consumable',
             'tool',
             'customer',
           ]),
-          choice('uom', bi('Base unit', 'الوحدة الأساسية'), 16),
-          field('pack', bi('Units per pack', 'الوحدات بالعبوة'), number: true),
+          choice('uom', bi('Base unit', 'وحدة الصرف'), 16),
+          field('pack', bi('Units per pack', 'عدد الوحدات في العبوة'), number: true),
           choose('tracking', bi('Tracking', 'التتبع'), [
             'none',
             'lot',
@@ -716,7 +721,7 @@ class _StockDialogState extends State<_StockDialog>
           if (x['tracking'] != 'none')
             check(
               'expires',
-              bi('Require expiry dates', 'إلزام تاريخ الصلاحية'),
+              bi('Require expiry dates', 'تاريخ الصلاحية مطلوب'),
             ),
           if (!page.manager)
             Text(
@@ -910,7 +915,7 @@ class _StockDialogState extends State<_StockDialog>
           _table(
             [
               bi('Ref', 'المرجع'),
-              bi('SKU', 'رمز الصنف (SKU)'),
+              bi('SKU', 'كود الصنف (SKU)'),
               bi('Quantity', 'الكمية'),
               currency,
               bi('GL', 'الأستاذ العام'),
@@ -1008,7 +1013,7 @@ class _StockDialogState extends State<_StockDialog>
         if (useBin && !capture) ...[
           pick(
             'position',
-            bi('Source bin · lot · units', 'موقع المصدر والتشغيلة والكمية'),
+            bi('Source bin · lot · units', 'موقع المصدر والدفعة والكمية'),
             {
               for (final (index, p) in lots.indexed)
                 index:

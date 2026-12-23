@@ -118,6 +118,7 @@ String _propertyTitle(String key) {
 }
 
 String _purchaseTotal(String price, String qty) {
+  if (price.isEmpty || qty.isEmpty) return '';
   final p = western(price).split('.'), q = western(qty).split('.');
   if (p.length > 2 ||
       q.length > 2 ||
@@ -261,7 +262,7 @@ extension _DetailForm on _EntryFormState {
         ...suggestions,
         {...input, 'scope': _norm(scope)},
       ];
-      expandedChoice = null;
+
       error = '';
       showFeedback(context, bi('Saved for reuse', 'تمت الإضافة للقائمة'));
     } catch (_) {
@@ -284,7 +285,7 @@ extension _DetailForm on _EntryFormState {
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
-    expandedChoice = null;
+
     stage();
   }
 
@@ -292,75 +293,6 @@ extension _DetailForm on _EntryFormState {
     // An entered characteristic belongs to the record even if its type changes.
     values.removeWhere(
       (key, v) => key.startsWith('extra:') && v.trim().isEmpty,
-    );
-  }
-
-  Widget searchable(String key, Widget input) {
-    if (expandedChoice != key) {
-      return KeyedSubtree(
-        key: ValueKey('choice-$key'),
-        child: Column(children: [input]),
-      );
-    }
-    final list = choices(key), raw = value(key), term = _norm(raw);
-    final exists = list.any((s) => _norm(s) == term);
-    final matches = list
-        .where((s) => exists || _norm(s).contains(term))
-        .toList();
-    return KeyedSubtree(
-      key: ValueKey('choice-$key'),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          input,
-          if (matches.isNotEmpty ||
-              (raw.isNotEmpty && !exists && widget.manager))
-            Container(
-              margin: const EdgeInsets.only(top: 5),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: financeSelection),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (matches.isNotEmpty)
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 170),
-                      child: ListView.builder(
-                        shrinkWrap: true,
-                        primary: false,
-                        itemCount: matches.length,
-                        itemBuilder: (context, i) => ListTile(
-                          dense: true,
-                          selected: _norm(matches[i]) == term,
-                          selectedTileColor: financeSoft,
-                          title: Text(matches[i]),
-                          trailing: const Icon(
-                            Icons.subdirectory_arrow_left,
-                            size: 18,
-                          ),
-                          onTap: () => put(key, matches[i]),
-                        ),
-                      ),
-                    ),
-                  if (raw.isNotEmpty && !exists && widget.manager)
-                    OutlinedButton.icon(
-                      key: ValueKey('remember-$key'),
-                      onPressed: savingChoices.contains(key)
-                          ? null
-                          : () => remember(key, raw),
-                      icon: const Icon(Icons.add),
-                      label: Text(
-                        bi('Save “$raw” for reuse', 'إضافة «$raw» للقائمة'),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-        ],
-      ),
     );
   }
 
@@ -413,49 +345,6 @@ extension _DetailForm on _EntryFormState {
       }
     }
     return null;
-  }
-
-  List<Widget> classification() => [
-    field(
-      'category',
-      bi('Category', 'الفئة'),
-      required: !widget.asset,
-      max: 70,
-    ),
-    field('type', bi('Type', 'النوع')),
-    if (widget.asset) field('condition', bi('Condition', 'حالة الأصل')),
-  ];
-  Widget group(String id, String title, IconData icon, List<Widget> children) {
-    final opened = sections.contains(id);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        OutlinedButton(
-          key: ValueKey('section-$id'),
-          onPressed: () {
-            refresh(() {
-              expandedChoice = null;
-              if (opened) {
-                sections.remove(id);
-              } else {
-                sections.add(id);
-              }
-            });
-          },
-          child: Row(
-            children: [
-              Icon(icon, size: 20),
-              const SizedBox(width: 10),
-              Expanded(child: Text(title)),
-              Icon(opened ? Icons.expand_less : Icons.expand_more),
-            ],
-          ),
-        ),
-        if (opened)
-          for (final child in children)
-            Padding(padding: const EdgeInsets.only(top: 14), child: child),
-      ],
-    );
   }
 
   Future<void> property() async {
@@ -545,126 +434,86 @@ extension _DetailForm on _EntryFormState {
     if (prop != null && mounted) await remember('property', prop);
   }
 
-  List<Widget> detailGroups() {
+  void detailGroups() {
     final type = _norm(value('type')), asset = widget.asset;
     final props = <String>{
       ...choices('property'),
       ...values.keys.where((k) => k.startsWith('extra:')),
     };
     values.putIfAbsent('measure', () => 'cm');
-    return [
-      group(
-        'spec',
-        bi('Specifications & dimensions', 'الخامة والمقاسات والمواصفات'),
-        Icons.straighten,
-        [
-          field('material', bi('Material', 'الخامة')),
-          field('shape', bi('Shape', 'الشكل')),
-          if (asset) field('color', bi('Color', 'اللون')),
-          choice('measure', bi('Measurement unit', 'وحدة القياس'), _measures),
-          for (final e in _dimensions.entries)
-            if (e.key != 'diameter' ||
-                value('shape') == 'دائري' ||
-                type.contains('مسمار') ||
-                type.contains('ماسور') ||
-                value(e.key).isNotEmpty)
-              field(e.key, bi(e.key, e.value)),
-          if (type.contains('كرسي') || value('upholstery') != '')
-            field('upholstery', bi('Upholstery', 'التنجيد')),
-          if (RegExp(
-                'كمبيوتر|حاسب|لابتوب|خادم|computer|laptop',
-              ).hasMatch(type) ||
-              value('ram') != '' ||
-              value('storage') != '' ||
-              value('processor') != '') ...[
-            field('processor', bi('Processor', 'المعالج')),
-            field('ram', bi('RAM', 'الذاكرة')),
-            field('storage', bi('Storage', 'التخزين')),
-          ],
-          if (type.contains('تكييف') || value('power') != '')
-            field('power', bi('Capacity', 'القدرة')),
-          if (type.contains('مسمار') || value('thread') != '')
-            field('thread', bi('Thread', 'نوع السن')),
-          field('brand', bi('Brand', 'الماركة')),
-          field('model', bi('Model', 'الموديل')),
-          field('manufacturer', bi('Manufacturer', 'الشركة المصنعة')),
-          field('alias', bi('Alternate name', 'اسم آخر للبحث')),
-          for (final prop in props) field(prop, _propertyTitle(prop)),
-          if (widget.manager)
-            OutlinedButton.icon(
-              onPressed: type.isEmpty || savingChoices.contains('property')
-                  ? null
-                  : property,
-              icon: const Icon(Icons.add),
-              label: Text(
-                type.isEmpty
-                    ? bi('Enter a type first', 'اكتب النوع لإضافة خاصية')
-                    : bi('Add a field for $type', 'إضافة خاصية لنوع «$type»'),
-              ),
-            ),
+    building = 'spec';
+    panes['spec'] = (
+      bi('Specifications', 'المواصفات'),
+      [
+        field('material', bi('Material', 'الخامة')),
+        field('shape', bi('Shape', 'الشكل')),
+        if (asset) field('color', bi('Color', 'اللون')),
+        choice('measure', bi('Measurement unit', 'وحدة القياس'), _measures),
+        for (final e in _dimensions.entries)
+          if (e.key != 'diameter' ||
+              value('shape') == 'دائري' ||
+              type.contains('مسمار') ||
+              type.contains('ماسور') ||
+              value(e.key).isNotEmpty)
+            field(e.key, bi(e.key, e.value)),
+        if (type.contains('كرسي') || value('upholstery') != '')
+          field('upholstery', bi('Upholstery', 'التنجيد')),
+        if (RegExp('كمبيوتر|حاسب|لابتوب|خادم|computer|laptop').hasMatch(type) ||
+            value('ram') != '' ||
+            value('storage') != '' ||
+            value('processor') != '') ...[
+          field('processor', bi('Processor', 'المعالج')),
+          field('ram', bi('RAM', 'الذاكرة')),
+          field('storage', bi('Storage', 'التخزين')),
         ],
-      ),
-      if (asset) ...[
-        group(
-          'custody',
-          bi('Location & custody', 'الموقع والعهدة'),
-          Icons.location_on_outlined,
-          [
-            field('building', bi('Building', 'المبنى')),
-            field('department', bi('Department', 'الإدارة')),
-            field('room', bi('Room', 'الغرفة')),
-            field('employee', bi('Custodian', 'صاحب العهدة')),
-            field('tag', bi('Asset tag', 'ملصق الأصل')),
-            field('comments', bi('Notes', 'ملاحظات'), max: 160),
-          ],
-        ),
-        group(
-          'dates',
-          bi('Dates & warranty', 'التشغيل والضمان والصلاحية'),
-          Icons.event_outlined,
-          [
-            field('serviceDate', bi('In service', 'تاريخ التشغيل')),
-            field('made', bi('Manufactured', 'تاريخ الصنع')),
-            field('expiresOn', bi('Expires', 'تاريخ الصلاحية')),
-            field(
-              'warrantyMonths',
-              bi('Warranty months', 'مدة الضمان بالشهور'),
+        if (type.contains('تكييف') || value('power') != '')
+          field('power', bi('Capacity', 'القدرة')),
+        if (type.contains('مسمار') || value('thread') != '')
+          field('thread', bi('Thread', 'نوع السن')),
+        field('brand', bi('Brand', 'الماركة')),
+        field('model', bi('Model', 'الموديل')),
+        field('manufacturer', bi('Manufacturer', 'الشركة المصنعة')),
+        field('alias', bi('Alternate name', 'اسم آخر للبحث')),
+        for (final prop in props) field(prop, _propertyTitle(prop)),
+        if (widget.manager)
+          OutlinedButton.icon(
+            onPressed: type.isEmpty || savingChoices.contains('property')
+                ? null
+                : property,
+            icon: const Icon(Icons.add),
+            label: Text(
+              type.isEmpty
+                  ? bi('Enter a type first', 'اكتب النوع لإضافة خاصية')
+                  : bi('Add a field for $type', 'إضافة خاصية لنوع «$type»'),
             ),
-            field('warrantyEnd', bi('Warranty ends', 'تاريخ انتهاء الضمان')),
-          ],
-        ),
+          ),
       ],
-      if (widget.manager)
-        group(
-          'purchases',
-          bi('Purchases & unit prices', 'المشتريات وسعر الوحدة') +
-              (lots.isEmpty ? '' : ' (${lots.length})'),
-          Icons.receipt_long_outlined,
-          [
-            Text(
-              bi(
-                'Recording costs here does not receive stock or post a journal.',
-                'تسجيل التكلفة هنا لا يغيّر رصيد المخزن أو القيود المحاسبية.',
-              ),
-            ),
-            for (final id in lots) ...lineFields(id),
-            if (asset ? lots.isEmpty : lots.length < 100)
-              OutlinedButton.icon(
-                key: const ValueKey('add-purchase'),
-                icon: const Icon(Icons.add),
-                onPressed: () {
-                  final id = const Uuid().v4();
-                  lots.add(id);
-                  values['buy.$id.currency'] = 'EGP';
-                  values['buy.$id.legacy'] = 'false';
-                  expandedChoice = null;
-                  stage();
-                },
-                label: Text(bi('Add purchase', 'إضافة شراء')),
-              ),
-          ],
-        ),
-    ];
+    );
+    if (asset) {
+      building = 'custody';
+      panes['custody'] = (
+        bi('Custody', 'العهدة'),
+        [
+          field('building', bi('Building', 'المبنى')),
+          field('department', bi('Department', 'الإدارة')),
+          field('room', bi('Room', 'الغرفة')),
+          field('employee', bi('Custodian', 'صاحب العهدة')),
+          field('tag', bi('Asset tag', 'ملصق الأصل')),
+          field('comments', bi('Notes', 'ملاحظات'), max: 160),
+        ],
+      );
+      building = 'dates';
+      panes['dates'] = (
+        bi('Warranty', 'التواريخ والضمان'),
+        [
+          field('serviceDate', bi('In service', 'تاريخ التشغيل')),
+          field('made', bi('Manufactured', 'تاريخ الصنع')),
+          field('expiresOn', bi('Expires', 'تاريخ الصلاحية')),
+          field('warrantyMonths', bi('Warranty months', 'مدة الضمان بالشهور')),
+          field('warrantyEnd', bi('Warranty ends', 'تاريخ انتهاء الضمان')),
+        ],
+      );
+    }
   }
 
   List<Widget> lineFields(String id) {
@@ -678,19 +527,31 @@ extension _DetailForm on _EntryFormState {
     Widget row(String key, String en, String ar, [bool mandatory = false]) =>
         field(prefix + key, bi(en, ar), required: mandatory, max: 120);
     return [
-      const Divider(),
-      Row(
+      Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 6,
         children: [
-          Expanded(
-            child: Text(
-              '${bi('Purchase', 'شراء')} ${lots.indexOf(id) + 1}',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
+          Text(
+            '${bi('Purchase', 'فاتورة شراء')} ${lots.indexOf(id) + 1}',
+            style: const TextStyle(fontWeight: FontWeight.bold),
           ),
+          if (total.isNotEmpty)
+            Text(
+              '${bi("Total", "الإجمالي")}  $total ${v('currency')}',
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                color: financeOliveDark,
+              ),
+            ),
           if (widget.row == null || int.tryParse(id) == null)
             TextButton.icon(
               onPressed: () {
                 lots.remove(id);
+                for (final entry in fields.entries) {
+                  if (entry.key.startsWith(prefix)) entry.value.clear();
+                }
                 values.removeWhere((k, _) => k.startsWith(prefix));
                 stage();
               },
@@ -707,47 +568,35 @@ extension _DetailForm on _EntryFormState {
         ),
         onChanged: (b) => put('${prefix}legacy', b.toString()),
       ),
-      row('supplier', 'Supplier', 'المورد', !legacy),
-      row('invoice', 'Invoice number', 'رقم الفاتورة', !legacy),
-      row('purchaseDate', 'Purchase date', 'تاريخ الشراء', !legacy),
-      if (!asset)
-        row('quantity', 'Quantity purchased', 'الكمية المشتراة', true)
-      else
-        Text('${bi('Units', 'عدد الوحدات')}  ${value('units')}'),
-      row('price', 'Unit purchase price', 'سعر شراء الوحدة', !legacy),
-      choice('${prefix}currency', bi('Currency', 'العملة'), const {
-        'EGP': 'EGP',
-        'USD': 'USD',
-        'EUR': 'EUR',
-        'SAR': 'SAR',
-        'AED': 'AED',
-      }),
-      if (total.isNotEmpty)
-        Text(
-          '${bi("Total", "الإجمالي")}    $total  ${v('currency')}',
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            color: financeOliveDark,
+      entryRow([
+        row('supplier', 'Supplier', 'المورد', !legacy),
+        row('invoice', 'Invoice number', 'رقم الفاتورة', !legacy),
+        row('purchaseDate', 'Purchase date', 'تاريخ الشراء', !legacy),
+        if (!asset)
+          row('quantity', 'Quantity purchased', 'الكمية المشتراة', true)
+        else
+          Text('${bi('Units', 'عدد الوحدات')}  ${value('units')}'),
+        row('price', 'Unit purchase price', 'سعر شراء الوحدة', !legacy),
+        currency(prefix),
+        row('orderRef', 'Purchase order reference', 'رقم أمر الشراء'),
+        if (!asset) ...[
+          row('received', 'Received on', 'تاريخ الاستلام'),
+          row('bin', 'Storage location', 'مكان التخزين'),
+          row(
+            'lot',
+            'Lot / serial',
+            'رقم الدفعة أو الرقم المسلسل',
+            !legacy && value('tracking') != 'none',
           ),
-        ),
-      row('orderRef', 'Purchase order reference', 'مرجع أمر الشراء'),
-      if (!asset) ...[
-        row('received', 'Received on', 'تاريخ الاستلام'),
-        row('bin', 'Storage location', 'مكان التخزين'),
-        row(
-          'lot',
-          'Lot / serial',
-          'رقم التشغيلة أو المسلسل',
-          !legacy && value('tracking') != 'none',
-        ),
-        row('made', 'Manufacture date', 'تاريخ الإنتاج'),
-        row(
-          'expiryDate',
-          'Expiry date',
-          'تاريخ انتهاء الصلاحية',
-          !legacy && value('expires') == 'true',
-        ),
-      ],
+          row('made', 'Manufacture date', 'تاريخ الإنتاج'),
+          row(
+            'expiryDate',
+            'Expiry date',
+            'تاريخ انتهاء الصلاحية',
+            !legacy && value('expires') == 'true',
+          ),
+        ],
+      ]),
     ];
   }
 

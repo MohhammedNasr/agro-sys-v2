@@ -11,6 +11,8 @@ import '../core/design.dart';
 import '../core/catalog_codes.dart';
 import 'asset_inbox.dart';
 import 'catalog_labels.dart';
+import 'catalog_entry.dart'
+    show WarehouseCatalog, CatalogRequest, catalogPresets;
 import '../core/assistant_panel.dart';
 import '../core/cash_management.dart';
 import '../core/finance.dart';
@@ -196,9 +198,11 @@ class FinancePage extends StatefulWidget {
     this.settingsBuilder,
     this.exitWorkspace,
     this.inventoryOnly = false,
+    this.warehouseCatalog,
   });
   final VoidCallback? exitWorkspace;
   final bool inventoryOnly;
+  final CatalogRequest? warehouseCatalog;
   final bool useWorkspaceHeader;
   final Widget Function(BuildContext, List<HomeTask>)? settingsBuilder;
   final Map<String, List<HomeTask>> extraModules;
@@ -703,7 +707,7 @@ class _FinancePageState extends FinanceHomeState {
             Text(
               bi(
                 'Enter opening quantities and values in My Warehouse after opening the first period.',
-                'أدخل كميات وقيم أول المدة في مخزني بعد فتح أول فترة.',
+                'أدخل كميات وقيم أول المدة في أصناف المخزن بعد فتح أول فترة.',
               ),
             )
           else if (opened.isEmpty)

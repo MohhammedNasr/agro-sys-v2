@@ -229,12 +229,12 @@ enum GuideTopic {
       'افتح كشوف البنك والمطابقة البنكية وحدد الحساب والكشف. للمطابقة اليدوية قارن السطر المفتوح بسطر مرحّل لنفس البنك والمبلغ والإشارة.',
     ),
     inventoryItem => bi(
-      'Open Inventory → My warehouse → Stock → Add item. Enter a unique SKU or select Generate SKU, then enter a name. Search for a category and base unit or choose Add. Check ownership, units per pack and tracking. Save sends the item for administrator approval. After approval, use Opening balance or Receive to record quantities.',
-      'افتح المخزون ← مخزني ← الأرصدة ← إضافة صنف. أدخل رمز الصنف أو اختر «توليد رمز»، ثم اكتب الاسم. ابحث عن الفئة والوحدة الأساسية أو اختر «إضافة». راجع الملكية وعدد الوحدات بالعبوة والتتبع. اضغط «حفظ» لإرسال الصنف لاعتماد المسؤول. بعد الاعتماد سجّل الكمية من «رصيد أول المدة» أو «استلام».',
+      'Open Inventory → My warehouse → Stock → Add item. Enter a unique SKU or select Generate SKU, then enter a name. Search for a category and base unit or choose Add. Check ownership, units per pack and tracking. Admins and warehouse managers can save directly. Enter the unit price on Basic details and complete Price & purchase. Use Opening balance or Receive to record quantities.',
+      'من المخزون افتح «أصناف المخزن» ثم «إضافة صنف». اكتب الاسم واختر التصنيف. اكتب كود الصنف أو اضغط «إنشاء كود». سعر شراء الوحدة موجود في البيانات الأساسية لمدير المخزن ومسؤول الشركة. أكمل بيانات الشراء من «السعر والفاتورة» ثم احفظ. لإضافة الكمية للمخزن سجّل «استلام» أو «رصيد أول المدة».',
     ),
     inventoryChoices => bi(
       'In Add item, type in Category or Base unit. Choose an existing match. If the name is new, choose Add to select and remember it here. Save the item to share the choice in the catalog. Capitalization is ignored.',
-      'في «إضافة صنف» اكتب في حقل الفئة أو الوحدة الأساسية واختر القيمة من القائمة. إذا كانت جديدة اضغط «إضافة» لاختيارها وحفظها على جهازك. احفظ الصنف لمشاركة القيمة في الدليل. لا فرق بين الحروف الإنجليزية الكبيرة والصغيرة.',
+      'اضغط على «التصنيف» لعرض القائمة. اكتب جزءًا من الاسم للبحث. لإضافة تصنيف جديد، اكتب اسمه واضغط «إضافة للقائمة». حدد النوع لعرض مواصفاته.',
     ),
     warehouse => bi(
       'An administrator opens Inventory → Warehouses → Create warehouse. Enter code, name, address and business unit. Save the draft, check Assign access and the inventory period, then use Change status to activate the warehouse.',
@@ -246,11 +246,11 @@ enum GuideTopic {
     ),
     stockReceipt => bi(
       'In My warehouse → Stock, choose Receive and an approved item. Select a bin and, for purchased stock, an open purchase order. Check the lot or serial if tracked, actual quantity, date and reference. Review the receipt in Transactions.',
-      'من مخزني ← الأرصدة اختر «استلام» ثم صنفاً معتمداً. حدد موقع التخزين وأمر شراء مفتوحاً للمخزون المشترى. راجع التشغيلة أو المسلسل عند التتبع والكمية المستلمة والتاريخ والمرجع. تابع الاستلام في المستندات.',
+      'من أصناف المخزن ← الأرصدة اختر «استلام» ثم صنفاً معتمداً. حدد موقع التخزين وأمر شراء مفتوحاً للمخزون المشترى. راجع رقم الدفعة أو الرقم المسلسل عند التتبع والكمية المستلمة والتاريخ والمرجع. تابع الاستلام في المستندات.',
     ),
     stockIssue => bi(
       'In My warehouse → Stock, select the item and the issue purpose. Choose the source bin, check available units and enter the quantity, date, reference and reason. For a project issue choose the project and task. Review the result in Transactions.',
-      'من مخزني ← الأرصدة اختر الصنف وغرض الصرف. حدد موقع المصدر وراجع المتاح وأدخل الكمية والتاريخ والمرجع والسبب. للصرف على مشروع حدد المشروع والمهمة. راجع النتيجة في المستندات.',
+      'من أصناف المخزن ← الأرصدة اختر الصنف وغرض الصرف. حدد موقع المصدر وراجع المتاح وأدخل الكمية والتاريخ والمرجع والسبب. للصرف على مشروع حدد المشروع والمهمة. راجع النتيجة في المستندات.',
     ),
     home => bi(
       'Select the AgroNova name or leaf at the top. Save unfinished changes before leaving.',
@@ -304,8 +304,10 @@ class WorkflowAssistant {
         'reconcile a statement|bank reconciliation|match bank statement|اطابق كشف البنك|مطابقة كشف البنك|المطابقة البنكية',
     GuideTopic.inventoryItem:
         'use inventory add item|inventory add item|add inventory item|add item|add new item|create item|add item inventory|add item in inventory|add item to warehouse|create sku|اضافة صنف|اضيف صنف|اضيف صنفا للمخزون|اضيف صنف للمخزون|اضافة صنف جديد|اضيف صنف جديد|اضيف صنف في المخزن',
+    GuideTopic.barcode:
+        'اعمل باركود للصنف|انشاء باركود|اعمل باركود|create a barcode|generate a barcode',
     GuideTopic.inventoryChoices:
-        'add unit or category|add unit|add category|add base unit|create category|new unit|new category|اضيف وحدة او فئة|اضيف فئة|اضيف وحدة|اضافة فئة|اضافة وحدة',
+        'add unit or category|add unit|add category|add base unit|create category|new unit|new category|اضيف تصنيف|اضافة تصنيف|اضيف وحدة او فئة|اضيف فئة|اضيف وحدة|اضافة فئة|اضافة وحدة',
     GuideTopic.warehouse:
         'create warehouse|add warehouse|set up warehouse|انشئ مخزنا|انشئ مخزن|انشاء مخزن|اضيف مخزن',
     GuideTopic.stockTransfer:

@@ -558,11 +558,11 @@ void main() {
       await tap(find.byKey(const ValueKey('switch-language')));
       expect(appLanguage.value, 'ar');
       expect(find.text('ITEM-01'), findsOneWidget);
-      expect(find.text('رمز الصنف (SKU) *'), findsOneWidget);
+      expect(find.text('كود الصنف (SKU) *'), findsOneWidget);
       expect(find.text('English'), findsOneWidget);
       await tap(find.byTooltip('اسأل أجرونوفا'));
       expect(
-        find.textContaining('الاسم، الفئة', findRichText: true),
+        find.textContaining('الاسم، التصنيف', findRichText: true),
         findsOneWidget,
       );
       await tap(find.byTooltip('إغلاق المساعد'));

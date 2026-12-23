@@ -97,7 +97,19 @@ class Tutorial {
             duration >= 30 &&
             duration <= 60 &&
             label.isNotEmpty) {
-          results[id] = Tutorial(id, label, category, duration, tags, video);
+          final title = label
+              .replaceAll('توليد الرمز', 'إنشاء الكود')
+              .replaceAll('توليد رقم', 'إنشاء رقم')
+              .replaceAll('توليد مسلسل', 'إنشاء رقم مسلسل')
+              .replaceAll('توليد باركود', 'إنشاء باركود');
+          results[id] = Tutorial(
+            id,
+            title,
+            category,
+            duration,
+            title == label ? tags : '$tags $label',
+            video,
+          );
         }
       }
     }

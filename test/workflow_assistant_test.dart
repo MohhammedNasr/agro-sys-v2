@@ -92,7 +92,7 @@ void main() {
     'Guide understands everyday terms and keeps the thread across questions',
     () {
       final screen = guide(
-        'مخزني',
+        'أصناف المخزن',
         topic: GuideTopic.inventoryItem,
         step: 'أكمل الاسم',
       );
@@ -141,7 +141,7 @@ void main() {
             .topic,
         GuideTopic.assetPosting,
       );
-      const menu = [('المخزون', 'مخزني')];
+      const menu = [('المخزون', 'أصناف المخزن')];
       expect(
         model
             .reply(
@@ -151,10 +151,10 @@ void main() {
               directory: menu,
             )
             .text,
-        'المخزون ← مخزني',
+        'المخزون ← أصناف المخزن',
       );
       expect(model.paths('barcode', menu, topic: GuideTopic.barcode), [
-        'المخزون ← مخزني',
+        'المخزون ← أصناف المخزن',
       ]);
       expect(
         model.paths('barcode', const [], topic: GuideTopic.barcode),

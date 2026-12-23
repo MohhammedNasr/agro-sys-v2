@@ -208,7 +208,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
         row['editable'] as bool? ?? (state == 'pending' || state == 'rejected');
     final id = (p[asset ? 'number' : 'code'] ?? '').toString();
     final gaps = <String>[
-      if ((p['category'] ?? '') == '') bi('Category', 'الفئة'),
+      if ((p['category'] ?? '') == '') bi('Category', 'التصنيف'),
       if ((p['type'] ?? '') == '') bi('Type', 'النوع'),
       if (asset && (p['condition'] ?? '') == '') bi('Condition', 'الحالة'),
       if (widget.manager) ...[
@@ -258,12 +258,17 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
               "متاح ${row['available']} · محجوز ${row['reserved']} · منتهي ${row['expired']} · قرب الانتهاء ${row['expiring']}",
               style: Theme.of(context).textTheme.bodySmall,
             ),
+          if (widget.manager && (row['purchases'] as List? ?? []).isEmpty)
+            Text(
+              bi('Purchase price not recorded', 'سعر الشراء غير مسجل'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           if (widget.manager && (row['purchases'] as List? ?? []).isNotEmpty)
             Text(
               [
                 for (final l in row['purchases'])
                   if (matchesPurchase(l, filters))
-                    "${l['supplier'] ?? '—'} · ${l['price'] ?? '—'} ${l['currency']} × ${l['quantity']}",
+                    "${bi('Purchase price', 'سعر الشراء')}  ${l['price'] ?? '—'} ${l['currency']} × ${l['quantity']} · ${l['supplier'] ?? '—'}",
               ].join('  /  '),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -430,7 +435,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                               prefixIcon: const Icon(Icons.search),
                               labelText: bi(
                                 'Search name, code or barcode',
-                                'بحث بالاسم أو الرمز أو الباركود',
+                                'ابحث بالاسم أو الكود أو الباركود',
                               ),
                             ),
                             onChanged: (s) {
@@ -525,7 +530,24 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 48),
                         child: Center(
-                          child: Text(bi('No entries found', 'لا توجد سجلات')),
+                          child: Text(
+                            query.text.trim().isNotEmpty ||
+                                    filters.isNotEmpty ||
+                                    status.isNotEmpty
+                                ? bi(
+                                    'No results. Try another search or clear the filters.',
+                                    'لا توجد نتائج. غيّر البحث أو امسح الفلاتر.',
+                                  )
+                                : asset
+                                ? bi(
+                                    'No assets yet. Choose Add asset.',
+                                    'لا توجد أصول مسجلة. اضغط «إضافة أصل» للبدء.',
+                                  )
+                                : bi(
+                                    'No items yet. Choose Add item.',
+                                    'لا توجد أصناف مسجلة. اضغط «إضافة صنف» للبدء.',
+                                  ),
+                          ),
                         ),
                       )
                     else ...[

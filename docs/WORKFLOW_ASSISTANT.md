@@ -9,7 +9,7 @@ Open the document you are working on and select **Ask AgroNova** in the header. 
 | What is missing? | ما الخطوة الناقصة؟ | The next check available for this screen · الخطوة التي يمكن التحقق منها في الشاشة الحالية |
 | Where is Purchase orders? | أين أوامر الشراء؟ | A matching path in the current user's Home menu · مسار مطابق ضمن قائمة المستخدم في الصفحة الرئيسية |
 | Where do I register a laptop? | فين أسجّل كرسي أو لابتوب؟ | Company → Company assets · الشركة ← أصول الشركة |
-| How do I generate an SKU? | إزاي أولّد رمز الصنف؟ | In Add item choose Generate SKU · في إضافة صنف اضغط توليد رمز |
+| How do I generate an SKU? | إزاي أعمل كود للصنف؟ | In Add item choose Generate SKU · في إضافة صنف اضغط إنشاء كود |
 | Who approves it? | مين بيعتمده؟ | After the SKU question, the next answer explains item approval · بعد سؤال الرمز يوضّح المساعد خطوات اعتماد الصنف |
 | How do I submit a supplier invoice? | كيف أرسل فاتورة المورد للاعتماد؟ | The submission process and who approves it · خطوات الإرسال ومن يعتمدها |
 | How do I complete an AR invoice? | كيف أكمل فاتورة العميل؟ | Different routes for project and manual invoices · مسار الإكمال حسب مصدر الفاتورة |

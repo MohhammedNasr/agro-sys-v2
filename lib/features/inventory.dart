@@ -8,7 +8,7 @@ enum _StockArea {
   String get label => switch (this) {
     stores => bi('Warehouses', 'إدارة المخازن'),
     transfers => bi('Warehouse transfers', 'التحويلات بين المخازن'),
-    mine => bi('My warehouse', 'مخزني'),
+    mine => bi('My warehouse', 'أصناف المخزن'),
   };
   IconData get icon => switch (this) {
     stores => Icons.warehouse_outlined,
@@ -26,14 +26,14 @@ String _stockLabel(String key) => switch (key) {
   'access' => bi('Assign access', 'تحديد الصلاحيات'),
   'state' => bi('Change status', 'تغيير الحالة'),
   'stock' => bi('Stock', 'الأرصدة'),
-  'positions' => bi('Bins and lots', 'المواقع والتشغيلات'),
+  'positions' => bi('Bins and lots', 'المواقع والدفعات'),
   'docs' => bi('Transactions', 'المستندات'),
   'control' => bi(
     'Reconcile inventory to GL',
     'مطابقة المخزون مع الأستاذ العام',
   ),
   'movements' => bi('Stock ledger', 'سجل الحركات'),
-  'purchases' => bi('Purchasing and AP', 'المشتريات والموردون'),
+  'purchases' => bi('Purchasing and AP', 'المشتريات'),
   'review' => bi('Awaiting approval', 'بانتظار الاعتماد'),
   'item' => bi('Add item', 'إضافة صنف'),
   'enable' => bi('Enable existing item', 'تفعيل صنف موجود'),
@@ -89,8 +89,8 @@ String _stockLabel(String key) => switch (key) {
   'consumable' => bi('Consumable', 'مستهلكات'),
   'customer' => bi('Customer property', 'ملكية العميل'),
   'tool' => bi('Returnable tool', 'أداة عهدة'),
-  'serial' => bi('Serial number', 'رقم تسلسلي'),
-  'lot' => bi('Lot', 'تشغيلة'),
+  'serial' => bi('Serial number', 'رقم مسلسل'),
+  'lot' => bi('Lot', 'دفعة'),
   'none' => bi('No tracking', 'دون تتبع'),
   'reorder' => bi('Replenishment', 'إعادة الطلب'),
   'import' => bi('Import openings', 'رفع الأرصدة الافتتاحية'),
@@ -100,7 +100,7 @@ String _stockLabel(String key) => switch (key) {
   _ => key,
 };
 String _stockKind(String k) =>
-    k == 'stock' ? bi('Stocked item', 'صنف مخزني') : _stockLabel(k);
+    k == 'stock' ? bi('Stocked item', 'صنف بالمخزن') : _stockLabel(k);
 
 String _binLabel(Object? code) => switch (code) {
   'MAIN' => bi('MAIN', 'الرئيسي (MAIN)'),
@@ -131,7 +131,7 @@ String _stockError(Object e) {
     ),
     'inv_duplicate' => bi(
       'This code, barcode or reference is already in use.',
-      'الرمز أو الباركود أو المرجع مستخدم بالفعل.',
+      'الكود أو الباركود أو رقم المستند مستخدم من قبل.',
     ),
     'inv_kind' => bi(
       'Check the item type and its status for this transaction.',
@@ -143,7 +143,7 @@ String _stockError(Object e) {
     ),
     'inv_receiving' => bi(
       'Record this stock receipt in My warehouse.',
-      'سجّل استلام المخزون من «مخزني».',
+      'افتح «أصناف المخزن» واضغط «استلام».',
     ),
     'missing_setup' => bi(
       'Complete the financial setup first.',
@@ -159,7 +159,7 @@ String _stockError(Object e) {
     ),
     'inv_busy' => bi(
       'Resolve open work, custody and remaining balances first.',
-      'راجع المستندات المفتوحة والعهد والأرصدة المتبقية أولاً.',
+      'راجع مستندات المخزن المفتوحة والعهد والأرصدة المتبقية أولاً.',
     ),
     'inv_short' => bi(
       'Insufficient available quantity in this bin or shipment. Refresh and check reservations.',
@@ -179,15 +179,15 @@ String _stockError(Object e) {
     ),
     'inv_lot' || 'inv_serial' => bi(
       'Check the lot or serial, expiry and quantity. Use one unit per unique serial.',
-      'راجع التشغيلة أو المسلسل والصلاحية والكمية. وحدة واحدة لكل مسلسل فريد.',
+      'راجع الدفعة أو الرقم المسلسل والصلاحية والكمية. وحدة واحدة لكل مسلسل فريد.',
     ),
     'inv_fefo' => bi(
       'Issue the earliest unexpired lot first.',
-      'اصرف من أقرب تشغيلة صالحة للانتهاء أولاً.',
+      'اصرف من أقرب دفعة صالحة للانتهاء أولاً.',
     ),
     'inv_expired' => bi(
       'This lot has expired. Quarantine it.',
-      'انتهت صلاحية التشغيلة. انقلها للفحص.',
+      'انتهت صلاحية الدفعة. انقلها للفحص.',
     ),
     'inv_value' || 'ppm_amount' => bi(
       'Check the remaining cost and total value at ledger precision.',
@@ -420,6 +420,28 @@ class _InventoryState extends State<_Inventory>
     }
   }
 
+  bool get catalogEnabled =>
+      (manager || admin) &&
+      host.widget.warehouseCatalog != null &&
+      warehouse != null;
+
+  WarehouseCatalog get catalog {
+    final selected = store!;
+    final request = host.widget.warehouseCatalog!;
+    return WarehouseCatalog(
+      userId: data['employee'].toString(),
+      storeId: selected,
+      request: (action, values) =>
+          request(action, {...values, '_store': selected}),
+    );
+  }
+
+  Future<void> register(bool asset) async {
+    if (busy || !catalogEnabled) return;
+    await catalog.showRegister(context, asset);
+    if (mounted) await refresh();
+  }
+
   Future<void> form(
     String action, {
     Data? row,
@@ -428,6 +450,14 @@ class _InventoryState extends State<_Inventory>
     List<Data>? batch,
   }) async {
     if (busy) return;
+    if (catalogEnabled && action == 'item') {
+      final saved = await catalog.edit(context, false);
+      if (saved && mounted) {
+        show('stock');
+        await refresh();
+      }
+      return;
+    }
     final result = await showWorkspaceDialog<Data>(
       context: context,
       useRootNavigator: false,
@@ -708,7 +738,7 @@ class _InventoryState extends State<_Inventory>
                                 ? bi('Warehouse or site', 'المخزن أو الموقع')
                                 : bi(
                                     'Scan or search items, bins and references',
-                                    'امسح الباركود أو ابحث بالصنف والموقع والمرجع',
+                                    'ابحث بالاسم أو الكود أو الباركود',
                                   ),
                             prefixIcon: const Icon(Icons.search),
                             suffixIcon: query.text.isEmpty
@@ -932,7 +962,7 @@ class _InventoryState extends State<_Inventory>
           pair(bi('Date', 'التاريخ'), d['day']),
           pair(bi('Quantity', 'الكمية'), '${d['qty']} ${i?['uom'] ?? ""}'),
           if (d['lot'] != '')
-            pair(bi('Lot / serial', 'تشغيلة أو مسلسل'), d['lot']),
+            pair(bi('Lot / serial', 'دفعة أو مسلسل'), d['lot']),
           if (d['direction'] != null)
             pair(
               bi('Direction', 'الاتجاه'),
@@ -1111,7 +1141,7 @@ class _InventoryState extends State<_Inventory>
             mark(_stockLabel(i['state'])),
           ]),
           _wrap([
-            pair(bi('Category', 'الفئة'), i['category']),
+            pair(bi('Category', 'التصنيف'), i['category']),
             pair(bi('Unit', 'الوحدة'), i['uom']),
             pair(bi('Pack', 'العبوة'), i['pack']),
             pair(bi('Tracking', 'التتبع'), _stockLabel(i['tracking'])),
@@ -1167,6 +1197,26 @@ class _InventoryState extends State<_Inventory>
         if (writable)
           _wrap([
             act('item', primary: true),
+            if (catalogEnabled)
+              for (final asset in [false, true])
+                OutlinedButton.icon(
+                  key: ValueKey(asset ? 'warehouse-assets' : 'warehouse-items'),
+                  onPressed: busy ? null : () => register(asset),
+                  icon: Icon(
+                    asset ? Icons.chair_outlined : Icons.table_rows_outlined,
+                    size: 18,
+                  ),
+                  label: Text(
+                    [
+                      asset
+                          ? bi('Asset register', 'سجل الأصول')
+                          : bi('Item register', 'سجل الأصناف'),
+                      if (data['catalogCounts']?[asset ? 'asset' : 'item']
+                          case final int count)
+                        '($count)',
+                    ].join(' '),
+                  ),
+                ),
             if (existing.isNotEmpty)
               button(
                 bi('Enable existing item', 'تفعيل صنف موجود'),
@@ -1183,7 +1233,9 @@ class _InventoryState extends State<_Inventory>
           empty(
             bi(
               'Add an item or enable a company item here. The opening quantity is zero.',
-              'أضف صنفاً أو فعّل صنفاً من دليل الشركة. يبدأ الرصيد بصفر.',
+              existing.isEmpty
+                  ? 'لا توجد أصناف مسجلة في هذا المخزن. اضغط «إضافة صنف» للبدء.'
+                  : 'المخزن فارغ. اختر «تفعيل صنف موجود» لإضافة صنف من أصناف الشركة.',
             ),
           )
         else ...[
@@ -1208,7 +1260,7 @@ class _InventoryState extends State<_Inventory>
           [
             bi('Item', 'الصنف'),
             bi('Bin', 'الموقع'),
-            bi('Lot / serial', 'التشغيلة أو المسلسل'),
+            bi('Lot / serial', 'الدفعة أو الرقم المسلسل'),
             bi('Expiry', 'الصلاحية'),
             bi('Status', 'الحالة'),
             bi('Quantity', 'الكمية'),
@@ -1254,7 +1306,7 @@ class _InventoryState extends State<_Inventory>
             bi('Reference', 'المرجع'),
             bi('Item', 'الصنف'),
             bi('Bin', 'الموقع'),
-            bi('Lot', 'التشغيلة'),
+            bi('Lot', 'الدفعة'),
             bi('Type', 'النوع'),
             bi('Change', 'التغير'),
             if (admin) data['currency'],
@@ -1434,7 +1486,7 @@ class _InventoryState extends State<_Inventory>
       ]);
     }
     return _table([
-      bi('SKU', 'رمز الصنف (SKU)'),
+      bi('SKU', 'كود الصنف (SKU)'),
       bi('Item', 'الصنف'),
       bi('Unit', 'الوحدة'),
       if (!reorder) ...[
@@ -1605,9 +1657,9 @@ class _InventoryState extends State<_Inventory>
           bi('Stock', 'الأرصدة'): [
             [
               bi('Warehouse', 'المخزن'),
-              bi('SKU', 'رمز الصنف'),
+              bi('SKU', 'كود الصنف'),
               bi('Bin', 'موقع التخزين'),
-              bi('Lot', 'التشغيلة'),
+              bi('Lot', 'الدفعة'),
               bi('Expiry', 'الصلاحية'),
               bi('Bucket', 'الحالة'),
               bi('Quantity', 'الكمية'),
@@ -1632,9 +1684,9 @@ class _InventoryState extends State<_Inventory>
               bi('Date', 'التاريخ'),
               bi('Reference', 'المرجع'),
               bi('Kind', 'نوع الحركة'),
-              bi('SKU', 'رمز الصنف'),
+              bi('SKU', 'كود الصنف'),
               bi('Bin', 'موقع التخزين'),
-              bi('Lot', 'التشغيلة'),
+              bi('Lot', 'الدفعة'),
               bi('Quantity', 'الكمية'),
               if (admin) data['currency'],
               bi('Journal', 'القيد'),
@@ -1738,7 +1790,7 @@ class _InventoryState extends State<_Inventory>
               [
                 bi(
                   'One row per bin and lot. Enter dates as YYYY-MM-DD.',
-                  'أدخل سطراً لكل موقع وتشغيلة. اكتب رمز الموقع مثل MAIN وأدخل التاريخ بصيغة YYYY-MM-DD.',
+                  'أدخل سطراً لكل موقع ودفعة. اكتب رمز الموقع مثل MAIN وأدخل التاريخ بصيغة YYYY-MM-DD.',
                 ),
               ],
               [

@@ -5,6 +5,7 @@ import 'catalog_labels.dart';
 import 'finance.dart' show FinancePage;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../core/catalog_codes.dart';
@@ -16,6 +17,7 @@ import '../l10n/l10n.dart';
 
 part 'catalog_register.dart';
 part 'catalog_details.dart';
+part 'catalog_editor.dart';
 part 'catalog_filters.dart';
 
 typedef CatalogRequest = Future<Data?> Function(String action, Data input);
@@ -95,6 +97,18 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
     if (stock && manager) {
       return FinancePage(
         inventoryOnly: true,
+        warehouseCatalog: info['details'] == true
+            ? (action, data) {
+                final clean = {...data}..remove('_store');
+                if ((action == 'item' ||
+                        action == 'asset' ||
+                        action == 'asset_batch') &&
+                    !clean.containsKey('id')) {
+                  clean['store'] = data['_store'];
+                }
+                return request(action, clean);
+              }
+            : null,
         company: info['warehouse'],
         employeeName: info['name'],
         admin: false,
@@ -191,7 +205,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                     manager
                         ? bi(
                             'Warehouse and inventory management',
-                            'إدارة المخازن والمخزون',
+                            'المخازن والأصول',
                           )
                         : bi('Inventory entry', 'تسجيل الأصناف والأصول'),
                     style: theme.headlineSmall?.copyWith(
@@ -353,11 +367,14 @@ class _EntryForm extends StatefulWidget {
 
 class _EntryFormState extends State<_EntryForm> {
   List<Data> suggestions = [];
-  final sections = <String>{};
+  String pane = 'base';
+  final paneFields = <String, String>{};
+  String building = 'base';
+  final panes = <String, (String, List<Widget>)>{};
   void refresh([VoidCallback? action]) => setState(action ?? () {});
   final savingChoices = <String>{};
   final lots = <String>[];
-  String? expandedChoice;
+
   final form = GlobalKey<FormState>();
   final fields = <String, TextEditingController>{};
   late final draft = FormDraftAutosave(widget.draftKey);
@@ -381,6 +398,7 @@ class _EntryFormState extends State<_EntryForm> {
       values.remove('specification');
     }
     if (widget.details) {
+      if (!widget.asset && source == null) values['uom'] = 'قطعة';
       loadSuggestions();
       if (widget.manager && widget.row != null) {
         for (final l in (widget.row!['purchases'] as List? ?? const [])) {
@@ -407,7 +425,6 @@ class _EntryFormState extends State<_EntryForm> {
             ..addAll(
               values.remove('_lots')!.split(',').where((s) => s.isNotEmpty),
             );
-          if (lots.isNotEmpty) sections.add('purchases');
         } else if (!widget.manager) {
           values.removeWhere(
             (key, _) => key.startsWith('buy.') || key == '_lots',
@@ -430,15 +447,9 @@ class _EntryFormState extends State<_EntryForm> {
   void jump() {
     if (issues.isEmpty) return;
     final key = issues.first;
-    final hidden = key.startsWith('buy.')
-        ? 'purchases'
-        : _dimensions.containsKey(key) || key.startsWith('extra:')
-        ? 'spec'
-        : _dateField(key) || key == 'warrantyMonths'
-        ? 'dates'
-        : null;
-    if (hidden != null && !sections.contains(hidden)) {
-      setState(() => sections.add(hidden));
+    final hidden = paneFields[key];
+    if (widget.details && hidden != null && hidden != pane) {
+      setState(() => pane = hidden);
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) jump();
       });
@@ -609,14 +620,14 @@ class _EntryFormState extends State<_EntryForm> {
             : e is PostgrestException && e.message == 'duplicate_serial'
             ? bi(
                 'Serial in use. Check it or generate another.',
-                'الرقم المسلسل مستخدم. راجعه أو ولّد رقمًا آخر.',
+                'الرقم المسلسل مستخدم. راجعه أو اضغط «إنشاء رقم».',
               )
             : e is PostgrestException && e.code == '23505'
             ? (widget.asset
                   ? bi('Asset number already exists', 'رقم الأصل مسجل بالفعل')
                   : bi(
                       'SKU or barcode already exists',
-                      'رمز الصنف أو الباركود مسجل بالفعل',
+                      'كود الصنف أو الباركود مسجل بالفعل',
                     ))
             : context.errorText(e);
       });
@@ -671,12 +682,13 @@ class _EntryFormState extends State<_EntryForm> {
           text.toUpperCase() == western(values['code'] ?? '').toUpperCase()) {
         return bi(
           'Choose a different barcode',
-          'الباركود يجب أن يختلف عن رمز الصنف',
+          'الباركود يجب أن يختلف عن كود الصنف',
         );
       }
       return null;
     }
 
+    paneFields[key] = building;
     rules[key] = validate;
     labels[key] = name;
     final suggest = widget.details && _remember(key);
@@ -705,21 +717,20 @@ class _EntryFormState extends State<_EntryForm> {
       decoration: InputDecoration(
         labelText: required ? '$name *' : name,
         counterText: '',
-        hintText: _dateField(key) ? 'YYYY-MM-DD' : null,
+        hintText: _dateField(key)
+            ? 'YYYY-MM-DD'
+            : suggest
+            ? switch (key) {
+                'category' => bi('Choose a category', 'اختر التصنيف أو ابحث'),
+                'type' => bi('Choose or type', 'اختر النوع أو اكتب نوع جديد'),
+                _ => bi('Select or type', 'اختر أو اكتب'),
+              }
+            : null,
+        floatingLabelBehavior: FloatingLabelBehavior.always,
         suffixIcon: suggest
-            ? IconButton(
-                tooltip: bi('Search saved values', 'بحث في القيم المحفوظة'),
-                icon: Icon(
-                  expandedChoice == key ? Icons.expand_less : Icons.expand_more,
-                ),
-                style: IconButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                ),
-                onPressed: () {
-                  setState(
-                    () => expandedChoice = expandedChoice == key ? null : key,
-                  );
-                },
+            ? const Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: financeOliveDark,
               )
             : _dateField(key)
             ? IconButton(
@@ -734,7 +745,13 @@ class _EntryFormState extends State<_EntryForm> {
       autovalidateMode: AutovalidateMode.onUserInteraction,
       onChanged: (s) {
         values[key] = s;
-        if (suggest) expandedChoice = key;
+        if (key.startsWith('buy.quick.') &&
+            lots.isEmpty &&
+            s.trim().isNotEmpty) {
+          lots.add('quick');
+          values['buy.quick.currency'] ??= 'EGP';
+          values['buy.quick.legacy'] = 'false';
+        }
         if (key == 'type') clearOldExtras();
         if (key == 'units') values.remove('batch.active');
         if (key.startsWith('batch.sn')) {
@@ -744,15 +761,22 @@ class _EntryFormState extends State<_EntryForm> {
         stage();
       },
     );
-    if (suggest) return searchable(key, input);
+    if (suggest) {
+      return _ChoicePopup(
+        key: ValueKey('choice-$key'),
+        editor: this,
+        id: key,
+        input: input,
+      );
+    }
     if (!generate || widget.row?['linked'] == true && widget.asset) {
       return input;
     }
     final caption = switch (key) {
-      'serial' => bi('Generate serial', 'توليد مسلسل'),
-      'number' => bi('Generate number', 'توليد رقم'),
-      'barcode' => bi('Generate barcode', 'توليد باركود'),
-      _ => bi('Generate SKU', 'توليد رمز'),
+      'serial' => bi('Generate serial', 'إنشاء رقم'),
+      'number' => bi('Generate number', 'إنشاء رقم'),
+      'barcode' => bi('Generate barcode', 'إنشاء باركود'),
+      _ => bi('Generate SKU', 'إنشاء كود'),
     };
     final generateButton = OutlinedButton.icon(
       key: ValueKey('generate-$key'),
@@ -762,12 +786,12 @@ class _EntryFormState extends State<_EntryForm> {
         if (key == 'serial') values['serialOrigin'] = 'internal';
         stage();
       },
-      icon: const Icon(Icons.auto_fix_high_outlined, size: 18),
+      icon: const Icon(Icons.add, size: 17),
       label: Text(caption),
     );
     return LayoutBuilder(
       builder: (_, c) =>
-          c.maxWidth < 400 || MediaQuery.textScalerOf(context).scale(16) > 22
+          c.maxWidth < 332 || MediaQuery.textScalerOf(context).scale(16) > 22
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [input, const SizedBox(height: 8), generateButton],
@@ -784,6 +808,7 @@ class _EntryFormState extends State<_EntryForm> {
 
   Widget choice(String key, String name, Map<String, String> options) =>
       DropdownButtonFormField<String>(
+        key: ValueKey('select-$key'),
         initialValue: values[key],
         isExpanded: true,
         decoration: InputDecoration(labelText: name),
@@ -811,10 +836,10 @@ class _EntryFormState extends State<_EntryForm> {
             max: 50,
           ),
           field('description', bi('Asset name', 'اسم الأصل'), required: true),
-          if (widget.details) ...classification(),
+
           field('location', bi('Location', 'الموقع'), required: true, max: 120),
           field('units', bi('Units', 'عدد الوحدات'), required: true, max: 6),
-          if (!widget.details) field('category', bi('Category', 'الفئة')),
+          if (!widget.details) field('category', bi('Category', 'التصنيف')),
           if (batchEligible) ...batchFields(),
           if (!batch) ...[
             field(
@@ -825,16 +850,14 @@ class _EntryFormState extends State<_EntryForm> {
             Text(
               bi(
                 'Use the device serial if available, or generate an internal label for one asset.',
-                'اكتب الرقم الموجود على الجهاز أو ولّد رقمًا داخليًا لأصل واحد.',
+                'اكتب الرقم الموجود على الجهاز أو اضغط «إنشاء رقم».',
               ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if ((values['serial'] ?? '').trim().isNotEmpty)
               BarcodePreview(normalize('serial', values['serial']!)),
           ],
-          if (widget.details)
-            ...detailGroups()
-          else ...[
+          ...[
             field('tag', bi('Asset tag', 'ملصق الأصل')),
             field('manufacturer', bi('Manufacturer', 'الشركة المصنعة')),
             field('model', bi('Model', 'الموديل')),
@@ -845,36 +868,28 @@ class _EntryFormState extends State<_EntryForm> {
       : [
           field(
             'code',
-            bi('SKU', 'رمز الصنف (SKU)'),
+            bi('SKU', 'كود الصنف (SKU)'),
             generate: true,
             required: true,
             focus: true,
             max: 48,
           ),
           field('name', bi('Item name', 'اسم الصنف'), required: true),
-          field('arabic', bi('Arabic name', 'الاسم بالعربية')),
+          field('arabic', bi('Arabic name', 'الاسم بالعربي')),
           field('barcode', bi('Barcode', 'الباركود'), generate: true, max: 80),
           if ((values['barcode'] ?? '').trim().isNotEmpty)
             BarcodePreview(labelValue(values, false)),
-          if (widget.details)
-            ...classification()
-          else
-            field('category', bi('Category', 'الفئة'), required: true, max: 70),
-          choice('kind', bi('Ownership and use', 'الملكية والاستخدام'), {
+          field('category', bi('Category', 'التصنيف'), required: true, max: 70),
+          choice('kind', bi('Ownership and use', 'استخدام الصنف'), {
             'stock': bi('Stock', 'مخزون'),
             'consumable': bi('Consumable', 'مستهلكات'),
             'tool': bi('Tool', 'أداة'),
             'customer': bi('Customer property', 'ملك العميل'),
           }),
-          field(
-            'uom',
-            bi('Base unit', 'الوحدة الأساسية'),
-            required: true,
-            max: 16,
-          ),
+          field('uom', bi('Base unit', 'وحدة الصرف'), required: true, max: 16),
           field(
             'pack',
-            bi('Units per pack', 'الوحدات بالعبوة'),
+            bi('Units per pack', 'عدد الوحدات في العبوة'),
             required: true,
             max: 6,
           ),
@@ -900,28 +915,30 @@ class _EntryFormState extends State<_EntryForm> {
           if (values['tracking'] != 'none')
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(bi('Require expiry dates', 'إلزام تاريخ الصلاحية')),
+              title: Text(bi('Require expiry dates', 'تاريخ الصلاحية مطلوب')),
               value: values['expires'] == 'true',
               onChanged: (v) {
                 setState(() => values['expires'] = '$v');
                 stage();
               },
             ),
-          if (widget.details) ...detailGroups(),
         ];
   @override
   Widget build(BuildContext context) {
     labels.clear();
     rules.clear();
-    final controls = ready ? inputs() : <Widget>[];
+    final controls = ready
+        ? (widget.details ? editorInputs() : inputs())
+        : <Widget>[];
+    final wide = MediaQuery.sizeOf(context).width >= 760;
     return PopScope(
       canPop: !busy,
       child: Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 640),
+          constraints: BoxConstraints(maxWidth: widget.details ? 1000 : 640),
           child: Padding(
-            padding: const EdgeInsets.all(18),
+            padding: EdgeInsets.all(wide ? 18 : 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -938,9 +955,11 @@ class _EntryFormState extends State<_EntryForm> {
                 if (!ready)
                   const LinearProgressIndicator()
                 else ...[
-                  progress(),
+                  if (widget.details) paneBar(),
+                  if (!widget.details || issues.isNotEmpty) progress(),
                   Flexible(
                     child: SingleChildScrollView(
+                      key: ValueKey('editor-scroll-$pane'),
                       padding: const EdgeInsets.symmetric(
                         vertical: 16,
                         horizontal: 3,
@@ -969,11 +988,14 @@ class _EntryFormState extends State<_EntryForm> {
                                     ),
                                   ),
                                 ),
-                              for (final input in controls)
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 16),
-                                  child: input,
-                                ),
+                              if (widget.details)
+                                ...controls
+                              else
+                                for (final input in controls)
+                                  Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: input,
+                                  ),
                             ],
                           ),
                         ),
