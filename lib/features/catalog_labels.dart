@@ -34,7 +34,16 @@ String catalogName(Data p, bool asset) =>
         .where((s) => s.isNotEmpty)
         .join(' · ');
 
+bool sharedAssetLabel(Data p) =>
+    p['assetTracking'] == 'quantity' ||
+    (p['assetTracking'] == null &&
+        ((p['serial'] ?? '') == '' ||
+            (int.tryParse('${p['units']}') ?? 1) > 1));
+
 String labelValue(Data p, bool asset) {
+  if (asset && (p['sharedBarcode'] ?? '').toString().trim().isNotEmpty) {
+    return p['sharedBarcode'].toString().trim();
+  }
   final code = (p[asset ? 'serial' : 'barcode'] ?? '').toString().trim();
   final value = code.isNotEmpty
       ? code
@@ -235,7 +244,11 @@ Future<void> showCatalogLabel(BuildContext context, Data p, bool asset) async {
   final code = labelValue(p, asset);
   final name = catalogName(p, asset);
   bool busy = false, roll = false;
-  String copies = '1', error = '';
+  final shared = asset && sharedAssetLabel(p);
+  String copies = shared
+          ? (int.tryParse('${p['units']}') ?? 1).clamp(1, 1000).toString()
+          : '1',
+      error = '';
   final done = await showWorkspaceDialog<bool>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -311,10 +324,10 @@ Future<void> showCatalogLabel(BuildContext context, Data p, bool asset) async {
                     BarcodePreview(code),
                     if (printableCode(code)) ...[
                       const SizedBox(height: 16),
-                      if (!asset)
+                      if (!asset || shared)
                         TextFormField(
                           key: const ValueKey('label-copies'),
-                          initialValue: '1',
+                          initialValue: copies,
                           enabled: !busy,
                           keyboardType: TextInputType.number,
                           onChanged: (v) => refresh(() => copies = v),
@@ -355,7 +368,12 @@ Future<void> showCatalogLabel(BuildContext context, Data p, bool asset) async {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        asset
+                        shared
+                            ? bi(
+                                'These copies use the same barcode. Print up to 1000 at a time at actual size.',
+                                'كل الملصقات بنفس الباركود. اطبع لحد ١٠٠٠ ملصق في المرة بالحجم الفعلي.',
+                              )
+                            : asset
                             ? bi(
                                 'One label for this asset. Print at 100%.',
                                 'ملصق واحد لهذا الأصل. اطبع بالحجم الفعلي 100٪.',
@@ -404,6 +422,8 @@ Uint8List catalogCsv(Iterable<Data> rows, bool asset) {
       'description': 'اسم الأصل',
       'location': 'الموقع',
       'units': 'عدد الوحدات',
+      'assetTracking': 'طريقة التسجيل',
+      'labelValue': 'الباركود',
       'serial': 'الرقم المسلسل',
       'serialOrigin': 'مصدر الرقم',
       'tag': 'ملصق الأصل',
@@ -499,7 +519,11 @@ Uint8List catalogCsv(Iterable<Data> rows, bool asset) {
     '\ufeff${[
       line(['#', 'الحالة', ...fields.values, ...extra.values, for (var i = 0; i < maxLines; i++)
         for (final f in purchaseFields.values) '$f ${i + 1}', 'تاريخ التسجيل', 'آخر تحديث']),
-      for (final row in rows) line([row['id'], catalogStatus(row['status']), for (final k in fields.keys) row['payload'][k], for (final k in extra.keys) row[k], for (var i = 0; i < maxLines; i++)
+      for (final row in rows) line([row['id'], catalogStatus(row['status']), for (final k in fields.keys) switch (k) {
+            'labelValue' => labelValue(row['payload'], true),
+            'assetTracking' => sharedAssetLabel(row['payload']) ? 'بالكمية' : 'بالرقم المسلسل',
+            _ => row['payload'][k],
+          }, for (final k in extra.keys) row[k], for (var i = 0; i < maxLines; i++)
           for (final k in purchaseFields.keys) i < (row['purchases'] as List? ?? []).length ? row['purchases'][i][k] : '', row['submitted_at'], row['updated_at']]),
     ].join('\r\n')}\r\n',
   );

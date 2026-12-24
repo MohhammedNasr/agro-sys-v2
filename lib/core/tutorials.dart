@@ -83,6 +83,7 @@ class Tutorial {
     if (category != HelpLinks.categories['assets'] &&
         const {
           'manager-asset',
+          'manager-quantity',
           'manager-specs',
           'manager-edit',
           'manager-pages',
@@ -139,6 +140,11 @@ class Tutorial {
 // server did not authorize for the current employee.
 List<String> _lessons(GuideTopic? topic) => switch (topic) {
   GuideTopic.purchasePrice => const ['manager-cost', 'inventory'],
+  GuideTopic.assetQuantity => const [
+    'manager-quantity',
+    'manager-edit',
+    'manager-asset',
+  ],
   GuideTopic.assetSpecs => const [
     'manager-specs',
     'manager-asset',
@@ -186,7 +192,11 @@ List<Tutorial> findTutorials(
   final intent = catalogTask(query) ?? topic;
   final asset = RegExp(r'اصل|اصول|asset|مسلسل|serial').hasMatch(q);
   final preferred = [
+    if (intent == GuideTopic.assetQuantity &&
+        RegExp(r'مسلسل|serial|منفصل|مختلف').hasMatch(q))
+      'manager-edit',
     if (asset &&
+        intent != GuideTopic.assetQuantity &&
         (intent == GuideTopic.labelPrint ||
             RegExp(r'مسلسل|باركود|serial|barcode').hasMatch(q))) ...[
       'manager-asset',

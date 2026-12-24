@@ -40,4 +40,4 @@ jobs:
         run: flutter test --no-pub --dart-define=DRY=true -r expanded test/support/record_tutorials.dart
       - name: Check video search, shared links and Ask AgroNova
         if: always()
-        run: flutter test --no-pub test/catalog_guide_test.dart test/help_links_test.dart test/tutorials_test.dart test/workflow_assistant_test.dart
+        run: flutter test --no-pub test/asset_tracking_test.dart test/catalog_details_test.dart test/catalog_guide_test.dart test/help_links_test.dart test/tutorials_test.dart test/workflow_assistant_test.dart

@@ -41,8 +41,15 @@ const _articles = <GuideTopic, _Article>{
     'How do I print barcode labels?',
     'إزاي أطبع ملصقات الباركود؟',
     'print barcode label copies identical different colour size pdf roll طباعة اطبع ملصقات باركود نسخ لون مقاس رول',
-    'Choose Barcode in the row. For identical items enter the number of copies. Different colours or sizes need a new variant and barcode. Use a separate label for each individually tracked asset. Choose the paper, export PDF and print at actual size.',
-    'اضغط «الباركود» جنب السجل. للقطع المتطابقة اكتب عدد الملصقات بنفس الباركود. للون أو مقاس مختلف انسخ الصنف وسجّله بكود وباركود جديدين. كل أصل له ملصق خاص. اختار الورق واضغط «تصدير PDF» واطبع بالحجم الفعلي ١٠٠٪.',
+    'Choose Barcode in the row. For identical items enter the number of copies. Different colours or sizes need a new variant and barcode. For shared assets choose the number of copies. Print each serialized asset from its own row. Choose the paper, export PDF and print at actual size.',
+    'اضغط «الباركود» جنب السجل. للقطع المتطابقة اكتب عدد الملصقات بنفس الباركود. للون أو مقاس مختلف انسخ الصنف وسجّله بكود وباركود جديدين. لو الأصل «بالكمية» حدّد عدد النسخ من نفس الباركود. لو «بالرقم المسلسل» اطبع ملصق كل قطعة من صفها. اختار الورق واضغط «تصدير PDF» واطبع بالحجم الفعلي ١٠٠٪.',
+  ),
+  GuideTopic.assetQuantity: _Article(
+    'How do I increase the asset quantity and keep its barcode?',
+    'إزاي أزوّد كمية الأصل وأحافظ على الباركود؟',
+    'increase asset quantity units identical shared barcode separate serial numbers quantity qty ازود الكمية العدد قطع متطابقة باركود واحد مسلسل لكل قطعة راجع الرقم المسلسل',
+    'Open Asset register and choose Add asset or Edit. Enter the total needed for this row. By quantity keeps one record and one barcode. By serial number keeps the original label on the first unit and creates separate records for the rest, up to 50 units per save. Check the serials before saving. For a split, replace old shared stickers on the other units. If Accounting has locked the quantity, add only the extra units as a new asset.',
+    'من «سجل الأصول» اختار «إضافة أصل» أو «تعديل». اكتب العدد الإجمالي للسجل. لو عندك قطعة وعايزهم ٣، اكتب ٣. «بالكمية» بيحفظهم في سجل واحد بنفس الباركود. «بالرقم المسلسل» بيحتفظ بباركود أول قطعة وبيعمل سجل وباركود لكل قطعة تانية، لحد ٥٠ قطعة في المرة. راجع الأرقام واحفظ. لو فصلت مجموعة غيّر ملصقات باقي القطع. لو الكمية مقفولة بسبب ربط الحسابات، سجّل الزيادة بس من «إضافة أصل».',
   ),
   GuideTopic.assetSpecs: _Article(
     'Where do I enter dimensions and custody?',

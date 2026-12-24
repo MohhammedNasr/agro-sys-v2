@@ -17,9 +17,9 @@ Omit the filter to capture the full set. Inspect the output, especially dialog t
 
 ## Warehouse manager lessons
 
-Run `python3 tool/tutorials/produce.py 'manager-.*'` for all eight manager videos. Install Poppler's `pdftoppm` to render the first page of the actual exported labels. The recorder saves synthetic PDF and CSV files inside the corresponding recording directories. Use the MP4 files only for uploads.
+Run `python3 tool/tutorials/produce.py 'manager-.*'` for all nine manager videos. Install Poppler's `pdftoppm` to render the first page of the actual exported labels. The recorder saves synthetic PDF and CSV files inside the corresponding recording directories. Use the MP4 files only for uploads.
 
-Keep the `manager-*` lessons separate from the `entry-*` guides. Managers save immediately. Accounts limited to entry still use the approval workflow. Check that a manager sees the eight direct-save lessons and an entry account sees only the entry lessons.
+Keep the `manager-*` lessons separate from the `entry-*` guides. Managers save immediately. Accounts limited to entry still use the approval workflow. Check that a manager sees the nine direct-save lessons and an entry account sees only the entry lessons.
 
 ## Publish and update
 

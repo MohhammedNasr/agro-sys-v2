@@ -12,6 +12,7 @@ void main() {
   final films = [
     for (final task in [
       'asset',
+      'quantity',
       'item',
       'edit',
       'cost',
@@ -45,6 +46,21 @@ void main() {
       'فين سعر الشراء؟': (GuideTopic.purchasePrice, 'cost', 'سعر شراء الوحدة'),
       'طباعة باركود الصنف': (GuideTopic.labelPrint, 'print', 'تصدير PDF'),
       'طباعة باركود الأصل': (GuideTopic.labelPrint, 'asset', 'تصدير PDF'),
+      'إزاي أزود كمية الأصل من ١ لـ ٣؟': (
+        GuideTopic.assetQuantity,
+        'quantity',
+        'بالكمية',
+      ),
+      'راجع الرقم المسلسل': (
+        GuideTopic.assetQuantity,
+        'edit',
+        'بالرقم المسلسل',
+      ),
+      'How do I increase asset qty?': (
+        GuideTopic.assetQuantity,
+        'quantity',
+        'الباركود',
+      ),
       'فين مقاسات الأصل؟': (GuideTopic.assetSpecs, 'specs', 'المواصفات'),
       'اضيف تصنيف جديد': (GuideTopic.inventoryChoices, 'item', 'إضافة للقائمة'),
     }.entries) {
@@ -82,6 +98,7 @@ void main() {
         findTutorials(films, '', category: assets).map((f) => f.slug),
         unorderedEquals([
           'manager-asset',
+          'manager-quantity',
           'manager-specs',
           'manager-edit',
           'manager-csv',

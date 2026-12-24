@@ -85,7 +85,13 @@ const _related = <GuideTopic, List<GuideTopic>>{
     GuideTopic.periods,
     GuideTopic.journal,
   ],
+  GuideTopic.assetQuantity: [
+    GuideTopic.labelPrint,
+    GuideTopic.registerEdit,
+    GuideTopic.assetSpecs,
+  ],
   GuideTopic.companyAssets: [
+    GuideTopic.assetQuantity,
     GuideTopic.assetSpecs,
     GuideTopic.purchasePrice,
     GuideTopic.registerEdit,
@@ -301,6 +307,26 @@ GuideTopic? catalogTask(String query, {GuideTopic? context}) {
         GuideTopic.registerExport,
         GuideTopic.assetSpecs,
       }.contains(context);
+  final assetContext =
+      context == GuideTopic.companyAssets ||
+      context == GuideTopic.assetQuantity ||
+      context == GuideTopic.assetSpecs ||
+      has(
+        r'اصل|اصول|مسلسل|سيريال|asset|serial|كراسي|كرسي|مكاتب|لابتوب|دولاب|chairs?|desks?|laptops?',
+      );
+  if (has(
+        r'راجع الرقم المسلسل|بالرقم المسلسل|باركود واحد|باركود مشترك|shared barcode|by quantity|by serial',
+      ) ||
+      (assetContext &&
+          has(
+            r'كميه|عدد|ازود|زياده|قطعه|قطع متطابقه|quantity|qty|units?|increase|split|identical',
+          )) ||
+      (!has(r'صنف|اصناف|item|stock|بضاعه') &&
+          has(
+            r'ازود الكميه|زياده الكميه|increase (?:the )?(?:qty|quantity)',
+          ))) {
+    return GuideTopic.assetQuantity;
+  }
   if (has(r'باركود|barcode|ملصق|labels?') &&
       has(r'طباع|اطبع|طبع|print|pdf|ملصق|labels?|نسخ|لون|مقاس')) {
     return GuideTopic.labelPrint;
@@ -403,6 +429,7 @@ extension GuideSearch on WorkflowAssistant {
       'التحويلات بين المخازن',
     ),
     GuideTopic.warehouse => bi('Warehouses', 'إدارة المخازن'),
+    GuideTopic.assetQuantity ||
     GuideTopic.assetSpecs ||
     GuideTopic.companyAssets => bi('Asset register', 'سجل الأصول'),
     GuideTopic.assetPosting ||
@@ -529,6 +556,14 @@ extension GuideSearch on WorkflowAssistant {
           r"(can t|cant|cannot|unable to|won t|wont|couldn t) (save|continue|submit|proceed)|\bstuck\b|مش (بيحفظ|راضي يحفظ|عارف احفظ|عارفه احفظ|عارف اكمل|عارفه اكمل)|ناقص(ني)? ايه|ايه (الغلط|الناقص)|الحفظ مش شغال",
         ).hasMatch(q)) {
       return explain(GuideTopic.next);
+    }
+    // Numeric examples in a how-to are common when moving from one unit to three.
+    if (!query.contains('@') &&
+        catalogTask(query, context: context) == GuideTopic.assetQuantity &&
+        RegExp(
+          r'^(how|why|can i|ازاي|كيف|ليه|عايز|مش عارف|راجع الرقم)',
+        ).hasMatch(q)) {
+      return explain(GuideTopic.assetQuantity);
     }
     // Do not turn a status check or command into an assertion about a record.
     final statusQuery = q.replaceAll(

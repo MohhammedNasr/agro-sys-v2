@@ -137,64 +137,239 @@ String _purchaseTotal(String price, String qty) {
 
 extension _DetailForm on _EntryFormState {
   int get batchCount => int.tryParse(western(value('units'))) ?? 0;
-  bool get batchEligible =>
+  bool get canTrack =>
+      widget.asset &&
       widget.details &&
       widget.manager &&
-      widget.asset &&
-      batchCount >= 2 &&
-      batchCount <= 50 &&
-      (widget.row == null ||
-          (widget.row!['linked'] != true &&
-              widget.row!['payload']['units'] == western(value('units'))));
-  bool get batch => batchEligible && value('batch.active') == 'true';
+      widget.row?['linked'] != true;
+  bool get individual => canTrack && value('assetTracking') == 'individual';
+  bool get batch => individual && batchCount >= 2 && batchCount <= 50;
+  bool get lockedCode => canTrack && widget.row != null;
+  int get previousCount =>
+      int.tryParse(widget.row?['payload']['units'] ?? '') ?? 1;
+
+  // Older drafts may carry both a single serial and an unfinished split.
+  // Only a saved register row can fix the first label on an edit.
+  void restoreTracking() {
+    if (!canTrack) return;
+    final original = widget.row?['payload'] as Map?;
+    if (original == null &&
+        value('assetTracking').isEmpty &&
+        value('serial').isNotEmpty &&
+        value('serialOrigin') == 'internal') {
+      values['batch.restoredBarcode'] = value('serial');
+    }
+    if (original != null) {
+      values['number'] = original['number'];
+      values['serial'] = labelValue(original.cast<String, dynamic>(), true);
+      values['serialOrigin'] =
+          original['serialOrigin'] ??
+          ((original['serial'] ?? '').isEmpty ? 'internal' : 'manual');
+    } else if (value('batch.active') == 'true' &&
+        value('batch.sn0').isNotEmpty) {
+      values['serial'] = value('batch.sn0');
+      values['serialOrigin'] = value('batch.manual0') == 'true'
+          ? 'manual'
+          : 'internal';
+    }
+    values.remove('sharedBarcode');
+    if (original != null &&
+        !original.containsKey('assetTracking') &&
+        (original['serial'] ?? '').isEmpty &&
+        value('batch.active') != 'true') {
+      values['assetTracking'] ??= 'quantity';
+    }
+    values['assetTracking'] ??=
+        value('batch.active') == 'true' ||
+            (value('serial').isNotEmpty &&
+                (value('serialOrigin') != 'internal' || batchCount == 1))
+        ? 'individual'
+        : 'quantity';
+    values.remove('batch.active');
+    prepareLabels();
+  }
+
+  void prepareLabels() {
+    if (!individual) return;
+    if (!lockedCode && !values.containsKey('serial')) {
+      values['serial'] = catalogCode('serial', math.Random.secure());
+      values['serialOrigin'] = 'internal';
+    }
+    if (!batch || values.containsKey('batch.token${batchCount - 1}')) return;
+    final random = math.Random.secure();
+    for (int i = 1; i < batchCount; i++) {
+      values.putIfAbsent('batch.no$i', () => catalogCode('number', random));
+      values.putIfAbsent('batch.sn$i', () => catalogCode('serial', random));
+      values.putIfAbsent('batch.token$i', () => const Uuid().v4());
+    }
+  }
+
+  String get primaryBarcode => lockedCode
+      ? labelValue(widget.row!['payload'] as Data, true)
+      : individual && value('serial').isNotEmpty
+      ? western(value('serial'))
+      : !individual && value('batch.restoredBarcode').isNotEmpty
+      ? western(value('batch.restoredBarcode'))
+      : western(value('number'));
+
+  void applyTracking(Map<String, String> payload) {
+    if (!canTrack) return;
+    if (lockedCode) payload['number'] = widget.row!['payload']['number'];
+    if (individual) {
+      payload['serial'] = primaryBarcode;
+      payload['serialOrigin'] = value('serialOrigin').isEmpty
+          ? 'internal'
+          : value('serialOrigin');
+    } else {
+      payload.remove('serial');
+      payload.remove('serialOrigin');
+      if (primaryBarcode != payload['number']) {
+        payload['sharedBarcode'] = primaryBarcode;
+      }
+    }
+  }
+
   List<Data> batchLabels() => [
     for (int i = 0; i < batchCount; i++)
       {
-        'number': i == 0 ? western(value('number')) : value('batch.no$i'),
-        'serial': western(value('batch.sn$i')),
-        'serialOrigin': value('batch.manual$i') == 'true'
+        'number': i == 0
+            ? (lockedCode
+                  ? widget.row!['payload']['number']
+                  : western(value('number')))
+            : value('batch.no$i'),
+        'serial': i == 0 ? primaryBarcode : western(value('batch.sn$i')),
+        'serialOrigin': i == 0
+            ? (value('serialOrigin').isEmpty
+                  ? 'internal'
+                  : value('serialOrigin'))
+            : value('batch.manual$i') == 'true'
             ? 'manual'
             : 'internal',
-        'key': values.putIfAbsent('batch.token$i', () => const Uuid().v4()),
+        'key': i == 0 ? token : values['batch.token$i'],
       },
   ];
-  List<Widget> batchFields() => [
-    CheckboxListTile(
-      contentPadding: EdgeInsets.zero,
-      value: batch,
-      title: Text(
-        bi(
-          'Individual labels for each unit',
-          'فصل الوحدات بأكواد ومسلسلات مستقلة',
-        ),
-      ),
-      onChanged: (on) {
-        if (on == true) {
-          for (int i = 0; i < batchCount; i++) {
-            if (i > 0) {
-              values.putIfAbsent(
-                'batch.no$i',
-                () => catalogCode('number', math.Random.secure()),
-              );
-            }
-            values.putIfAbsent(
-              'batch.sn$i',
-              () => catalogCode('serial', math.Random.secure()),
+
+  String get trackingHint {
+    if (individual && batchCount > 50) {
+      return bi(
+        'Up to 50 individual units per save. Use smaller batches or one shared barcode.',
+        'حد الأرقام المنفصلة ٥٠ قطعة في المرة. قسّم العدد أو اختار «بالكمية».',
+      );
+    }
+    if (individual &&
+        previousCount > 1 &&
+        batchCount > 0 &&
+        batchCount < previousCount) {
+      return bi(
+        'Enter at least $previousCount to split the whole group.',
+        'لتقسيم المجموعة كلها، اكتب $previousCount على الأقل.',
+      );
+    }
+    if (!individual) {
+      return lockedCode
+          ? bi(
+              'One record. All units keep the current barcode.',
+              'سجل واحد لكل القطع بنفس الباركود الحالي.',
+            )
+          : bi(
+              'One record and one shared barcode, e.g. identical chairs.',
+              'سجل واحد وباركود واحد لكل القطع المتطابقة، زي الكراسي.',
             );
-            values.putIfAbsent('batch.token$i', () => const Uuid().v4());
-          }
-        }
-        put('batch.active', on.toString());
-      },
-    ),
-    if (batch)
-      for (int i = 0; i < batchCount; i++)
-        field(
-          'batch.sn$i',
-          '${bi("Serial", "مسلسل")} ${i + 1} · ${i == 0 ? value("number") : value("batch.no$i")}',
-          required: true,
+    }
+    if (batch && lockedCode) {
+      return previousCount > 1
+          ? bi(
+              'The first unit keeps its barcode. Replace shared stickers on the other units.',
+              'القطعة الأولى هتحتفظ بالباركود. غيّر الملصقات المشتركة على باقي القطع بعد الحفظ.',
+            )
+          : bi(
+              'The first barcode stays. New individual records: ${batchCount - 1}.',
+              'الباركود الحالي محفوظ. عدد القطع الجديدة بباركود منفصل ${batchCount - 1}.',
+            );
+    }
+    return bi(
+      'A separate record and barcode for each unit, e.g. laptops.',
+      'لكل قطعة سجل وباركود مختلف. الرقم بيتعمل تلقائي، وممكن تكتب مسلسل الجهاز.',
+    );
+  }
+
+  Widget trackingSelector() => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              bi('Tracking', 'طريقة التسجيل'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            for (final one in [false, true])
+              Semantics(
+                selected: individual == one,
+                child: OutlinedButton.icon(
+                  key: ValueKey(one ? 'track-individual' : 'track-quantity'),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: individual == one
+                        ? financeOliveDark
+                        : Colors.white,
+                    foregroundColor: individual == one
+                        ? Colors.white
+                        : financeOliveDark,
+                    side: const BorderSide(color: financeOlive),
+                  ),
+                  onPressed: () {
+                    if (individual == one) return;
+                    values['assetTracking'] = one ? 'individual' : 'quantity';
+                    prepareLabels();
+                    stage();
+                  },
+                  icon: Icon(
+                    individual == one
+                        ? Icons.check
+                        : (one ? Icons.qr_code_2 : Icons.layers_outlined),
+                    size: 18,
+                  ),
+                  label: Text(
+                    one
+                        ? bi('By serial number', 'بالرقم المسلسل')
+                        : bi('By quantity', 'بالكمية'),
+                  ),
+                ),
+              ),
+          ],
         ),
+        const SizedBox(height: 6),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            trackingHint,
+            style: const TextStyle(
+              color: financeOliveDark,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  List<Widget> unitSerialFields() => [
+    if (batch)
+      entryRow([
+        for (int i = 1; i < batchCount; i++)
+          field(
+            'batch.sn$i',
+            '${bi("Serial for unit", "مسلسل القطعة")} ${i + 1}',
+            required: true,
+            max: 24,
+          ),
+      ]),
   ];
+
   String get scopeKind => widget.asset ? 'asset' : 'item';
   String value(String k) => values[k]?.trim() ?? '';
   void updateProperties() {
@@ -250,8 +425,9 @@ extension _DetailForm on _EntryFormState {
         );
       }
     } finally {
-      if (mounted && scope == propertyScope)
+      if (mounted && scope == propertyScope) {
         refresh(() => fetchingProperties = false);
+      }
     }
   }
 

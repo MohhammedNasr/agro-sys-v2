@@ -252,6 +252,10 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
               p['employee'],
               if (row['quantity'] != null)
                 '${row['quantity']} ${asset ? 'وحدة' : p['uom']}',
+              if (asset && widget.manager)
+                sharedAssetLabel(p)
+                    ? bi('By quantity', 'بالكمية')
+                    : bi('By serial number', 'بالرقم المسلسل'),
               if (row['missing'] == true)
                 bi('Missing ', 'ناقص ') + gaps.join('، '),
             ].whereType<String>().where((v) => v.isNotEmpty).join(' · '),

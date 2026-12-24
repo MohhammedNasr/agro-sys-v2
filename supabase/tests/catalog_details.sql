@@ -68,4 +68,5 @@ do $$ begin
 end $$;
 set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000006';
 
+\ir asset_tracking.sql
 \ir warehouse_catalog.sql

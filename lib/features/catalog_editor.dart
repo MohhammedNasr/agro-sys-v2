@@ -541,25 +541,35 @@ extension _Layout on _EntryFormState {
           ),
           field('type', bi('Type', 'النوع')),
         ]),
+        if (canTrack) trackingSelector(),
         entryRow([
           field(
             code,
             asset
                 ? bi('Asset code', 'كود الأصل')
                 : bi('Item code (SKU)', 'كود الصنف (SKU)'),
-            generate: true,
+            generate: !lockedCode,
             required: true,
             max: asset ? 50 : 48,
           ),
-          if (!batch)
+          if (!canTrack || individual)
             field(
               serial,
-              asset
+              individual
+                  ? bi('Serial for unit 1', 'مسلسل القطعة 1')
+                  : asset
                   ? bi('Serial number', 'الرقم المسلسل')
                   : bi('Barcode', 'الباركود'),
-              generate: true,
-              max: asset ? 140 : 80,
-            ),
+              generate: !lockedCode,
+              required: individual,
+              max: individual && !lockedCode
+                  ? 24
+                  : asset
+                  ? 140
+                  : 80,
+            )
+          else if (primaryBarcode.isNotEmpty)
+            BarcodePreview(primaryBarcode),
         ], columns: 2),
         if (asset)
           entryRow([
@@ -569,7 +579,14 @@ extension _Layout on _EntryFormState {
               required: true,
               max: 120,
             ),
-            field('units', bi('Quantity', 'الكمية'), required: true, max: 6),
+            field(
+              'units',
+              lockedCode
+                  ? bi('New total for this row', 'الكمية بعد التعديل')
+                  : bi('Quantity', 'الكمية'),
+              required: true,
+              max: 6,
+            ),
             field('condition', bi('Condition', 'حالة الأصل')),
           ])
         else
@@ -622,14 +639,12 @@ extension _Layout on _EntryFormState {
               ),
             ),
         ],
-        if (batchEligible)
-          ...batchFields().map(
-            (w) =>
-                Padding(padding: const EdgeInsets.only(bottom: 12), child: w),
-          ),
-        if (!batch && value(serial).isNotEmpty)
+        if (batch) ...unitSerialFields(),
+        if (individual || (!canTrack && value(serial).isNotEmpty))
           BarcodePreview(
-            asset
+            individual
+                ? primaryBarcode
+                : asset
                 ? normalize('serial', value('serial'))
                 : labelValue(values, false),
           ),
@@ -673,14 +688,15 @@ extension _Layout on _EntryFormState {
             label: Text(bi('Add purchase', 'إضافة فاتورة شراء')),
           ),
         ),
-      const SizedBox(height: 9),
-      Text(
-        bi(
-          'Stock changes when you record a receipt.',
-          'الكمية تضاف للرصيد عند تسجيل استلام البضاعة.',
+      if (!asset) const SizedBox(height: 9),
+      if (!asset)
+        Text(
+          bi(
+            'Stock changes when you record a receipt.',
+            'الكمية تضاف للرصيد عند تسجيل استلام البضاعة.',
+          ),
+          style: Theme.of(context).textTheme.bodySmall,
         ),
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
     ];
   }
 

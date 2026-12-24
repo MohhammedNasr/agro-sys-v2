@@ -90,7 +90,7 @@ void main() {
         await type(k('entry-type'), 'كمبيوتر');
         await type(k('entry-units'), '٢');
         await type(k('entry-location'), 'مكتب');
-        await tap(find.text('فصل الوحدات بأكواد ومسلسلات مستقلة'));
+        await tap(k('track-individual'));
         await tap(k('section-spec'));
         expect(k('entry-ram'), findsOneWidget);
         await type(k('entry-width'), '١٠٠');

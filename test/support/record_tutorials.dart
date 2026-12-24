@@ -878,6 +878,37 @@ Future<void> showCatalogDemo({bool manager = false}) async {
             'more': remaining.length > limit,
           };
         }
+        if (action == 'asset_batch') {
+          final labels = (data['labels'] as List).cast<Map<String, dynamic>>();
+          expect(labels.length, int.parse(data['units']));
+          expect(labels.map((l) => l['serial']).toSet().length, labels.length);
+          final base = {...data}
+            ..remove('labels')
+            ..remove('purchases')
+            ..remove('key')
+            ..remove('id')
+            ..remove('version');
+          for (final (i, label) in labels.indexed) {
+            final rowId = i == 0 && data['id'] != null
+                ? data['id']
+                : assets.length + 1;
+            if (i == 0 && data['id'] != null) {
+              final old = assets.singleWhere((r) => r['id'] == rowId);
+              expect(label['serial'], old['payload']['serial']);
+              assets.remove(old);
+            }
+            assets.insert(0, {
+              'id': rowId,
+              'version': 2,
+              'status': 'active',
+              'editable': true,
+              'payload': {...base, ...label, 'units': '1'}..remove('key'),
+              'purchases': [],
+              'quantity': 1,
+            });
+          }
+          return {'saved': true, 'count': labels.length};
+        }
         final rows = action == 'asset' ? assets : items;
         final key = data['id'] ?? rows.length + 1;
         final p = {...data}
@@ -968,7 +999,11 @@ Future<void> _printPreview({required bool asset}) async {
   addTearDown(page.dispose);
   await t.pumpWidget(const SizedBox.shrink());
   await settle();
-  final first = asset ? 'ملصق واحد لجهاز واحد' : '٢٤ ملصقًا في الورقة';
+  final first = asset
+      ? 'ملصق واحد لجهاز واحد'
+      : id == 'manager-quantity'
+      ? 'ملصقات بنفس الباركود'
+      : '٢٤ ملصقًا في الورقة';
   const second = 'Ctrl + P';
   const last = 'الحجم الفعلي  100%';
   await show(
@@ -1052,6 +1087,8 @@ Future<void> _printPreview({required bool asset}) async {
     first,
     asset
         ? 'طابق المسلسل مع الجهاز، ثم الصق عليه ملصقه فقط'
+        : id == 'manager-quantity'
+        ? 'راجع عدد الملصقات واسم الأصل والباركود المشترك'
         : 'راجع أول ورقة وتأكد من اسم الصنف واللون قبل الطباعة',
   );
   await see(second, 'من ملف الباركود اضغط مفتاحي Ctrl و P معًا لفتح الطباعة');
@@ -1242,7 +1279,7 @@ void managerLessons() {
   );
   lesson(
     'manager-asset',
-    'إضافة أصل وإنشاء رقم مسلسل وطباعة ملصقه',
+    'تسجيل أجهزة بالرقم المسلسل وطباعة باركود كل جهاز',
     'المخزون',
     'أصل جهاز عهدة رقم مسلسل باركود طباعة رول',
     () async {
@@ -1251,15 +1288,27 @@ void managerLessons() {
       await key('generate-number', 'لو الأصل من غير كود، اضغط «إنشاء كود»');
       await type('اسم الأصل', 'شاشة مكتب', 'اكتب اسم الأصل');
       await type('مكان الأصل', 'مكتب المشتريات', 'حدّد مكان الأصل الفعلي');
+      await key(
+        'track-individual',
+        'اختار «بالرقم المسلسل» لو كل جهاز له ملصق مستقل',
+      );
+      await type('الكمية', '٢', 'اكتب عدد الأجهزة، هنا هنسجّل شاشتين');
       await step(
-        find.byKey(const ValueKey('entry-units')),
-        'اترك العدد وحدة واحدة لكل جهاز له مسلسل خاص',
+        k('entry-serial'),
+        'أول رقم جاهز تلقائي، وممكن تكتب مسلسل الجهاز مكانه',
         look: true,
       );
-      await key('generate-serial', 'اكتب مسلسل الجهاز أو اضغط «إنشاء رقم»');
-      await click('حفظ', 'احفظ الأصل مباشرة بعد التأكد من المسلسل');
+      await step(
+        k('entry-batch.sn1'),
+        'راجع مسلسل الشاشة التانية، لازم يختلف عن الأولى',
+        look: true,
+      );
+      await click('حفظ', 'اضغط حفظ مرة واحدة علشان تسجّل الشاشتين');
       await click('سجل الأصول', 'افتح سجل الأصول للوصول إلى الجهاز');
-      await key('print-3', 'اضغط «الباركود» في صف الشاشة التي أضفتها');
+      await key(
+        'print-3',
+        'كل شاشة ليها صف مستقل. اختار الباركود من صف الشاشة المطلوبة',
+      );
       await click(
         'A4 · 24 ملصقًا في الورقة',
         'اختر نوع الورق حسب الطابعة التي تستخدمها',
@@ -1274,10 +1323,51 @@ void managerLessons() {
     shell: false,
   );
   lesson(
-    'manager-edit',
-    'تعديل صنف أو أصل من السجل',
+    'manager-quantity',
+    'تسجيل الأثاث بالكمية وزيادة العدد بنفس الباركود',
     'المخزون',
-    'تعديل حفظ بحث سجل أصناف أصول تغيير موقع',
+    'تعديل عدد أصول أصل كمية كراسي أثاث مكتب دولاب باركود واحد مشترك طباعة ملصقات زيادة الكمية qty quantity asset shared barcode',
+    () async {
+      await _managerDemo();
+      await click('إضافة أصل', 'لو القطع متطابقة، تقدر تسجّلها كلها مرة واحدة');
+      await type('اسم الأصل', 'كرسي مكتب', 'اكتب اسم واضح للقطع المتطابقة');
+      await key('track-quantity', 'اختار «بالكمية» لسجل واحد وباركود واحد');
+      await key(
+        'generate-number',
+        'اضغط «إنشاء كود» علشان يظهر الباركود المشترك',
+      );
+      await type('مكان الأصل', 'مقر الدقي', 'حدّد مكان الكراسي');
+      await type('الكمية', '٣', 'اكتب عدد الكراسي الموجودة في المكان ده');
+      await click('حفظ', 'احفظ الكراسي في سجل واحد');
+      await click('سجل الأصول', 'لو العدد زاد بعد كده، افتح سجل الأصول');
+      await key('edit-3', 'اضغط تعديل جنب كرسي المكتب');
+      await type(
+        'الكمية بعد التعديل',
+        '٥',
+        'لو زادوا كرسيين، اكتب الإجمالي الجديد ٥',
+      );
+      await step(
+        contains('بنفس الباركود الحالي'),
+        'الباركود القديم هيفضل زي ما هو',
+        look: true,
+      );
+      await click('حفظ التعديلات', 'احفظ واتأكد إن الكمية بقت ٥');
+      await key('print-3', 'اضغط الباركود لطباعة ملصقات الكراسي');
+      await step(
+        k('label-copies'),
+        'العدد جاهز لكل الكراسي. لو محتاج الزيادة بس، اكتب ٢',
+        value: '٢',
+      );
+      await _saveLabels('صدّر ملف الملصقات وراجع النسخ قبل الطباعة');
+      await _printPreview(asset: false);
+    },
+    shell: false,
+  );
+  lesson(
+    'manager-edit',
+    'تعديل صنف وزيادة عدد الأجهزة مع الاحتفاظ بالباركود',
+    'المخزون',
+    'تعديل حفظ بحث سجل أصناف أصول تغيير موقع كمية زيادة العدد الرقم المسلسل أجهزة باركود منفصل serial qty asset edit',
     () async {
       await _managerDemo();
       await click('سجل الأصناف', 'لتصحيح صنف موجود، افتح «سجل الأصناف»');
@@ -1296,18 +1386,38 @@ void managerLessons() {
       );
       await step(find.byType(BackButton), 'ارجع لإدارة المخازن لتعديل أصل');
       await click('سجل الأصول', 'افتح «سجل الأصول»');
-      await type('ابحث بالاسم', 'PC-101', 'ابحث عن الجهاز برقم الأصل');
+      await step(
+        contains('SN-64301'),
+        'حدد الجهاز من باركوده الحالي قبل التعديل',
+        look: true,
+      );
       await key('edit-1', 'اختر «تعديل» بجانب الجهاز المطلوب');
+      await key(
+        'track-individual',
+        'اختار «بالرقم المسلسل» علشان كل جهاز يكون له باركود مستقل',
+      );
       await type(
-        'مكان الأصل',
-        'مكتب الإدارة',
-        'إذا انتقل الجهاز، اكتب موقعه الجديد',
+        'الكمية بعد التعديل',
+        '٣',
+        'لو هتزود جهازين على الجهاز ده اكتب الإجمالي ٣',
       );
-      await click(
-        'حفظ التعديلات',
-        'احفظ التعديل، ثم تأكد من ظهور المكان الجديد في السجل',
+      await step(
+        k('entry-serial'),
+        'باركود الجهاز الأول محفوظ ومش هيتغيّر',
+        look: true,
       );
-      expect(contains('مكتب الإدارة'), findsWidgets);
+      await step(
+        k('entry-batch.sn1'),
+        'الجهازين الجداد ليهم أرقام مختلفة. راجعها قبل الحفظ',
+        look: true,
+      );
+      await click('حفظ التعديلات', 'احفظ التعديلات مرة واحدة');
+      await step(
+        contains('SN-64301'),
+        'الجهاز الأصلي موجود بنفس الباركود، وكل جهاز جديد له صف مستقل',
+        look: true,
+      );
+      expect(k('print-4'), findsOneWidget);
     },
     shell: false,
   );

@@ -60,6 +60,7 @@ enum GuideTopic {
   registerExport,
   registerEdit,
   labelPrint,
+  assetQuantity,
   assetSpecs,
   purchasePrice,
   warehouse,
@@ -390,14 +391,17 @@ class WorkflowAssistant {
     if (RegExp(
       r'^(is (my|this|the) |has |did |was |هل تم|هل تمّت)',
       caseSensitive: false,
-    ).hasMatch(question.trim()))
+    ).hasMatch(question.trim())) {
       return null;
-    if (question.length > 240 || RegExp(r'[0-9٠-٩@/=:]').hasMatch(question))
+    }
+    if (question.length > 240 || RegExp(r'[0-9٠-٩@/=:]').hasMatch(question)) {
       return null;
+    }
     final words = _tokens(question);
     // An unknown term can change the meaning (e.g. reversal vs approval).
-    if (words.isEmpty || words.any((w) => !_weights.containsKey(w)))
+    if (words.isEmpty || words.any((w) => !_weights.containsKey(w))) {
       return null;
+    }
     final scores = <GuideTopic, double>{};
     for (final (topic, example) in _training) {
       if (!example.containsAll(words)) continue;
@@ -408,8 +412,9 @@ class WorkflowAssistant {
       ..sort((a, b) => b.value.compareTo(a.value));
     if (sorted.isEmpty ||
         sorted.first.value < .91 ||
-        sorted.length > 1 && sorted.first.value - sorted[1].value < .12)
+        sorted.length > 1 && sorted.first.value - sorted[1].value < .12) {
       return null;
+    }
     return sorted.first.key;
   }
 

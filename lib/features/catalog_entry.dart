@@ -440,7 +440,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                   ],
                   if (info['active'] == true)
                     ChatTutorials(
-                      limit: registers ? (manager ? 8 : 5) : 2,
+                      limit: registers ? (manager ? 9 : 5) : 2,
                       query: '',
                       load: () async {
                         final films = await TutorialLibrary.load();
@@ -450,6 +450,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                                   ? const {
                                       'manager-item',
                                       'manager-asset',
+                                      'manager-quantity',
                                       'manager-edit',
                                       'manager-print',
                                       'manager-csv',
@@ -570,6 +571,7 @@ class _EntryFormState extends State<_EntryForm> {
       token = previous.id;
       restored = true;
     }
+    restoreTracking();
     setState(() => ready = true);
     if (widget.details) updateProperties();
   }
@@ -603,12 +605,22 @@ class _EntryFormState extends State<_EntryForm> {
     }
   }
 
+  String issueSummary(List<String> missing) {
+    final first = missing.first;
+    final input = values[first];
+    if (input != null && input.trim().isNotEmpty) {
+      final reason = rules[first]!(input);
+      if (reason != null) return '${labels[first]} — $reason';
+    }
+    return '${bi("Check", "راجع")} ${missing.map((k) => labels[k]).join(bi(", ", "، "))}';
+  }
+
   Widget progress() {
     final missing = issues;
     final done = missing.isEmpty;
     final summary = done
         ? bi('Required fields complete', 'اكتملت الحقول المطلوبة')
-        : '${bi("Check", "راجع")} ${missing.map((k) => labels[k]).join(bi(", ", "، "))}';
+        : issueSummary(missing);
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Material(
@@ -653,6 +665,7 @@ class _EntryFormState extends State<_EntryForm> {
       values.removeWhere((k, v) => k.startsWith('batch.token'));
       error = '';
     }
+    prepareLabels();
     setState(() {});
     draft.stage(
       FormDraft(
@@ -722,6 +735,7 @@ class _EntryFormState extends State<_EntryForm> {
                   }.contains(e.key)))
             e.key: normalize(e.key, e.value),
       };
+      applyTracking(payload);
       final result = await widget.request(
         batch
             ? 'asset_batch'
@@ -756,10 +770,20 @@ class _EntryFormState extends State<_EntryForm> {
                 'Keep the original unit, pack, type and tracking for an item in use. Create a variant for a different specification.',
                 'لا يمكن تغيير الوحدة أو العبوة أو النوع أو التتبع لصنف مستخدم. أضف صنفاً بمواصفات جديدة.',
               )
+            : e is PostgrestException && e.message == 'barcode_locked'
+            ? bi(
+                'Reopen the asset to keep its existing barcode.',
+                'افتح الأصل من السجل تاني علشان تحتفظ بالباركود الحالي.',
+              )
+            : e is PostgrestException && e.message == 'op_locked'
+            ? bi(
+                'Accounting has linked this record. Add extra units as a new asset.',
+                'الأصل مرتبط بالحسابات. سجّل القطع الزيادة من «إضافة أصل».',
+              )
             : e is PostgrestException && e.message == 'duplicate_serial'
             ? bi(
                 'Serial in use. Check it or generate another.',
-                'الرقم المسلسل مستخدم. راجعه أو اضغط «إنشاء رقم».',
+                'الباركود مسجل قبل كده. راجع كود الأصل والأرقام المسلسلة واكتب رقم مختلف.',
               )
             : e is PostgrestException && e.code == '23505'
             ? (widget.asset
@@ -796,12 +820,46 @@ class _EntryFormState extends State<_EntryForm> {
         final problem = checkDetail(key, text);
         if (problem != null) return problem;
       }
-      if (key == 'serial' &&
+      if (key == 'units' &&
+          individual &&
+          (batchCount > 50 || batchCount < previousCount)) {
+        return trackingHint;
+      }
+      if (canTrack &&
+          (key == 'serial' ||
+              key.startsWith('batch.sn') ||
+              (key == 'number' &&
+                  !individual &&
+                  value('batch.restoredBarcode').isEmpty)) &&
+          !(lockedCode && !key.startsWith('batch.sn')) &&
+          text.isNotEmpty &&
+          !printableCode(text)) {
+        return bi(
+          'Use up to 24 English characters or digits for printing.',
+          'للطباعة استخدم حتى ٢٤ حرف إنجليزي أو رقم.',
+        );
+      }
+      if (key.startsWith('batch.sn') && text.isNotEmpty) {
+        final i = int.parse(key.substring(8));
+        final label = western(text).toUpperCase();
+        for (int j = 0; j < i; j++) {
+          if (label ==
+              (j == 0 ? primaryBarcode : western(value('batch.sn$j')))
+                  .toUpperCase()) {
+            return bi(
+              'Already used for unit ${j + 1}. Enter a different serial.',
+              'مستخدم للقطعة ${j + 1}. اكتب رقم مختلف.',
+            );
+          }
+        }
+      }
+      if (!canTrack &&
+          key == 'serial' &&
           text.isNotEmpty &&
           normalize('units', values['units'] ?? '') != '1') {
         return bi(
-          'One serial per asset. Set units to 1.',
-          'الرقم المسلسل لأصل واحد. اجعل عدد الوحدات 1.',
+          'For a shared label clear the serial, or enter each device separately.',
+          'للقطع المتطابقة سيب الرقم المسلسل فاضي، أو سجّل كل جهاز لوحده.',
         );
       }
       if (key == 'barcode' && text.isNotEmpty && !printableCode(text)) {
@@ -836,12 +894,14 @@ class _EntryFormState extends State<_EntryForm> {
       autofocus: focus,
       controller: ctrl,
       readOnly:
+          lockedCode && const {'number', 'serial'}.contains(key) ||
           widget.row?['linked'] == true &&
-          const {'number', 'units', 'serial'}.contains(key),
+              const {'number', 'units', 'serial'}.contains(key),
       textDirection:
           quantity ||
               generate ||
-              key == 'serial' ||
+              const {'number', 'serial'}.contains(key) ||
+              key.startsWith('batch.sn') ||
               _numericField(key) ||
               _dateField(key)
           ? TextDirection.ltr
@@ -856,6 +916,7 @@ class _EntryFormState extends State<_EntryForm> {
       decoration: InputDecoration(
         labelText: required ? '$name *' : name,
         counterText: '',
+        errorMaxLines: 4,
         hintText: _dateField(key)
             ? 'YYYY-MM-DD'
             : suggest
@@ -892,7 +953,7 @@ class _EntryFormState extends State<_EntryForm> {
           values['buy.quick.legacy'] = 'false';
         }
         if (key == 'type') clearOldExtras();
-        if (key == 'units') values.remove('batch.active');
+
         if (key.startsWith('batch.sn')) {
           values['batch.manual${key.substring(8)}'] = 'true';
         }
@@ -979,7 +1040,7 @@ class _EntryFormState extends State<_EntryForm> {
           field('location', bi('Location', 'الموقع'), required: true, max: 120),
           field('units', bi('Units', 'عدد الوحدات'), required: true, max: 6),
           if (!widget.details) field('category', bi('Category', 'التصنيف')),
-          if (batchEligible) ...batchFields(),
+
           if (!batch) ...[
             field(
               'serial',
@@ -1092,7 +1153,7 @@ class _EntryFormState extends State<_EntryForm> {
                   guideStep: () {
                     final missing = issues;
                     if (missing.isNotEmpty) {
-                      return '${bi("Check", "راجع")} ${missing.map((k) => labels[k]).join(bi(", ", "، "))}';
+                      return issueSummary(missing);
                     }
                     return widget.manager
                         ? bi(
@@ -1139,8 +1200,8 @@ class _EntryFormState extends State<_EntryForm> {
                                   padding: const EdgeInsets.only(bottom: 12),
                                   child: Text(
                                     bi(
-                                      'Linked to accounting. Price edits here do not change the book.',
-                                      'الأصل مرتبط بدفتر الحسابات. تصحيح سعر الشراء هنا لا يغير قيمة الدفتر.',
+                                      'Accounting has locked the code, quantity and label. Add extra units as a new asset. Price edits here do not change the book.',
+                                      'الكود والكمية والباركود مرتبطين بالحسابات. سجّل القطع الزيادة من «إضافة أصل». تعديل السعر هنا مش هيغيّر قيمة الدفتر.',
                                     ),
                                   ),
                                 ),

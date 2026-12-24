@@ -45,7 +45,7 @@ int main(int argc,const char **argv){@autoreleasepool {
     NSString *base=@(argv[1]);
     NSDictionary *data=[NSJSONSerialization JSONObjectWithData:[NSData dataWithContentsOfFile:[base stringByAppendingPathComponent:@"scene.json"]] options:0 error:nil];
     NSArray *steps=data[@"steps"];int count=(int)steps.count;
-    if(count<4||count>16)return 3;
+    if(count<4||count>18)return 3;
     NSError*error=nil;
     AVAssetWriter *writer=[[AVAssetWriter alloc] initWithURL:[NSURL fileURLWithPath:@(argv[2])] fileType:AVFileTypeMPEG4 error:&error];
     NSDictionary *config=@{AVVideoCodecKey:AVVideoCodecTypeH264,AVVideoWidthKey:@(W),AVVideoHeightKey:@(H),AVVideoCompressionPropertiesKey:@{AVVideoAverageBitRateKey:@5000000,AVVideoMaxKeyFrameIntervalKey:@60,AVVideoProfileLevelKey:AVVideoProfileLevelH264HighAutoLevel}};
