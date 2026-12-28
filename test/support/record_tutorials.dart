@@ -857,12 +857,22 @@ Future<void> showCatalogDemo({bool manager = false}) async {
         if (action == 'choices') return {'rows': []};
         if (action == 'option') return {'saved': true};
         if (action == 'history') return {'rows': []};
+        if (action == 'delete' || action == 'restore') {
+          expect(manager, isTrue);
+          final rows = data['kind'] == 'asset' ? assets : items;
+          final row = rows.singleWhere((r) => r['id'] == data['id']);
+          expect(row['version'], data['version']);
+          row['version']++;
+          row['deleted'] = action == 'delete';
+          return {'saved': true};
+        }
         if (action == 'register') {
           final status = data['status'] ?? '';
           final search = data['search'] ?? '';
           final matches = (data['kind'] == 'asset' ? assets : items)
               .where(
                 (r) =>
+                    (r['deleted'] == true) == (data['trash'] == true) &&
                     (status == '' || status == r['status']) &&
                     r['payload'].toString().contains(search),
               )
@@ -874,6 +884,11 @@ Future<void> showCatalogDemo({bool manager = false}) async {
           );
           return {
             'count': matches.length,
+            if (data['kind'] == 'asset')
+              'quantity': matches.fold<int>(
+                0,
+                (sum, r) => sum + int.parse(r['payload']['units']),
+              ),
             'rows': remaining.take(limit).toList(),
             'more': remaining.length > limit,
           };
@@ -1096,6 +1111,52 @@ Future<void> _printPreview({required bool asset}) async {
 }
 
 void managerLessons() {
+  lesson(
+    'manager-cleanup',
+    'كتابة وصف وحذف صنف أو أصل واسترجاعه',
+    'المخزون',
+    'وصف حذف استرجاع المحذوفات صنف أصل إدارة المخزن description delete restore item asset',
+    () async {
+      await _managerDemo();
+      await click('سجل الأصناف', 'افتح سجل الأصناف لإضافة وصف لصنف موجود');
+      await key('edit-3', 'راجع كود الصنف ثم اضغط «تعديل»');
+      await step(
+        k('entry-notes'),
+        'اكتب التفاصيل في خانة «وصف» أو سيبها فاضية',
+        value: 'لخط الري الرئيسي',
+      );
+      await click('حفظ التعديلات', 'اضغط «حفظ التعديلات»');
+      await type('ابحث بالاسم', 'الرئيسي', 'تقدر تبحث بأي كلمة من الوصف');
+      await step(
+        contains('لخط الري الرئيسي'),
+        'الوصف بيظهر تحت اسم الصنف والكود',
+        look: true,
+      );
+      await step(find.byType(BackButton), 'لإدارة أصل، ارجع لإدارة المخزن');
+      await click('سجل الأصول', 'افتح سجل الأصول. نفس الخطوات متاحة للأصناف');
+      await key('delete-2', 'لو سجّلت أصل بالخطأ، اضغط «حذف» في صفه');
+      await step(
+        x('عدد القطع في السجل'),
+        'راجع الكود والعدد. لو هتقلل الكمية بس استخدم «تعديل»',
+        look: true,
+      );
+      await key(
+        'catalog-confirm',
+        'اضغط «تأكيد الحذف» لنقل السجل إلى المحذوفات',
+      );
+      await key('catalog-trash', 'لاسترجاع السجل افتح «المحذوفات»');
+      await key('restore-2', 'راجع اسم الأصل ثم اضغط «استرجاع»');
+      await key('catalog-confirm', 'أكد الاسترجاع بنفس الكود والباركود');
+      await key('catalog-trash', 'ارجع لسجل الأصول');
+      await step(
+        contains('SN-64302'),
+        'الأصل رجع بنفس الباركود وبياناته',
+        look: true,
+      );
+      expect(k('edit-2'), findsOneWidget);
+    },
+    shell: false,
+  );
   lesson(
     'manager-pages',
     'البحث في السجل والتنقل بين الصفحات ومشاركة الرابط',

@@ -35,3 +35,4 @@ end $$;
 reset role;
 
 \ir inventory_pages.sql
+\ir catalog_deletion.sql

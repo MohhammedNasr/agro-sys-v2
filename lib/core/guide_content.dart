@@ -13,8 +13,8 @@ const _articles = <GuideTopic, _Article>{
     'Where are the rest of my items or assets?',
     'فين باقي الأصناف والأصول؟',
     'next page pagination find search filter share copy link list 20 باقي الصفحات الصفحة التالية بحث تصفية رابط مشاركة عشرين',
-    'Open Item register or Asset register. Search by name, code or barcode across all pages. Clear search and filters to see everything. Each page shows up to 20 records. Arrows appear below the list only when needed. Copy link shares the register without filters and keeps access permissions.',
-    'افتح «سجل الأصناف» أو «سجل الأصول». ابحث بالاسم أو الكود أو الباركود في كل الصفحات. لعرض الكل امسح البحث والتصفية. كل صفحة فيها لحد ٢٠ سجل، وأسهم التنقل بتظهر تحت لما يكون فيه أكتر من صفحة. «نسخ الرابط» بيشارك السجل من غير فلاتر مع اللي عنده صلاحية.',
+    'Open Item register or Asset register. Search by name, description, code or barcode across all pages. Clear search and filters to see everything. Each page shows up to 20 records. Arrows appear below the list only when needed. Copy link shares the register without filters and keeps access permissions.',
+    'افتح «سجل الأصناف» أو «سجل الأصول». ابحث بالاسم أو الوصف أو الكود أو الباركود في كل الصفحات. لعرض الكل امسح البحث والتصفية. كل صفحة فيها لحد ٢٠ سجل، وأسهم التنقل بتظهر تحت لما يكون فيه أكتر من صفحة. «نسخ الرابط» بيشارك السجل من غير فلاتر مع اللي عنده صلاحية.',
   ),
   GuideTopic.registerExport: _Article(
     'How do I export all or filtered records?',
@@ -22,6 +22,20 @@ const _articles = <GuideTopic, _Article>{
     'csv excel export all results filtered download اكسيل اكسل تصدير النتائج الكل تحميل تنزيل',
     'Open the item or asset register. Export all CSV includes all pages even during a search. For matching rows only, set your filters and choose Export results CSV. Each register has its own file.',
     'افتح سجل الأصناف أو سجل الأصول. «تصدير الكل CSV» بينزّل كل الصفحات حتى لو فيه بحث. لو محتاج النتائج بس، حدّد التصفية واضغط «تصدير النتائج CSV». افتح الملف في إكسل. كل سجل له ملف منفصل.',
+  ),
+  GuideTopic.registerDescription: _Article(
+    'How do I add a description?',
+    'إزاي أكتب وصف للصنف أو الأصل؟',
+    'item asset description notes text optional وصف الصنف الأصل خانة تفاصيل اختياري',
+    'When adding or editing an item or asset, type in Description under Basic details. You can use several lines or leave it blank. Save to include it in search and CSV. To remove the description, clear the text and save changes.',
+    'عند إضافة صنف أو أصل أو تعديله، اكتب في خانة «وصف» في «البيانات الأساسية». تقدر تكتب أكتر من سطر أو تسيبها فاضية. بعد الحفظ تقدر تبحث بالوصف وهتلاقيه في ملف CSV. لمسح الوصف، امسح النص واضغط «حفظ التعديلات».',
+  ),
+  GuideTopic.registerDelete: _Article(
+    'How do I delete or restore an item or asset?',
+    'إزاي أحذف صنف أو أصل وأرجعه؟',
+    'delete restore undo trash recover item asset احذف حذف استرجاع ارجع امسح المحذوفات',
+    'Warehouse managers and company admins can choose Delete next to the record. Check the code and quantity and confirm. For fewer units use Edit. Restore from Deleted to keep the original barcode. Records with warehouse movements, purchases linked to accounting or booked assets are protected.',
+    'مدير المخزن ومسؤول الشركة يقدروا يضغطوا «حذف» جنب الصنف أو الأصل. راجع الكود والكمية قبل «تأكيد الحذف». لو عايز تقلّل عدد القطع بس، اختار «تعديل». لاسترجاع السجل بنفس الباركود، افتح «المحذوفات» واضغط «استرجاع». لو السجل مرتبط بحركات مخزن أو مشتريات أو حسابات، الحذف مش متاح.',
   ),
   GuideTopic.registerEdit: _Article(
     'How do I correct an item or asset?',

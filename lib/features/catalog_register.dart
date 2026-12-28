@@ -61,6 +61,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
   List<int?> cursors = [null];
   bool loading = true, exporting = false, more = false;
   String status = '', error = '';
+  bool trash = false, confirming = false;
   int revision = 0;
   Map<String, String> filters = {};
   int count = 0;
@@ -94,6 +95,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
         'kind': asset ? 'asset' : 'item',
         'search': query.text.trim(),
         'status': status,
+        if (trash) 'trash': true,
         'before': ?target.last,
         'paged': true,
         'limit': registerPageSize,
@@ -184,6 +186,42 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
     if (saved) await load(reset: true);
   }
 
+  void switchList() {
+    trash = !trash;
+    rows = [];
+    count = 0;
+    total = 0;
+    query.clear();
+    filters.clear();
+    load(reset: true);
+  }
+
+  Future<void> changeVisibility(Data row) async {
+    if (confirming || loading || !widget.manager) return;
+    confirming = true;
+    try {
+      final changed = await showWorkspaceDialog<bool>(
+        context: context,
+        builder: (_) => _CatalogVisibilityDialog(
+          asset: asset,
+          restoring: trash,
+          row: row,
+          request: widget.request,
+        ),
+      );
+      if (!mounted || changed != true) return;
+      showFeedback(
+        context,
+        trash
+            ? bi('Record restored', 'تم استرجاع السجل')
+            : bi('Moved to Deleted', 'تم النقل إلى المحذوفات'),
+      );
+      await load(reset: true);
+    } finally {
+      confirming = false;
+    }
+  }
+
   Widget badge(String state) {
     final (bg, fg) = switch (state) {
       'active' => (financeSelection, financeOliveDark),
@@ -206,7 +244,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
 
   Widget record(Data row, bool wide) {
     final p = row['payload'] as Data;
-    final state = row['status'] as String;
+    final state = trash ? 'deleted' : row['status'] as String;
     final value = labelValue(p, asset);
     final canEdit =
         row['editable'] as bool? ?? (state == 'pending' || state == 'rejected');
@@ -243,6 +281,8 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
           ].whereType<String>().join(' · '),
           style: const TextStyle(color: mutedInk),
         ),
+        if ((p['notes'] as String? ?? '').isNotEmpty)
+          Text(p['notes'], maxLines: 2, overflow: TextOverflow.ellipsis),
         if (widget.details) ...[
           Text(
             [
@@ -294,34 +334,56 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
       runSpacing: 7,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (widget.details && widget.manager)
-          IconButton(
-            onPressed: () => recordTools(row),
-            tooltip: bi('Documents and history', 'المرفقات وسجل التعديلات'),
-            icon: const Icon(Icons.folder_open_outlined),
-          ),
-        if (canEdit)
-          OutlinedButton.icon(
-            key: ValueKey('edit-${row['id']}'),
-            onPressed: () => open(row: row),
-            icon: const Icon(Icons.edit_outlined, size: 17),
-            label: Text(bi('Edit', 'تعديل')),
-          ),
-        OutlinedButton.icon(
-          key: ValueKey('print-${row['id']}'),
-          onPressed: () => showCatalogLabel(context, p, asset),
-          icon: const Icon(Icons.print_outlined, size: 17),
-          label: Text(bi('Barcode', 'الباركود')),
-        ),
-        if (!asset)
-          IconButton.outlined(
-            key: ValueKey('variant-${row['id']}'),
-            tooltip: bi(
-              'Add another color or specification',
-              'إضافة لون أو مواصفات',
+        if (!trash) ...[
+          if (widget.details && widget.manager)
+            IconButton(
+              onPressed: () => recordTools(row),
+              tooltip: bi('Documents and history', 'المرفقات وسجل التعديلات'),
+              icon: const Icon(Icons.folder_open_outlined),
             ),
-            onPressed: () => open(variant: row),
-            icon: const Icon(Icons.content_copy_outlined, size: 18),
+          if (canEdit)
+            OutlinedButton.icon(
+              key: ValueKey('edit-${row['id']}'),
+              onPressed: () => open(row: row),
+              icon: const Icon(Icons.edit_outlined, size: 17),
+              label: Text(bi('Edit', 'تعديل')),
+            ),
+          OutlinedButton.icon(
+            key: ValueKey('print-${row['id']}'),
+            onPressed: () => showCatalogLabel(context, p, asset),
+            icon: const Icon(Icons.print_outlined, size: 17),
+            label: Text(bi('Barcode', 'الباركود')),
+          ),
+          if (!asset)
+            IconButton.outlined(
+              key: ValueKey('variant-${row['id']}'),
+              tooltip: bi(
+                'Add another color or specification',
+                'إضافة لون أو مواصفات',
+              ),
+              onPressed: () => open(variant: row),
+              icon: const Icon(Icons.content_copy_outlined, size: 18),
+            ),
+        ],
+        if (widget.manager)
+          OutlinedButton.icon(
+            key: ValueKey("${trash ? 'restore' : 'delete'}-${row['id']}"),
+            onPressed: loading ? null : () => changeVisibility(row),
+            style: trash
+                ? null
+                : OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                    side: BorderSide(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.error.withValues(alpha: .45),
+                    ),
+                  ),
+            icon: Icon(
+              trash ? Icons.restore_from_trash_outlined : Icons.delete_outline,
+              size: 18,
+            ),
+            label: Text(trash ? bi('Restore', 'استرجاع') : bi('Delete', 'حذف')),
           ),
       ],
     );
@@ -373,17 +435,23 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
         width: 144,
         child: Align(alignment: AlignmentDirectional.centerStart, child: state),
       ),
-      SizedBox(width: 310, child: actions),
+      SizedBox(width: 412, child: actions),
     ],
   );
 
   @override
   Widget build(BuildContext context) => WorkspaceBackScope(
-    onBack: widget.back,
+    onBack: trash ? switchList : widget.back,
     child: Scaffold(
       appBar: AppBar(
-        leading: BackButton(onPressed: widget.back),
-        title: Text(_registerTitle(asset)),
+        leading: BackButton(onPressed: trash ? switchList : widget.back),
+        title: Text(
+          trash
+              ? asset
+                    ? bi('Deleted assets', 'الأصول المحذوفة')
+                    : bi('Deleted items', 'الأصناف المحذوفة')
+              : _registerTitle(asset),
+        ),
         actions: [
           if (widget.standalone)
             GuideButton(showLabel: MediaQuery.sizeOf(context).width > 720),
@@ -402,41 +470,57 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
             child: LayoutBuilder(
               builder: (context, c) {
                 final wide =
-                    c.maxWidth >= 950 &&
+                    c.maxWidth >= 1050 &&
                     MediaQuery.textScalerOf(context).scale(16) <= 19;
                 return ListView(
                   controller: scroll,
-                  padding: const EdgeInsets.all(16),
+                  // Leave room to scroll the final row above temporary save feedback.
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
                   children: [
                     Wrap(
                       spacing: 10,
                       runSpacing: 10,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        FilledButton.icon(
-                          onPressed: () => open(),
-                          icon: const Icon(Icons.add),
-                          label: Text(_title(asset)),
-                        ),
-                        OutlinedButton.icon(
-                          key: const ValueKey('copy-register-link'),
-                          onPressed: () => copyPageLink(
-                            context,
-                            asset ? PageLinks.assets : PageLinks.items,
+                        if (!trash) ...[
+                          FilledButton.icon(
+                            onPressed: () => open(),
+                            icon: const Icon(Icons.add),
+                            label: Text(_title(asset)),
                           ),
-                          icon: const Icon(Icons.link, size: 20),
-                          label: Text(bi('Copy link', 'نسخ الرابط')),
-                        ),
-                        OutlinedButton.icon(
-                          key: const ValueKey('catalog-export'),
-                          onPressed: exporting ? null : export,
-                          icon: const Icon(Icons.download_outlined),
-                          label: Text(
-                            exporting
-                                ? bi('Preparing…', 'جارٍ التجهيز…')
-                                : bi('Export all CSV', 'تصدير الكل CSV'),
+                          OutlinedButton.icon(
+                            key: const ValueKey('copy-register-link'),
+                            onPressed: () => copyPageLink(
+                              context,
+                              asset ? PageLinks.assets : PageLinks.items,
+                            ),
+                            icon: const Icon(Icons.link, size: 20),
+                            label: Text(bi('Copy link', 'نسخ الرابط')),
                           ),
-                        ),
+                          OutlinedButton.icon(
+                            key: const ValueKey('catalog-export'),
+                            onPressed: exporting ? null : export,
+                            icon: const Icon(Icons.download_outlined),
+                            label: Text(
+                              exporting
+                                  ? bi('Preparing…', 'جارٍ التجهيز…')
+                                  : bi('Export all CSV', 'تصدير الكل CSV'),
+                            ),
+                          ),
+                        ],
+                        if (widget.manager)
+                          OutlinedButton.icon(
+                            key: const ValueKey('catalog-trash'),
+                            onPressed: switchList,
+                            icon: Icon(
+                              trash ? Icons.arrow_back : Icons.delete_outline,
+                            ),
+                            label: Text(
+                              trash
+                                  ? _registerTitle(asset)
+                                  : bi('Deleted', 'المحذوفات'),
+                            ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 18),
@@ -453,8 +537,8 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                               counterText: '',
                               prefixIcon: const Icon(Icons.search),
                               labelText: bi(
-                                'Search name, code or barcode',
-                                'ابحث بالاسم أو الكود أو الباركود',
+                                'Search name, description or code',
+                                'ابحث بالاسم أو الوصف أو الكود أو الباركود',
                               ),
                             ),
                             onChanged: (s) {
@@ -469,7 +553,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                             onSubmitted: (_) => load(reset: true),
                           ),
                         ),
-                        if (widget.details) ...[
+                        if (widget.details && !trash) ...[
                           OutlinedButton.icon(
                             key: const ValueKey('catalog-filter'),
                             onPressed: filterDialog,
@@ -558,6 +642,11 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                                     'No results. Try another search or clear the filters.',
                                     'لا توجد نتائج. غيّر البحث أو امسح الفلاتر.',
                                   )
+                                : trash
+                                ? bi(
+                                    'No deleted records',
+                                    'لا توجد سجلات محذوفة',
+                                  )
                                 : asset
                                 ? bi(
                                     'No assets yet. Choose Add asset.',
@@ -625,4 +714,188 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
       ),
     ),
   );
+}
+
+class _CatalogVisibilityDialog extends StatefulWidget {
+  const _CatalogVisibilityDialog({
+    required this.asset,
+    required this.restoring,
+    required this.row,
+    required this.request,
+  });
+  final bool asset, restoring;
+  final Data row;
+  final CatalogRequest request;
+
+  @override
+  State<_CatalogVisibilityDialog> createState() =>
+      _CatalogVisibilityDialogState();
+}
+
+class _CatalogVisibilityDialogState extends State<_CatalogVisibilityDialog> {
+  bool saving = false;
+  String? problem;
+
+  Future<void> submit() async {
+    if (saving) return;
+    setState(() => saving = true);
+    try {
+      final result = await widget
+          .request(widget.restoring ? 'restore' : 'delete', {
+            'kind': widget.asset ? 'asset' : 'item',
+            'id': widget.row['id'],
+            'version': widget.row['version'],
+          });
+      if (result?['saved'] != true) throw StateError('Change unconfirmed');
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        saving = false;
+        problem = switch (e is PostgrestException ? e.message : '') {
+          'catalog_stock_link' => bi(
+            'This item has warehouse transactions. Check its movement history. Use Edit to correct its details.',
+            'الصنف له حركات مخزن مسجلة، فلا يمكن حذفه. راجع سجل الحركات أو اضغط «تعديل» لتصحيح البيانات.',
+          ),
+          'catalog_accounting_link' => _linkedMessage,
+          'stale' => bi(
+            'This record changed. Close and refresh the register.',
+            'السجل اتغيّر. اقفل النافذة وحدّث السجل.',
+          ),
+          _ => context.errorText(e),
+        };
+      });
+    }
+  }
+
+  String get _linkedMessage => bi(
+    'This record is linked to accounting or purchasing. Check with Accounts before changing it.',
+    'السجل مرتبط بالحسابات أو المشتريات، فلا يمكن حذفه. راجع قسم الحسابات.',
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = widget.asset;
+    final restoring = widget.restoring;
+    final p = widget.row['payload'] as Data;
+    final message =
+        problem ?? (widget.row['linked'] == true ? _linkedMessage : null);
+    final title = restoring
+        ? asset
+              ? bi('Restore asset', 'استرجاع الأصل')
+              : bi('Restore item', 'استرجاع الصنف')
+        : asset
+        ? bi('Delete asset', 'حذف الأصل')
+        : bi('Delete item', 'حذف الصنف');
+    void close() => Navigator.pop(context, false);
+    return PopScope(
+      canPop: !saving,
+      child: AlertDialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+        scrollable: true,
+        title: PopupHeading(title: title, onClose: saving ? null : close),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              RecordValue(
+                label: asset
+                    ? bi('Asset name', 'اسم الأصل')
+                    : bi('Item name', 'اسم الصنف'),
+                value: catalogName(p, asset),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 24,
+                runSpacing: 12,
+                children: [
+                  RecordValue(
+                    label: bi('Code', 'الكود'),
+                    value: p[asset ? 'number' : 'code'],
+                    identifier: true,
+                  ),
+                  if (asset)
+                    RecordValue(
+                      label: bi('Units in this record', 'عدد القطع في السجل'),
+                      value: p['units'] ?? '1',
+                    ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              if (message != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                )
+              else if (restoring)
+                Text(
+                  bi(
+                    'The record will return with its original code and barcode.',
+                    'السجل هيرجع بنفس الكود والباركود وكل بياناته.',
+                  ),
+                )
+              else ...[
+                if (asset && (int.tryParse(p['units'] ?? '') ?? 1) > 1)
+                  Text(
+                    bi(
+                      'This removes every unit in this record. To reduce the quantity, use Edit.',
+                      'الحذف يشمل كل القطع في السجل. لتقليل الكمية فقط، اضغط «تعديل».',
+                    ),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                Text(
+                  bi(
+                    'You can restore it from Deleted. Its code and barcode will stay reserved.',
+                    'تقدر تسترجع السجل من «المحذوفات». الكود والباركود هيفضلوا محجوزين.',
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          OutlinedButton(
+            autofocus: true,
+            onPressed: saving ? null : close,
+            child: Text(
+              message == null ? bi('Cancel', 'إلغاء') : bi('Close', 'إغلاق'),
+            ),
+          ),
+          if (message == null)
+            FilledButton.icon(
+              key: const ValueKey('catalog-confirm'),
+              style: restoring
+                  ? null
+                  : FilledButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.error,
+                      foregroundColor: Theme.of(context).colorScheme.onError,
+                    ),
+              onPressed: saving ? null : submit,
+              icon: saving
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : Icon(
+                      restoring
+                          ? Icons.restore_from_trash_outlined
+                          : Icons.delete_outline,
+                    ),
+              label: Text(
+                restoring
+                    ? bi('Restore', 'استرجاع')
+                    : bi('Confirm deletion', 'تأكيد الحذف'),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 }

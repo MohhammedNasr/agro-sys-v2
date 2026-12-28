@@ -129,6 +129,8 @@ void main() {
       await tap(find.text('إرسال للمراجعة'));
       expect(sent.single['serialOrigin'], 'internal');
       await tap(find.text('سجل الأصناف'));
+      expect(k('delete-1'), findsNothing);
+      expect(k('catalog-trash'), findsNothing);
       expect(k('edit-2'), findsNothing);
       expect(find.byTooltip('التالي'), findsNothing);
       await tap(k('edit-1'));

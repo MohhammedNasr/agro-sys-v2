@@ -639,6 +639,7 @@ extension _Layout on _EntryFormState {
               ),
             ),
         ],
+        entryRow([descriptionField()], columns: 1),
         if (batch) ...unitSerialFields(),
         if (individual || (!canTrack && value(serial).isNotEmpty))
           BarcodePreview(

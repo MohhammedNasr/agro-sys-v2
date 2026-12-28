@@ -440,7 +440,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                   ],
                   if (info['active'] == true)
                     ChatTutorials(
-                      limit: registers ? (manager ? 9 : 5) : 2,
+                      limit: registers ? (manager ? 10 : 5) : 2,
                       query: '',
                       load: () async {
                         final films = await TutorialLibrary.load();
@@ -457,6 +457,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                                       'manager-cost',
                                       'manager-specs',
                                       'manager-pages',
+                                      'manager-cleanup',
                                     }.contains(film.slug)
                                   : const {
                                       'entry-item',
@@ -534,6 +535,7 @@ class _EntryFormState extends State<_EntryForm> {
       }
       values.remove('color');
       values.remove('specification');
+      values.remove('notes');
     }
     if (widget.details) {
       if (!widget.asset && source == null) values['uom'] = 'قطعة';
@@ -797,6 +799,8 @@ class _EntryFormState extends State<_EntryForm> {
     }
   }
 
+  Widget descriptionField() => field('notes', bi('Description', 'وصف'));
+
   Widget field(
     String key,
     String name, {
@@ -810,8 +814,15 @@ class _EntryFormState extends State<_EntryForm> {
       () => TextEditingController(text: values[key] ?? ''),
     );
     final quantity = key == 'pack' || key == 'units';
+    final multiline = key == 'notes';
     String? validate(String? v) {
       final text = normalize(key, v ?? '');
+      if (multiline && text.runes.length > 4000) {
+        return bi(
+          'Shorten the description to 4,000 characters.',
+          'اختصر الوصف إلى ٤٠٠٠ حرف أو أقل.',
+        );
+      }
       if (required && text.isEmpty) return bi('Required', 'مطلوب');
       if (quantity && !RegExp(r'^[1-9][0-9]{0,5}$').hasMatch(text)) {
         return bi('Enter 1 to 999999', 'أدخل عددًا من 1 إلى 999999');
@@ -906,18 +917,27 @@ class _EntryFormState extends State<_EntryForm> {
               _dateField(key)
           ? TextDirection.ltr
           : null,
-      keyboardType: quantity
+      minLines: 1,
+      maxLines: multiline ? 4 : 1,
+      keyboardType: multiline
+          ? TextInputType.multiline
+          : quantity
           ? TextInputType.number
           : _numericField(key)
           ? const TextInputType.numberWithOptions(decimal: true)
           : null,
-      textInputAction: TextInputAction.next,
-      maxLength: max,
+      textInputAction: multiline
+          ? TextInputAction.newline
+          : TextInputAction.next,
+      maxLength: multiline ? null : max,
       decoration: InputDecoration(
         labelText: required ? '$name *' : name,
         counterText: '',
         errorMaxLines: 4,
-        hintText: _dateField(key)
+        alignLabelWithHint: multiline,
+        hintText: multiline
+            ? bi('Optional', 'اختياري')
+            : _dateField(key)
             ? 'YYYY-MM-DD'
             : suggest
             ? switch (key) {
@@ -1036,6 +1056,7 @@ class _EntryFormState extends State<_EntryForm> {
             max: 50,
           ),
           field('description', bi('Asset name', 'اسم الأصل'), required: true),
+          descriptionField(),
 
           field('location', bi('Location', 'الموقع'), required: true, max: 120),
           field('units', bi('Units', 'عدد الوحدات'), required: true, max: 6),
@@ -1075,6 +1096,7 @@ class _EntryFormState extends State<_EntryForm> {
             max: 48,
           ),
           field('name', bi('Item name', 'اسم الصنف'), required: true),
+          descriptionField(),
           field('arabic', bi('Arabic name', 'الاسم بالعربي')),
           field('barcode', bi('Barcode', 'الباركود'), generate: true, max: 80),
           if ((values['barcode'] ?? '').trim().isNotEmpty)

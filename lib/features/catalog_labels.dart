@@ -15,6 +15,7 @@ String catalogStatus(String? value) => switch (value) {
   'pending' => bi('Under review', 'قيد المراجعة'),
   'rejected' => bi('Needs correction', 'مطلوب تعديل'),
   'active' => bi('Added', 'تمت الإضافة'),
+  'deleted' => bi('Deleted', 'محذوف'),
   'disabled' => bi('Inactive', 'غير نشط'),
   _ => bi('All statuses', 'كل الحالات'),
 };
@@ -420,6 +421,7 @@ Uint8List catalogCsv(Iterable<Data> rows, bool asset) {
     if (asset) ...{
       'number': 'رقم الأصل',
       'description': 'اسم الأصل',
+      'notes': 'وصف',
       'location': 'الموقع',
       'units': 'عدد الوحدات',
       'assetTracking': 'طريقة التسجيل',
@@ -434,6 +436,7 @@ Uint8List catalogCsv(Iterable<Data> rows, bool asset) {
     } else ...{
       'code': 'كود الصنف (SKU)',
       'name': 'اسم الصنف',
+      'notes': 'وصف',
       'arabic': 'الاسم بالعربي',
       'color': 'اللون',
       'specification': 'المواصفات',

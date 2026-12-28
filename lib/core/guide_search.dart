@@ -17,7 +17,17 @@ const _related = <GuideTopic, List<GuideTopic>>{
     GuideTopic.registerSearch,
     GuideTopic.registerEdit,
   ],
+  GuideTopic.registerDelete: [
+    GuideTopic.registerEdit,
+    GuideTopic.registerSearch,
+  ],
+  GuideTopic.registerDescription: [
+    GuideTopic.registerEdit,
+    GuideTopic.registerExport,
+  ],
   GuideTopic.registerEdit: [
+    GuideTopic.registerDescription,
+    GuideTopic.registerDelete,
     GuideTopic.purchasePrice,
     GuideTopic.registerSearch,
     GuideTopic.labelPrint,
@@ -300,6 +310,9 @@ GuideTopic? catalogTask(String query, {GuideTopic? context}) {
         GuideTopic.inventoryItem,
         GuideTopic.companyAssets,
         GuideTopic.registerEdit,
+        GuideTopic.registerDescription,
+        GuideTopic.registerDelete,
+        GuideTopic.assetQuantity,
         GuideTopic.barcode,
         GuideTopic.purchasePrice,
         GuideTopic.registerSearch,
@@ -307,6 +320,16 @@ GuideTopic? catalogTask(String query, {GuideTopic? context}) {
         GuideTopic.registerExport,
         GuideTopic.assetSpecs,
       }.contains(context);
+  if ((inCatalog || has(r'المحذوفات')) &&
+      !has(r'فاتوره|موظف|invoice|employee|عقد|contract')) {
+    if (has(r'وصف|description')) return GuideTopic.registerDescription;
+    if (has(
+          r'حذف|احذف|مسح|امسح|استرجع|استرجاع|ارجع المحذوف|delete|remove|trash|restore|recover',
+        ) &&
+        !has(r'باركود|barcode|فلتر|filter|بحث|search|scan')) {
+      return GuideTopic.registerDelete;
+    }
+  }
   final assetContext =
       context == GuideTopic.companyAssets ||
       context == GuideTopic.assetQuantity ||
@@ -564,6 +587,12 @@ extension GuideSearch on WorkflowAssistant {
           r'^(how|why|can i|ازاي|كيف|ليه|عايز|مش عارف|راجع الرقم)',
         ).hasMatch(q)) {
       return explain(GuideTopic.assetQuantity);
+    }
+    if (q.startsWith('how ') &&
+        !query.contains('@') &&
+        !RegExp(r'[0-9٠-٩]').hasMatch(q) &&
+        catalogTask(query, context: context) == GuideTopic.registerDelete) {
+      return explain(GuideTopic.registerDelete);
     }
     // Do not turn a status check or command into an assertion about a record.
     final statusQuery = q.replaceAll(

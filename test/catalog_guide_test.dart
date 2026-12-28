@@ -25,6 +25,21 @@ void main() {
   ];
   setUp(() => appLanguage.value = 'ar');
 
+  test('Description and deletion guidance in the two registers', () {
+    final page = guide('سجل الأصول', topic: GuideTopic.companyAssets);
+    for (final q in ['وصف الصنف', 'فين أكتب وصف الأصل؟', 'add description']) {
+      expect(model.reply(q, page).text, contains('«وصف»'));
+    }
+    for (final q in [
+      'إزاي احذف صنف؟',
+      'استرجاع أصل',
+      'how do I delete an item?',
+    ]) {
+      expect(model.reply(q, page).text, contains('«المحذوفات»'));
+    }
+    expect(model.reply('delete my invoice', page).topic, isNull);
+  });
+
   test('Arabic and English task searches match the answer and the video', () {
     final screen = guide('سجل الأصناف', topic: GuideTopic.inventoryItem);
     for (final e in {

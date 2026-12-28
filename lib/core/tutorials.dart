@@ -87,6 +87,7 @@ class Tutorial {
           'manager-specs',
           'manager-edit',
           'manager-pages',
+          'manager-cleanup',
           'manager-csv',
           'entry-asset',
           'entry-serial',
@@ -155,6 +156,8 @@ List<String> _lessons(GuideTopic? topic) => switch (topic) {
     'entry-asset',
     'manager-specs',
   ],
+  GuideTopic.registerDelete ||
+  GuideTopic.registerDescription => const ['manager-cleanup'],
   GuideTopic.registerEdit => const ['manager-edit', 'entry-register'],
   GuideTopic.registerSearch => const [
     'manager-pages',
@@ -432,6 +435,28 @@ class _TutorialPageState extends State<TutorialPage> {
                   search.text,
                   category: category,
                 );
+                final catalog =
+                    category == HelpLinks.categories['inventory'] ||
+                    category == HelpLinks.categories['assets'];
+                final task = catalogTask(
+                  search.text,
+                  context: catalog ? GuideTopic.inventoryItem : null,
+                );
+                final advice = [
+                  for (final topic in [
+                    GuideTopic.registerDescription,
+                    GuideTopic.registerDelete,
+                  ])
+                    if ((catalog && search.text.trim().isEmpty ||
+                            task == topic) &&
+                        all.any(
+                          (t) =>
+                              t.slug == 'manager-edit' ||
+                              topic == GuideTopic.registerDescription &&
+                                  t.slug == 'entry-item',
+                        ))
+                      topic,
+                ];
                 final categories = all.expand((e) => e.categories).toSet();
                 return LayoutBuilder(
                   builder: (context, bounds) {
@@ -508,7 +533,22 @@ class _TutorialPageState extends State<TutorialPage> {
                           ),
                           const SizedBox(height: 16),
                         ],
-                        if (results.isEmpty)
+                        for (final topic in advice)
+                          ExpansionTile(
+                            key: ValueKey(topic),
+                            initiallyExpanded: search.text.trim().isNotEmpty,
+                            title: Text(topic.question),
+                            leading: const Icon(Icons.help_outline),
+                            childrenPadding: const EdgeInsets.fromLTRB(
+                              16,
+                              0,
+                              16,
+                              12,
+                            ),
+                            children: [Text(topic.instructions!)],
+                          ),
+                        if (advice.isNotEmpty) const SizedBox(height: 12),
+                        if (results.isEmpty && advice.isEmpty)
                           Text(
                             all.isEmpty
                                 ? bi(

@@ -444,6 +444,7 @@ class _InventoryState extends State<_Inventory>
                 i['arabic'],
                 i['color'],
                 i['specification'],
+                i['notes'],
                 i['category'],
                 i['uom'],
                 i['barcode'],
@@ -1457,6 +1458,12 @@ class _InventoryState extends State<_Inventory>
             mark(_stockKind(i['kind'])),
             mark(_stockLabel(i['state'])),
           ]),
+          if (i['notes'] != null)
+            RecordValue(
+              label: bi('Description', 'وصف'),
+              value: i['notes'],
+              selectable: true,
+            ),
           _wrap([
             pair(bi('Category', 'التصنيف'), i['category']),
             pair(bi('Unit', 'الوحدة'), i['uom']),

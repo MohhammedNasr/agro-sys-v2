@@ -127,6 +127,8 @@ void main() {
         expect(key('entry-buy.quick.price').hitTestable(), findsOneWidget);
         expect(find.textContaining('توليد'), findsNothing);
         await type('name', 'فلتر');
+        expect(find.text('وصف'), findsOneWidget);
+        await type('notes', 'مقاس ٣ بوصة');
         final before = t.getRect(key('entry-buy.quick.price'));
         await tap(key('entry-category'));
         expect(find.text('ميكانيكا'), findsWidgets);
@@ -153,6 +155,7 @@ void main() {
         await type('buy.quick.invoice', 'INV-1');
         await type('buy.quick.purchaseDate', '2026-12-22');
         await tap(find.text('حفظ'));
+        expect(saved.single['notes'], 'مقاس ٣ بوصة');
         expect(saved.single['category'], 'هيدروليك');
         expect(saved.single['type'], 'مضخة');
         expect(saved.single['purchases'].single['price'], '12.50');

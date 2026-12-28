@@ -59,6 +59,8 @@ enum GuideTopic {
   registerSearch,
   registerExport,
   registerEdit,
+  registerDescription,
+  registerDelete,
   labelPrint,
   assetQuantity,
   assetSpecs,
