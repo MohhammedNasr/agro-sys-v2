@@ -4,7 +4,7 @@ Agronova is a Flutter workspace for company administration and installation cont
 
 Follow the [Arabic interface design standard](docs/ARABIC_UI_UX_STANDARD.md) for Arabic copy, typography, navigation, forms, and keyboard operation.
 
-Choose a tab on **الرئيسية** for GL, AR, AP, FA, CM, projects, inventory, procurement, site operations or company administration. Select an icon below the tabs to open the task. See [Finance setup and journal posting](docs/FINANCE.md), the [Excel implementation template](assets/finance/AgroNova-GL.xlsx), [Inventory](docs/INVENTORY.md), [Project costs](docs/PROJECT_COSTS_QUICKSTART.md) and [Ask AgroNova](docs/WORKFLOW_ASSISTANT.md).
+Choose a tab on **الرئيسية** for GL, AR, AP, Assets, CM, projects, Inventory, procurement, site operations or company administration. Select an icon below the tabs to open the task. See [Finance setup and journal posting](docs/FINANCE.md), the [Excel implementation template](assets/finance/AgroNova-GL.xlsx), [Assets](docs/FIXED_ASSETS.md), [Inventory](docs/INVENTORY.md), [Project costs](docs/PROJECT_COSTS_QUICKSTART.md) and [Ask AgroNova](docs/WORKFLOW_ASSISTANT.md).
 
 ## Employee access
 
@@ -16,7 +16,9 @@ Vercel builds the Flutter frontend with `tool/build_hosted_web.sh`. The Windows 
 
 ### Sharing a page
 
-Copy the address bar after opening a page. The [asset register](https://agro-sys-v2.vercel.app/assets) and [item register](https://agro-sys-v2.vercel.app/items) also have **نسخ الرابط** for users in the desktop window. Other useful links include [inventory](https://agro-sys-v2.vercel.app/inventory), [warehouses](https://agro-sys-v2.vercel.app/warehouses), [projects](https://agro-sys-v2.vercel.app/projects), [daily attendance](https://agro-sys-v2.vercel.app/attendance), and [fixed asset accounting](https://agro-sys-v2.vercel.app/finance/fixed-assets).
+Copy the address bar after opening a page. The [asset register](https://agro-sys-v2.vercel.app/assets) and [item register](https://agro-sys-v2.vercel.app/items) also have **نسخ الرابط** for users in the desktop window. Other useful links include [inventory](https://agro-sys-v2.vercel.app/inventory), [warehouses](https://agro-sys-v2.vercel.app/warehouses), [projects](https://agro-sys-v2.vercel.app/projects) and [daily attendance](https://agro-sys-v2.vercel.app/attendance).
+
+Use **Assets → Asset register** (**الأصول ← سجل الأصول**) for equipment and furniture. The warehouse manager records each asset and its purchase price once. An authorized accountant selects **Accounting** (**المحاسبة**) on the same row to complete the financial details. Books, depreciation, posting and financial reports require separate permissions. Use **Inventory** (**المخزون**) for consumables, spare parts and stock movements.
 
 These links open a page in the recipient’s own authorized workspace. They do not grant permissions or carry unsaved values or search filters. Contract links retain the company and contract IDs. Previously saved hash links still work. The exact `/assets` rewrite must never match Flutter resources below `/assets/`.
 

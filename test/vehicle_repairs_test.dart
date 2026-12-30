@@ -301,7 +301,7 @@ void main() {
     'FA repair log shows analysis, direct notice and service PR for same vehicle',
     (t) async {
       await open(t, 'en');
-      await tap(t, 'FA');
+      await tap(t, 'Assets');
       await tap(t, 'Repair Log');
       await tap(t, 'Vehicle Repair & Rental Analysis');
       expect(find.text('Verify odometer reading'), findsWidgets);

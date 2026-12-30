@@ -46,6 +46,65 @@ void main() {
     },
   );
   tearDown(() => appLanguage.value = 'ar');
+  test(
+    'Asset questions use the shared register and respect the current menu',
+    () {
+      for (final lang in ['ar', 'en']) {
+        appLanguage.value = lang;
+        final ar = lang == 'ar';
+        final path = ar ? 'الأصول ← سجل الأصول' : 'Assets → Asset register';
+        final menu = ar
+            ? [('الأصول', 'سجل الأصول'), ('المخزون', 'سجل الأصناف')]
+            : [('Assets', 'Asset register'), ('Inventory', 'Item register')];
+        final screen = guide(menu.first.$2, topic: GuideTopic.companyAssets);
+        for (final (query, topic) in [
+          ('فين أسجل أصل ثابت؟', GuideTopic.companyAssets),
+          ('How do I add a fixed asset?', GuideTopic.companyAssets),
+          ('الأصول الثابتة', GuideTopic.companyAssets),
+          ('How do I link an asset to the book?', GuideTopic.assetAccounting),
+          ('How do I link an asset?', GuideTopic.assetAccounting),
+          ('هل لازم أسجل الأصل مرتين؟', GuideTopic.assetAccounting),
+          ('Who can see asset accounting?', GuideTopic.assetAccounting),
+          ('إزاي أربط الأصل بالدفتر؟', GuideTopic.assetAccounting),
+          ('مين مسؤول عن الإهلاك؟', GuideTopic.assetAccounting),
+          ('Where are the asset reports?', GuideTopic.assetAccounting),
+          ('كيف تستكمل الحسابات بيانات الأصل؟', GuideTopic.assetAccounting),
+          ('How do I post an asset?', GuideTopic.assetPosting),
+          ('الأصل مش ظاهر بعد الحفظ', GuideTopic.assetPosting),
+          ('Copy asset register link', GuideTopic.registerSearch),
+          ('فين سعر شراء الأصل؟', GuideTopic.purchasePrice),
+          ('Where do I enter the asset unit price?', GuideTopic.purchasePrice),
+        ]) {
+          final result = model.reply(query, screen, directory: menu);
+          expect(result.topic, topic, reason: query);
+          expect(model.paths(query, menu, topic: topic), [path], reason: query);
+          expect(model.paths(query, menu.skip(1), topic: topic), isEmpty);
+        }
+        final instructions = GuideTopic.assetAccounting.instructions!;
+        expect(instructions, contains(ar ? '«المحاسبة»' : 'choose Accounting'));
+        expect(
+          instructions,
+          contains(ar ? 'مدير المخزن' : 'Warehouse managers'),
+        );
+        expect(instructions, contains(ar ? 'ربطه يدويًا' : 'manual link'));
+        expect(
+          model
+              .reply(
+                'where is it',
+                screen,
+                directory: menu,
+                previous: GuideTopic.assetAccounting,
+              )
+              .text,
+          path,
+        );
+        expect(model.reply('هل تم ترحيل الأصل؟', screen).topic, isNull);
+        expect(model.paths('edit item', menu, topic: GuideTopic.registerEdit), [
+          ar ? 'المخزون ← سجل الأصناف' : 'Inventory → Item register',
+        ]);
+      }
+    },
+  );
   for (final lang in ['ar', 'en']) {
     test('Assistant recognizes its reviewed questions in $lang', () {
       appLanguage.value = lang;

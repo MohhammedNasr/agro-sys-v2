@@ -90,7 +90,14 @@ const _related = <GuideTopic, List<GuideTopic>>{
     GuideTopic.inventoryItem,
     GuideTopic.stockAsset,
   ],
+  GuideTopic.assetAccounting: [
+    GuideTopic.companyAssets,
+    GuideTopic.assetPosting,
+    GuideTopic.assetBook,
+    GuideTopic.purchasePrice,
+  ],
   GuideTopic.assetPosting: [
+    GuideTopic.assetAccounting,
     GuideTopic.assetBook,
     GuideTopic.periods,
     GuideTopic.journal,
@@ -104,6 +111,7 @@ const _related = <GuideTopic, List<GuideTopic>>{
     GuideTopic.assetQuantity,
     GuideTopic.assetSpecs,
     GuideTopic.purchasePrice,
+    GuideTopic.assetAccounting,
     GuideTopic.registerEdit,
     GuideTopic.assetPosting,
     GuideTopic.assetBook,
@@ -112,7 +120,7 @@ const _related = <GuideTopic, List<GuideTopic>>{
     GuideTopic.repairs,
     GuideTopic.assetOrStock,
   ],
-  GuideTopic.assetBook: [GuideTopic.companyAssets, GuideTopic.periods],
+  GuideTopic.assetBook: [GuideTopic.assetAccounting, GuideTopic.periods],
   GuideTopic.assets: [GuideTopic.companyAssets, GuideTopic.assetBook],
   GuideTopic.employees: [GuideTopic.permissions, GuideTopic.workers],
   GuideTopic.workers: [
@@ -278,6 +286,9 @@ bool _closeWord(String a, String b) {
 }
 
 final _equipment = _terms(_equipmentNames);
+final _assetWords = RegExp(
+  r'اصل|اصول|asset|كراسي|كرسي|مكاتب|لابتوب|دولاب|chairs?|desks?|laptops?',
+);
 final _index = <GuideTopic, Set<String>>{
   for (final topic in GuideTopic.values)
     topic: {
@@ -309,6 +320,7 @@ GuideTopic? catalogTask(String query, {GuideTopic? context}) {
       const {
         GuideTopic.inventoryItem,
         GuideTopic.companyAssets,
+        GuideTopic.assetAccounting,
         GuideTopic.registerEdit,
         GuideTopic.registerDescription,
         GuideTopic.registerDelete,
@@ -331,14 +343,17 @@ GuideTopic? catalogTask(String query, {GuideTopic? context}) {
     }
   }
   final assetContext =
-      context == GuideTopic.companyAssets ||
-      context == GuideTopic.assetQuantity ||
-      context == GuideTopic.assetSpecs ||
-      has(
-        r'اصل|اصول|مسلسل|سيريال|asset|serial|كراسي|كرسي|مكاتب|لابتوب|دولاب|chairs?|desks?|laptops?',
-      );
+      _assetWords.hasMatch(q) ||
+      const {
+        GuideTopic.companyAssets,
+        GuideTopic.assetQuantity,
+        GuideTopic.assetSpecs,
+        GuideTopic.assetAccounting,
+        GuideTopic.assetBook,
+        GuideTopic.assetPosting,
+      }.contains(context);
   if (has(
-    r'عمر الفئه|العمر الافتراضي|العمر الانتاجي|category life|useful life|default life',
+    r'عمر الفئه|العمر الافتراضي|العمر الانتاجي|دفتر الاصول|الدفاتر المؤسسيه|category life|useful life|default life|asset books?\b|corporate books?\b',
   )) {
     return GuideTopic.assetBook;
   }
@@ -347,9 +362,30 @@ GuideTopic? catalogTask(String query, {GuideTopic? context}) {
     return GuideTopic.assetSpecs;
   }
   if (has(
+        r'اضافات معلقه|pending additions|capitalized assets|اصول تم تسجيلها محاسبيا',
+      ) ||
+      assetContext &&
+          has(
+            r'ترحيل الاصل|ارحل الاصل|بعد الحفظ|مش ظاهر|اختفي|post (?:an |the )?asset|asset posting|after saving|saved asset|missing asset',
+          )) {
+    return GuideTopic.assetPosting;
+  }
+  if (has(r'اهلاك|depreciation|ادوات المحاسبه|accounting tools') ||
+      assetContext &&
+          !has(r'استلام|receipt|invoice|فاتوره') &&
+          has(
+            r'محاسب|الحسابات|بيانات ماليه|اربط|ربط|مرتين|تقارير الاصول|accounting|financial details|link (?:an? |the )?asset\b|link .*book|asset reports?|twice|duplicate',
+          )) {
+    return GuideTopic.assetAccounting;
+  }
+  if (has(r'سعر (?:ال)?شراء|سعر (?:ال)?وحده|purchase price|unit price') ||
+      inCatalog && has(r'سعر|اسعار|تكلفه الشراء|price')) {
+    return GuideTopic.purchasePrice;
+  }
+  if (has(
         r'راجع الرقم المسلسل|بالرقم المسلسل|باركود واحد|باركود مشترك|shared barcode|by quantity|by serial',
       ) ||
-      (assetContext &&
+      ((assetContext || has(r'مسلسل|سيريال|serial')) &&
           has(
             r'كميه|عدد|ازود|زياده|قطعه|قطع متطابقه|quantity|qty|units?|increase|split|identical',
           )) ||
@@ -367,11 +403,6 @@ GuideTopic? catalogTask(String query, {GuideTopic? context}) {
       has(r'create|generate|make|اعمل|انشاء|انشي|اولد') &&
       !has(r'اضيف صنف|add item')) {
     return GuideTopic.barcode;
-  }
-  if (has(r'سعر (?:ال)?شراء|سعر (?:ال)?وحده|purchase price|unit price') ||
-      inCatalog &&
-          has(r'السعر|سعره|اسعار|تكلفه الشراء|price|اهلاك|depreciation')) {
-    return GuideTopic.purchasePrice;
   }
   if (has(
     r'خامه|مقاسات|ابعاد الاصل|صاحب العهده|dimensions|material|asset specs',
@@ -399,6 +430,12 @@ GuideTopic? catalogTask(String query, {GuideTopic? context}) {
   }
   if (has(r'تصنيف جديد|اضيف تصنيف|وحده الصرف|new category|issue unit')) {
     return GuideTopic.inventoryChoices;
+  }
+  if (has(
+        r'^(?:ال)?اصول(?: الثابته)?$|^(?:fixed )?assets?$|(?:اضيف|اضافه|اسجل|تسجيل) (?:ال)?اصل(?: |$)|(?:add|register|record) (?:an? |the )?(?:new )?(?:fixed )?asset\b',
+      ) &&
+      !has(r'استلام|receipt|مخزون|inventory|stock')) {
+    return GuideTopic.companyAssets;
   }
   return null;
 }
@@ -438,14 +475,19 @@ extension GuideSearch on WorkflowAssistant {
   }
 
   // Topic shortcuts can only resolve to entries the current account can see.
-  String? _destination(GuideTopic? topic) => switch (topic) {
+  String? _destination(GuideTopic? topic, bool asset) => switch (topic) {
     GuideTopic.registerEdit ||
+    GuideTopic.registerDelete ||
+    GuideTopic.registerDescription ||
     GuideTopic.registerSearch ||
     GuideTopic.labelPrint ||
     GuideTopic.registerExport ||
-    GuideTopic.purchasePrice ||
+    GuideTopic.purchasePrice =>
+      asset
+          ? bi('Asset register', 'سجل الأصول')
+          : bi('Item register', 'سجل الأصناف'),
     GuideTopic.inventoryItem ||
-    GuideTopic.inventoryChoices ||
+    GuideTopic.inventoryChoices => bi('Item register', 'سجل الأصناف'),
     GuideTopic.sku ||
     GuideTopic.barcode ||
     GuideTopic.stockIssue ||
@@ -462,9 +504,13 @@ extension GuideSearch on WorkflowAssistant {
     GuideTopic.warehouse => bi('Warehouses', 'إدارة المخازن'),
     GuideTopic.assetQuantity ||
     GuideTopic.assetSpecs ||
-    GuideTopic.companyAssets => bi('Company assets', 'أصول الشركة'),
+    GuideTopic.companyAssets ||
+    GuideTopic.assetAccounting ||
     GuideTopic.assetPosting ||
-    GuideTopic.assetMove => bi('Company assets', 'أصول الشركة'),
+    GuideTopic.assetMove => bi('Asset register', 'سجل الأصول'),
+    GuideTopic.assetBook => bi('Corporate books', 'الدفاتر المؤسسية'),
+    GuideTopic.repairs => bi('Repair Log', 'سجل الإصلاحات'),
+    GuideTopic.assets => bi('Prepare source lines', 'إعداد سطور المصدر'),
     GuideTopic.workers => bi('Site workforce', 'العاملون بالموقع'),
     GuideTopic.housing => bi('Cabins and housing', 'الكرفانات والسكن'),
     GuideTopic.attendance => bi('Daily attendance', 'الحضور اليومي'),
@@ -496,12 +542,15 @@ extension GuideSearch on WorkflowAssistant {
     if (words.isEmpty && topic == null) return [];
     final assetWords = _terms(companyAssetKeywords);
     final result = <String>{};
-    final destination = _destination(topic);
+    final destination = _destination(
+      topic,
+      _assetWords.hasMatch(_clean(query)),
+    );
     for (final (area, name) in directory) {
       final label = _clean('$area $name');
       if (name == destination ||
           words.isNotEmpty && words.every(label.contains) ||
-          name == bi('Company assets', 'أصول الشركة') &&
+          name == bi('Asset register', 'سجل الأصول') &&
               words.any(
                 (word) =>
                     assetWords.contains(word) && (_rarity[word] ?? 0) >= .7,
@@ -544,7 +593,11 @@ extension GuideSearch on WorkflowAssistant {
         RegExp(
           r'^(where( is it| do i go| do i find (it|that)| is that| can i find it)|فين ده|فين دي|الاقيه فين|الاقيها فين|اروح فين|منين)$',
         ).hasMatch(q)) {
-      final destination = _destination(context);
+      final destination = _destination(
+        context,
+        screen.topic == GuideTopic.companyAssets ||
+            screen.topic == GuideTopic.assetAccounting,
+      );
       final routes = [
         for (final (area, name) in directory)
           if (name == destination) bi('$area → $name', '$area ← $name'),
@@ -573,7 +626,8 @@ extension GuideSearch on WorkflowAssistant {
         GuideTopic.receipt => GuideTopic.apInvoice,
         GuideTopic.handover => GuideTopic.certificate,
         GuideTopic.certificate => GuideTopic.reports,
-        GuideTopic.companyAssets => GuideTopic.assetPosting,
+        GuideTopic.companyAssets ||
+        GuideTopic.assetAccounting => GuideTopic.assetPosting,
         _ => GuideTopic.next,
       };
       return explain(next);

@@ -2,11 +2,13 @@ part of 'finance.dart';
 
 typedef HomeTask = ({String label, IconData icon, VoidCallback open});
 
+String get _assetRegisterLabel => bi('Asset register', 'سجل الأصول');
+
 const _tabLabels = {
   'GL': 'الأستاذ العام',
   'AR': 'العملاء',
   'AP': 'الموردون',
-  'FA': 'الأصول الثابتة',
+  'FA': 'الأصول',
   'CM': 'النقدية',
 };
 
@@ -25,28 +27,20 @@ const _journalIcons = {
 };
 
 extension _HomeActions on _FinancePageState {
+  bool _sharedRegisterTask(HomeTask task) =>
+      _hasAssetRegister && task.label == _assetRegisterLabel;
+
+  void _openAssetRegister() {
+    if (_hasAssetRegister) {
+      _publishPage(PageLinks.assets);
+    } else {
+      operations('inquiry');
+    }
+  }
+
   List<HomeTask> _tasksFor(String target) {
     final extra = widget.extraModules[target];
-    if (extra != null) {
-      if (target != 'الشركة') return extra;
-      return [
-        ...extra,
-        (
-          label: bi('Company assets', 'أصول الشركة'),
-          icon: Icons.computer_outlined,
-          open:
-              widget.admin &&
-                  widget.warehouseCatalog != null &&
-                  widget.onNavigate != null
-              ? () => _publishPage(PageLinks.assets)
-              : () => _launchTask('FA', (
-                  label: opLabel('inquiry'),
-                  icon: Icons.manage_search,
-                  open: () => operations('inquiry'),
-                )),
-        ),
-      ];
-    }
+    if (extra != null) return extra;
     if (target == 'INV') {
       return [
         for (final area in _StockArea.values)
@@ -100,11 +94,17 @@ extension _HomeActions on _FinancePageState {
     }
     return [
       if (target == 'FA') ...[
-        op('asset', Icons.precision_manufacturing_outlined),
-        op('inquiry', Icons.manage_search),
+        (
+          label: _assetRegisterLabel,
+          icon: Icons.table_rows_outlined,
+          open: _openAssetRegister,
+        ),
         op('repairs', Icons.car_repair_outlined),
-        op('source', Icons.playlist_add_check),
+        if (_hasAssetRegister) op('inquiry', Icons.manage_search),
+        op('asset', Icons.playlist_add_check),
+        if (!_hasAssetRegister) op('source', Icons.receipt_long_outlined),
         op('adjust', Icons.tune),
+        op('depreciation', Icons.trending_down_outlined),
         op('book', Icons.menu_book_outlined),
         op('pr', Icons.shopping_cart_outlined),
       ],
@@ -253,6 +253,11 @@ extension _HomeActions on _FinancePageState {
     if (busy) return;
     _selectModule(target);
     lastTask = _taskFocus['$target/${task.label}'];
+    // Recording physical assets does not require a configured ledger.
+    if (target == 'FA' && _sharedRegisterTask(task)) {
+      task.open();
+      return;
+    }
     if (target == 'INV' && widget.admin) {
       await _run(_load);
       if (!mounted || module != target || error.isNotEmpty) return;
@@ -299,6 +304,7 @@ extension _HomeActions on _FinancePageState {
   Map<String, String> get _tabs => {
     ..._tabLabels,
     'AP': bi('Payables', _tabLabels['AP']!),
+    'FA': bi('Assets', _tabLabels['FA']!),
     for (final name in widget.extraModules.keys) name: name,
     'PO': bi('Procurement', 'المشتريات'),
     'INV': bi('Inventory', 'المخزون'),
@@ -336,7 +342,7 @@ extension _HomeActions on _FinancePageState {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
                     if (mounted) _review();
                   });
-                } else if (m == 'AP' || m == 'AR') {
+                } else if (m == 'AP' || m == 'AR' || m == 'PO') {
                   _tasksFor(module).first.open();
                 } else {
                   operations(v);
@@ -368,7 +374,9 @@ extension _HomeActions on _FinancePageState {
 
   void _openSetup() => _go(_Page.setup);
   bool _beforeSetup(HomeTask task) =>
-      task.open == _showPeriods || task.open == _openSetup;
+      _sharedRegisterTask(task) ||
+      task.open == _showPeriods ||
+      task.open == _openSetup;
 }
 
 class _ModuleMenu extends StatelessWidget {
@@ -480,7 +488,7 @@ class _ModuleMenu extends StatelessWidget {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (modules.containsKey(t.key))
+                            if (modules.containsKey(t.key) && t.key != 'FA')
                               Text(
                                 t.key,
                                 style: const TextStyle(
@@ -529,12 +537,12 @@ class _ModuleMenu extends StatelessWidget {
     final work = [
       ('GL', 'journals', 'journals', bi('Draft journals', 'قيود مسودة')),
       (
-        'FA',
+        'PO',
         'purchasing',
         'pr',
         bi('Purchasing follow-up', 'متابعة المشتريات'),
       ),
-      ('FA', 'additions', 'source', bi('Pending additions', 'إضافات معلقة')),
+      ('FA', 'additions', 'asset', opLabel('asset')),
       (
         'CM',
         'unmatched',
@@ -706,7 +714,9 @@ class _ModuleMenu extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    w.$1,
+                                    w.$1 == 'FA' || w.$1 == 'PO'
+                                        ? tabs[w.$1]!
+                                        : w.$1,
                                     style: const TextStyle(color: financeOlive),
                                   ),
                                   Text(

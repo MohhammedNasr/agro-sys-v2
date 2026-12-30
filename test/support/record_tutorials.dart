@@ -97,6 +97,55 @@ class _WarehouseRepository extends _Repository {
       final result = switch (action) {
         'load' => {'setup': fixture, 'version': 1},
         'period_overview' || 'period_list' => [],
+        'complete' => {
+          'saved': true,
+          'id': 9,
+          'version': 1,
+          'assetNumber': '1001',
+        },
+        'register' when data['p_data']['unified'] == true => {
+          'count': 1,
+          'quantity': 2,
+          'more': false,
+          'rows': [
+            {
+              'id': 18,
+              'store': 1,
+              'version': 3,
+              'status': 'active',
+              'direct': true,
+              'editable': true,
+              'quantity': 2,
+              if (calls.contains('complete')) ...{
+                'financeId': 9,
+                'financeVersion': 1,
+                'financeState': 'new',
+                'financeNumber': '1001',
+              },
+              'payload': {
+                'number': 'PC-101',
+                'description': 'كمبيوتر مكتبي',
+                'units': '2',
+                'location': 'مكتب الموقع',
+                'type': 'كمبيوتر',
+                'serviceDate': '2026-11-01',
+                'category': 'أجهزة كمبيوتر',
+                'assetTracking': 'quantity',
+                'employee': 'قسم التشغيل',
+              },
+              'purchases': [
+                {
+                  'quantity': '2',
+                  'currency': 'EGP',
+                  'price': '12000',
+                  'invoice': 'EG-101',
+                  'supplier': 'مورد التدريب',
+                  'purchaseDate': '2026-10-31',
+                },
+              ],
+            },
+          ],
+        },
         'op_list' => [
           {
             'id': 1,
@@ -2250,28 +2299,63 @@ void main() {
   );
   lesson(
     'asset',
-    'تسجيل بيانات أصل ثابت يدويًا',
-    'الأصول الثابتة',
-    'أصول الشركة حاسوب لابتوب أثاث أجهزة أصل ثابت إهلاك عهدة FA assets laptop PC',
+    'استكمال محاسبة الأصل من نفس السجل',
+    'الأصول',
+    'أصول الشركة حاسوب أثاث أجهزة إهلاك أصل ثابت محاسبة تكلفة عهدة دفتر FA assets laptop PC',
     () async {
-      await tab('FA', 'الأصول الثابتة');
-      await click('الأصول', 'افتح «الأصول»');
-      await click('إضافة أصل يدوياً', 'اختر «إضافة أصل يدوياً»');
-      await see('يُخصّص عند الحفظ', 'يخصّص النظام رقم الأصل عند الحفظ');
-      await type('الرقم المسلسل', 'PC-101', 'اكتب الرقم المسلسل للجهاز إن وجد');
-      await type('الوصف', 'حاسب المكتب', 'اكتب وصفًا يمكن البحث عنه');
-      await type('التكلفة', '12000', 'أدخل تكلفة الأصل من المستند');
-      await type('الوحدات', '1', 'أدخل عدد الوحدات المسجّلة');
-      await type('بدء الخدمة', '2026-11-01', 'حدّد تاريخ بدء الاستخدام الفعلي');
-      await click('الفئة *', 'افتح قائمة الفئات للدفتر المختار');
-      await click('IT · أجهزة حاسب', 'اختر فئة الجهاز لتحميل عمره الافتراضي');
-      await type('الموقع *', 'مكتب الموقع', 'حدّد مكان الأصل');
+      var path = Uri.parse('/');
+      await show(
+        StatefulBuilder(
+          builder: (context, update) => WorkspaceLocation(
+            location: path,
+            child: WorkspaceShell(
+              controller: ctrl,
+              onSignOut: () async {},
+              onNavigate: (uri) => update(() => path = uri),
+            ),
+          ),
+        ),
+      );
+      await tab('FA', 'الأصول');
+      await click('سجل الأصول', 'افتح سجل الأصول اللي بيستخدمه مسؤول المخزن');
+      await see(
+        'كمبيوتر مكتبي',
+        'ده الأصل المسجّل بالفعل. ما تضيفوش مرة تانية',
+      );
+      await key(
+        'accounting-18',
+        'اضغط المحاسبة على نفس السطر لاستكمال البيانات المالية',
+      );
       await step(
-        field('العمر بالسنوات'),
-        'راجع العمر بالسنوات. تقدر تغيّر عمر الأصل من غير تعديل الفئة',
+        field('التكلفة'),
+        'راجع التكلفة. جهازين بسعر ١٢ ألف للجهاز، الإجمالي ٢٤ ألف',
         look: true,
       );
+      await step(
+        field('بدء الخدمة'),
+        'راجع تاريخ التشغيل الفعلي قبل حساب الإهلاك',
+        look: true,
+      );
+      await click('الفئة *', 'اختار فئة الأصل في دفتر المحاسبة');
+      await click('IT · أجهزة حاسب', 'اختار أجهزة حاسب لتحميل العمر الافتراضي');
+      await step(
+        field('العمر بالسنوات'),
+        'راجع العمر الإنتاجي بالسنوات. التغيير يخص الأصل ده فقط',
+        look: true,
+      );
+      await type(
+        'القيمة التخريدية',
+        '0',
+        'سجّل القيمة المتوقعة في نهاية العمر الإنتاجي',
+      );
+      await click(
+        'حفظ المسودة',
+        'احفظ المسودة. الترحيل خطوة منفصلة بعد المراجعة',
+      );
+      await see('مسودة', 'نفس الأصل ظهر كمسودة من غير إضافة سطر جديد');
+      expect(_repo.calls.where((c) => c == 'complete'), hasLength(1));
     },
+    shell: false,
   );
   lesson(
     'project',

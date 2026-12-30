@@ -342,6 +342,8 @@ void main() {
         '/inventory',
         '/inventory/documents',
         '/finance/fixed-assets',
+        '/finance/assets',
+        '/finance/asset-depreciation',
         '/purchasing/orders',
         '/warehouses',
       ]) {
@@ -365,9 +367,9 @@ void main() {
     },
   );
 
-  for (final admin in [true, false]) {
+  for (final role in ['admin', 'manager', 'warehouse']) {
     testWidgets(
-      'Direct asset link and browser navigation share both registers admin=$admin',
+      'Direct asset link and browser navigation respect $role permissions',
       (t) async {
         appLanguage.value = 'ar';
         SharedPreferences.setMockInitialValues({});
@@ -376,14 +378,14 @@ void main() {
         await t.binding.setSurfaceSize(const Size(1366, 768));
         addTearDown(() => t.binding.setSurfaceSize(null));
         final repo = _WarehouseRepository()
-          ..firstRole = 'admin'
+          ..firstRole = role == 'manager' ? 'manager' : 'admin'
           ..singleCompany = true;
         addTearDown(() => unawaited(repo.client.dispose()));
         final controller = WorkspaceController(repo);
         addTearDown(controller.dispose);
         await controller.refresh();
         final router = WorkspaceRouter(
-          (uri, go) => admin
+          (uri, go) => role != 'warehouse'
               ? WorkspaceShell(
                   controller: controller,
                   location: uri,
@@ -485,6 +487,27 @@ void main() {
         );
         await tap(find.byKey(const ValueKey('copy-register-link')));
         expect(copied, 'https://agro-sys-v2.vercel.app/assets');
+        expect(
+          find.byKey(const ValueKey('asset-accounting-tools')),
+          role == 'warehouse' ? findsNothing : findsOneWidget,
+        );
+        if (role == 'manager') {
+          expect(find.text('إضافة أصل'), findsNothing);
+          expect(repo.calls, isNot(contains('inv_load')));
+          await tap(find.byType(BackButton));
+          expect(router.currentConfiguration.path, '/');
+          expect(find.text('سجل الأصول'), findsOneWidget);
+          await tap(find.text('المخزون'));
+          expect(find.text('سجل الأصناف'), findsNothing);
+          await tap(find.text('الأصول'));
+          await tap(find.text('سجل الأصول'));
+          expect(router.currentConfiguration.path, '/assets');
+          expect(find.text('إضافة أصل'), findsNothing);
+          await browse('/items');
+          expect(find.text('سجل الأصناف'), findsNothing);
+          expect(t.takeException(), isNull);
+          return;
+        }
         await tap(find.text('إضافة أصل'));
         expect(
           t
@@ -527,7 +550,7 @@ void main() {
         await tap(find.byKey(const ValueKey('copy-register-link')));
         expect(copied, 'https://agro-sys-v2.vercel.app/items');
         await browse('/');
-        if (admin) {
+        if (role == 'admin') {
           await tap(find.byKey(const ValueKey('finance-INV')));
           expect(find.text('سجل الأصول'), findsNothing);
           await tap(find.text('سجل الأصناف'));
@@ -535,16 +558,41 @@ void main() {
           expect(find.text('إضافة أصل'), findsNothing);
           await browse('/');
           await tap(find.byKey(const ValueKey('finance-الشركة')));
-          await tap(find.text('أصول الشركة'));
+          expect(find.text('أصول الشركة'), findsNothing);
+          expect(find.text('سجل الأصول'), findsNothing);
+          expect(find.text('FA'), findsNothing);
+          expect(find.text('الأصول الثابتة'), findsNothing);
+          await tap(find.text('الأصول'));
+          expect(find.text('سجل الأصول'), findsOneWidget);
+          expect(find.text('إضافة أصل يدوياً'), findsNothing);
+          await tap(find.text('سجل الأصول'));
+          expect(router.currentConfiguration.path, '/assets');
+          expect(find.text('إضافة أصل'), findsOneWidget);
+          await tap(find.byKey(const ValueKey('asset-accounting-tools')));
+          await tap(find.text('الإهلاك'));
+          expect(
+            router.currentConfiguration.path,
+            '/finance/asset-depreciation',
+          );
+          await tap(find.text('المهام'));
+          await tap(find.text('سجل الأصول'));
           expect(router.currentConfiguration.path, '/assets');
           expect(find.text('إضافة أصل'), findsOneWidget);
           await browse('/finance/fixed-assets');
-          expect(find.text('استعلام الأصول'), findsWidgets);
+          expect(find.text('أصول تم تسجيلها محاسبيًا'), findsWidgets);
+          expect(find.text('إضافة أصل يدوياً'), findsNothing);
+          await browse('/finance/assets');
+          expect(find.text('إضافات معلقة'), findsWidgets);
+          expect(find.text('إضافة أصل يدوياً'), findsNothing);
+          await browse('/finance/asset-depreciation');
+          expect(find.text('الإهلاك'), findsWidgets);
+          await browse('/finance');
+          await tap(find.text('الأصول'));
+          await tap(find.text('سجل الأصول'));
+          expect(router.currentConfiguration.path, '/assets');
+          expect(find.text('إضافة أصل'), findsOneWidget);
           await browse('/inventory');
-          expect(
-            find.byKey(const ValueKey('warehouse-assets')),
-            findsNothing,
-          );
+          expect(find.byKey(const ValueKey('warehouse-assets')), findsNothing);
         } else {
           expect(find.text('إضافة أصل'), findsNothing);
           await tap(find.text('سجل الأصول'));
@@ -553,7 +601,7 @@ void main() {
           await tap(find.text('سجل الأصناف'));
           expect(router.currentConfiguration.path, '/items');
           await browse('/finance/fixed-assets');
-          expect(find.text('استعلام الأصول'), findsNothing);
+          expect(find.text('أصول تم تسجيلها محاسبيًا'), findsNothing);
         }
         expect(t.takeException(), isNull);
       },
@@ -825,7 +873,7 @@ void main() {
       await _pumpShell(t, controller);
       await t.tap(find.text('Ask AgroNova'));
       await t.pumpAndSettle();
-      expect(find.text('Home · GL'), findsOneWidget);
+      expect(find.text('Home · General Accounting'), findsOneWidget);
       await t.enterText(
         find.byKey(const ValueKey('guide-question')),
         'Where is Purchase orders?',
@@ -841,7 +889,10 @@ void main() {
       );
       await t.tap(find.text('AP'));
       await t.pumpAndSettle();
-      expect(find.text('Home · AP'), findsOneWidget);
+      expect(find.text('Home · Payables'), findsOneWidget);
+      await t.tap(find.text('Assets'));
+      await t.pumpAndSettle();
+      expect(find.text('Home · Assets'), findsOneWidget);
       await t.tap(find.byTooltip('Close assistant'));
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
@@ -964,10 +1015,10 @@ void main() {
       await tester.enterText(find.byKey(const Key('guide-question')), 'كرسي');
       await tester.pumpAndSettle();
       expect(repo.calls, isNot(contains('op_list')));
-      await tester.tap(find.text('فتح الشركة ← أصول الشركة'));
+      await tester.tap(find.text('فتح الأصول ← سجل الأصول'));
       await tester.pumpAndSettle();
       expect(repo.calls.where((call) => call == 'op_list'), hasLength(1));
-      expect(find.text('استعلام الأصول'), findsWidgets);
+      expect(find.text('أصول تم تسجيلها محاسبيًا'), findsWidgets);
       expect(find.byKey(const Key('guide-question')), findsNothing);
       expect(tester.takeException(), isNull);
     },
@@ -1016,7 +1067,7 @@ void main() {
   );
 
   testWidgets(
-    'Company assets opens the FA register and a guided manual addition',
+    'Assets without a shared register falls back to a guided manual addition',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1470, 940));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -1032,10 +1083,10 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      await tap(find.byKey(const ValueKey('finance-الشركة')));
-      await tap(find.text('أصول الشركة'));
+      await tap(find.text('الأصول'));
+      await tap(find.text('سجل الأصول'));
       expect(repo.calls, contains('op_list'));
-      expect(find.text('استعلام الأصول'), findsWidgets);
+      expect(find.text('أصول تم تسجيلها محاسبيًا'), findsWidgets);
       await tap(find.text('إضافة أصل يدوياً'));
       expect(find.text('يُخصّص عند الحفظ'), findsOneWidget);
       expect(find.text('الرقم المسلسل'), findsOneWidget);

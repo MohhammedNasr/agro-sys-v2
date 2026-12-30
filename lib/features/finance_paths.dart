@@ -2,6 +2,11 @@ part of 'finance.dart';
 
 /// Route to work areas only. Drafts, filters, searches and record ids stay local.
 extension _FinancePaths on _FinancePageState {
+  bool get _hasAssetRegister =>
+      !widget.inventoryOnly &&
+      widget.warehouseCatalog != null &&
+      widget.onNavigate != null;
+
   String get _stockPath => switch (stockArea) {
     _StockArea.stores => PageLinks.stores,
     _StockArea.transfers => PageLinks.transfers,
@@ -28,7 +33,10 @@ extension _FinancePaths on _FinancePageState {
     if (widget.onNavigate == null ||
         path == null ||
         current == path ||
-        (current != '/' && !PageLinks.task(current))) {
+        // Standalone Finance keeps its tasks local and shares the catalog.
+        (current == null
+            ? !PageLinks.catalog(path)
+            : current != '/' && !PageLinks.task(current))) {
       return;
     }
     _published = PageLinks.catalog(path) && page != _Page.inventory
@@ -55,7 +63,8 @@ extension _FinancePaths on _FinancePageState {
     if (PageLinks.inventoryPage(path)) {
       final inventoryOpen = page == _Page.inventory;
       if (!inventoryOpen) _areaKey = GlobalKey();
-      module = 'INV';
+      module = path == PageLinks.assets ? 'FA' : 'INV';
+      _fromProcurement = false;
       origin = _Page.home;
       page = _Page.inventory;
       stockFromPurchasing = false;

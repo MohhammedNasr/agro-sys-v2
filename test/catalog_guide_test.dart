@@ -25,24 +25,23 @@ void main() {
   ];
   setUp(() => appLanguage.value = 'ar');
 
-  test(
-    'Official category life uses the accounting guide and authorized film',
-    () {
-      final page = guide('فئات الأصول', topic: GuideTopic.assetBook);
-      for (final query in ['العمر الافتراضي للفئة', 'useful life in years']) {
-        final reply = model.reply(query, page);
-        expect(reply.topic, GuideTopic.assetBook);
-        expect(reply.text, contains('بالسنوات'));
-        expect(
-          findTutorials([
-            ...films,
-            Tutorial('asset', 'أصل', 'الأصول الثابتة', 45, '', 'abcdefghijk'),
-          ], query).first.slug,
-          'asset',
-        );
-      }
-    },
-  );
+  test('Accounting life is separate from a warehouse life estimate', () {
+    final page = guide('فئات الأصول', topic: GuideTopic.assetBook);
+    for (final query in ['العمر الافتراضي للفئة', 'useful life in years']) {
+      final reply = model.reply(query, page);
+      expect(reply.topic, GuideTopic.assetBook);
+      expect(reply.text, contains('بالسنوات'));
+      expect(reply.text, contains('جدول الإهلاك'));
+      expect(findTutorials(films, query), isEmpty);
+      expect(
+        findTutorials([
+          ...films,
+          Tutorial('asset', 'محاسبة الأصل', 'الأصول', 45, '', 'abcdefghijk'),
+        ], query).first.slug,
+        'asset',
+      );
+    }
+  });
 
   test('Description and deletion guidance in the two registers', () {
     final page = guide('سجل الأصول', topic: GuideTopic.companyAssets);
@@ -130,6 +129,7 @@ void main() {
     'shared asset link includes relevant register films once and respects the server scope',
     () {
       final assets = HelpLinks.category(Uri.parse('/help/assets'));
+      expect(assets, 'الأصول');
       expect(
         findTutorials(films, '', category: assets).map((f) => f.slug),
         unorderedEquals([

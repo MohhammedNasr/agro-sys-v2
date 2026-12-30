@@ -523,6 +523,14 @@ class _InventoryState extends State<_Inventory>
     final target = reset ? <Object?>[null] : pages ?? cursors;
     final name = view;
     requestedView = name;
+    if (host._hasAssetRegister &&
+        name == 'catalog' &&
+        host.widget.webPath == PageLinks.assets &&
+        !host.widget.admin) {
+      busy = false;
+      data = {};
+      return;
+    }
     setState(() {
       busy = true;
       _failure = null;
@@ -575,6 +583,7 @@ class _InventoryState extends State<_Inventory>
   }
 
   bool get catalogEnabled =>
+      (host.widget.inventoryOnly || host.widget.admin) &&
       (manager || admin) &&
       host.widget.warehouseCatalog != null &&
       warehouse != null;
@@ -857,9 +866,36 @@ class _InventoryState extends State<_Inventory>
   Widget build(BuildContext context) {
     Localizations.localeOf(context);
     if (widget.registerOpen) {
-      void close() => host._publishPage(PageLinks.inventory);
+      final assets =
+          host.widget.webPath == PageLinks.assets && host._hasAssetRegister;
+      void close() =>
+          assets ? host._back() : host._publishPage(PageLinks.inventory);
       if (busy && data.isEmpty) {
         return const Center(child: CircularProgressIndicator());
+      }
+      if (assets) {
+        final request = host.widget.warehouseCatalog!;
+        CatalogRequest forStore(int id) =>
+            (action, values) => request(action, {
+              ...values,
+              if (id > 0) '_store': id,
+              if (action == 'register') 'unified': true,
+            });
+        final id = warehouse == null ? 0 : store!;
+        return WarehouseCatalog(
+          userId: data['employee'].toString(),
+          storeId: id,
+          request: forStore(id),
+        ).register(
+          context,
+          true,
+          close,
+          accounting: host._assetAccounting,
+          accountingTools: host._assetTools,
+          forStore: forStore,
+          manage: host.widget.admin,
+          canCreate: catalogEnabled,
+        );
       }
       if (catalogEnabled) {
         return catalog.register(

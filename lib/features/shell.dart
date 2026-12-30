@@ -783,7 +783,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
             ? WorkspaceLocation.of(context)?.path
             : null,
         onNavigate:
-            section == WorkspaceSection.overview &&
+            section != WorkspaceSection.settings &&
                 WorkspaceLocation.of(context) != null
             ? widget.onNavigate
             : null,
@@ -803,7 +803,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
             : const {},
         company: company.name,
         admin: controller.canAdmin,
-        warehouseCatalog: controller.canAdmin
+        warehouseCatalog: controller.canManage
             ? (action, data) async => await controller.repository.client.rpc(
                 'catalog_entry',
                 params: {

@@ -6,6 +6,7 @@ import 'package:agronova/core/finance_implementation.dart';
 import 'package:agronova/features/finance.dart';
 import 'package:agronova/l10n/l10n.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'finance_test.dart' show fixture;
@@ -155,6 +156,85 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  Future<void> openAdditions(WidgetTester t) async {
+    await tap(t, bi('Assets', 'الأصول'));
+    await tap(t, bi('Pending additions', 'إضافات معلقة'));
+  }
+
+  for (final admin in [true, false]) {
+    testWidgets(
+      'The shared register works before ledger setup and keeps inventory permissions admin=$admin',
+      (t) async {
+        appLanguage.value = admin ? 'ar' : 'en';
+        addTearDown(() => appLanguage.value = 'ar');
+        await t.binding.setSurfaceSize(const Size(1366, 768));
+        addTearDown(() => t.binding.setSurfaceSize(null));
+        final paths = <String>[];
+        final requests = <String>[];
+        await t.pumpWidget(
+          MaterialApp(
+            theme: agronovaTheme(reduceMotion: true),
+            locale: Locale(appLanguage.value),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            home: Scaffold(
+              body: FinancePage(
+                company: 'Test',
+                admin: admin,
+                webPath: '/',
+                onNavigate: (uri) => paths.add(uri.path),
+                warehouseCatalog: (action, data) async => fail(action),
+                request: (action, data) async {
+                  requests.add(action);
+                  return {'setup': null, 'version': 1};
+                },
+              ),
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        final assets = bi('Assets', 'الأصول');
+        final register = bi('Asset register', 'سجل الأصول');
+        final home = t.state<FinanceHomeState>(find.byType(FinancePage));
+        expect(home.guideDirectory.where((r) => r.$2 == register), [
+          (assets, register),
+        ]);
+        expect(find.text('FA'), findsNothing);
+        await tap(t, bi('Inventory', 'المخزون'));
+        expect(
+          find.text(bi('Item register', 'سجل الأصناف')),
+          admin ? findsOneWidget : findsNothing,
+        );
+        expect(find.text(register), findsNothing);
+        await tap(t, assets);
+        expect(find.text(register), findsOneWidget);
+        expect(
+          t
+              .widget<OutlinedButton>(
+                find.widgetWithText(OutlinedButton, opLabel('repairs')),
+              )
+              .onPressed,
+          isNull,
+        );
+        await tap(t, register);
+        expect(paths, ['/assets']);
+        await t.sendKeyEvent(LogicalKeyboardKey.slash);
+        await t.pumpAndSettle();
+        await t.enterText(
+          find.byKey(const ValueKey('app-search-input')),
+          admin ? 'كُرسي' : 'laptop',
+        );
+        await t.pumpAndSettle();
+        expect(find.widgetWithText(WorkspaceOption, register), findsOneWidget);
+        await t.testTextInput.receiveAction(TextInputAction.search);
+        await t.pumpAndSettle();
+        expect(paths, ['/assets', '/assets']);
+        expect(requests, ['load']);
+        expect(t.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'Switch language and open a PO-backed addition with locked cost',
     (t) async {
@@ -162,8 +242,7 @@ void main() {
       await tap(t, 'English');
       expect(find.text('Things to Finish'), findsOneWidget);
       expect(find.text('Create manual journal'), findsOneWidget);
-      await tap(t, 'FA');
-      await tap(t, 'Assets');
+      await openAdditions(t);
       expect(find.text('Additions'), findsOneWidget);
       await tap(t, 'Center pivot');
       expect(find.text('Edit source line'), findsOneWidget);
@@ -181,7 +260,7 @@ void main() {
       await tap(t, 'Cancel');
       await tap(t, 'Back');
       await tap(t, 'العربية');
-      expect(find.text('استعلام الأصول'), findsOneWidget);
+      expect(find.text('سجل الأصول'), findsOneWidget);
       expect(t.takeException(), isNull);
     },
   );
@@ -310,8 +389,7 @@ void main() {
 
   testWidgets('Large Arabic text on narrow asset and cash pages', (t) async {
     await launch(t, width: 360, scale: 2);
-    await tap(t, 'FA');
-    await tap(t, 'الأصول');
+    await openAdditions(t);
     await tap(t, 'إضافة أصل يدوياً');
     await tap(t, 'رجوع');
     await tap(t, 'رجوع');
@@ -336,7 +414,7 @@ void main() {
       await launch(t, width: 1640);
       await tap(t, 'English');
       for (final module in ['GL', 'AR', 'AP', 'FA', 'CM']) {
-        await tap(t, module);
+        await tap(t, module == 'FA' ? 'Assets' : module);
         final buttons = find.byWidgetPredicate(
           (w) =>
               w is OutlinedButton &&
@@ -451,8 +529,7 @@ void main() {
         },
       );
       await tap(t, 'English');
-      await tap(t, 'FA');
-      await tap(t, 'Assets');
+      await openAdditions(t);
       await tap(t, 'Add asset');
       String life() => t
           .widget<TextField>(
@@ -507,8 +584,7 @@ void main() {
         ...records.where((r) => r['kind'] == 'asset'),
       ],
     );
-    await tap(t, 'FA');
-    await tap(t, 'الأصول');
+    await openAdditions(t);
     await tap(t, 'Center pivot');
     expect(find.text('5'), findsOneWidget);
     await tap(t, 'استعادة عمر الفئة');
@@ -554,8 +630,7 @@ void main() {
         },
       );
       await tap(t, 'English');
-      await tap(t, 'FA');
-      await tap(t, 'Assets');
+      await openAdditions(t);
       expect(find.text('Migrate draft'), findsNothing);
       await tap(t, 'Edit draft');
       expect(find.textContaining('On hold.'), findsOneWidget);
@@ -564,6 +639,46 @@ void main() {
       expect(saved?['category'], 'Office supplies');
       expect(saved?['queue'], 'hold');
       expect(saved?['location'], 'Dokki');
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'A linked warehouse draft keeps physical fields read-only in accounting',
+    (t) async {
+      await launch(
+        t,
+        items: [
+          ...records.take(3),
+          {
+            ...records[3],
+            'catalogId': 10,
+            'body': {...body, 'origin': 'Warehouse', 'serial': 'WH-10'}
+              ..remove('po'),
+          },
+        ],
+      );
+      await tap(t, 'English');
+      await openAdditions(t);
+      await tap(t, 'Edit draft');
+      bool locked(String label) => t
+          .widget<TextField>(
+            find.byWidgetPredicate(
+              (w) => w is TextField && w.decoration?.labelText == label,
+            ),
+          )
+          .readOnly;
+      for (final label in [
+        'Description *',
+        'Location *',
+        'Employee',
+        'Serial number',
+      ]) {
+        expect(locked(label), isTrue, reason: label);
+      }
+      for (final label in ['Cost *', 'Invoice number']) {
+        expect(locked(label), isFalse, reason: label);
+      }
       expect(t.takeException(), isNull);
     },
   );
@@ -585,8 +700,7 @@ void main() {
       ],
     );
     await tap(t, 'English');
-    await tap(t, 'FA');
-    await tap(t, 'Assets');
+    await openAdditions(t);
     double y(int n) => t.getTopLeft(find.text('FA-TEST-$n')).dy;
     expect(y(1), lessThan(y(2)));
     expect(y(2), lessThan(y(10)));
@@ -654,8 +768,7 @@ void main() {
       },
     );
     await tap(t, 'English');
-    await tap(t, 'FA');
-    await tap(t, 'Assets');
+    await openAdditions(t);
     expect(find.text('Serial number'), findsOneWidget);
     expect(find.text('CH-001'), findsOneWidget);
     await tap(t, 'Edit draft');
@@ -759,8 +872,7 @@ void main() {
         },
       );
       await tap(t, 'English');
-      await tap(t, 'FA');
-      await tap(t, 'Assets');
+      await openAdditions(t);
       await tap(t, 'Asset migration');
       await enter(t, 'First live month · YYYY-MM-01 *', '2026-01-01');
       await tap(t, 'Prepare monthly GL drafts for missing balances');
@@ -808,8 +920,7 @@ void main() {
         },
       );
       await tap(t, 'English');
-      await tap(t, 'FA');
-      await tap(t, 'Assets');
+      await openAdditions(t);
       await tap(t, 'Asset migration');
       await enter(t, 'First live month · YYYY-MM-01 *', '2026-01-01');
       await enter(t, 'Cost *', '120000');
@@ -827,8 +938,7 @@ void main() {
   );
   testWidgets('Arabic migration on narrow screens', (t) async {
     await launch(t, width: 360, scale: 2);
-    await tap(t, 'FA');
-    await tap(t, 'الأصول');
+    await openAdditions(t);
     await tap(t, 'ترحيل الأصول السابقة');
     expect(find.text('تاريخ بدء الإهلاك الأصلي *'), findsOneWidget);
     await tap(t, 'ترحيل الأصول السابقة بملف Excel');
@@ -839,8 +949,7 @@ void main() {
   testWidgets('Managers cannot start a migration', (t) async {
     await launch(t, admin: false);
     await tap(t, 'English');
-    await tap(t, 'FA');
-    await tap(t, 'Assets');
+    await openAdditions(t);
     expect(find.text('Asset migration'), findsNothing);
   });
   testWidgets('FA draft saves without posting defaults and reopens in Arabic', (
@@ -872,7 +981,7 @@ void main() {
         return row;
       },
     );
-    await tap(t, 'FA');
+    await tap(t, 'الأصول');
     await tap(t, 'عرض المزيد');
     await tap(t, 'الدفاتر المؤسسية');
     await tap(t, 'إنشاء · الدفاتر المؤسسية');
@@ -931,7 +1040,7 @@ void main() {
     expect(saves.last['version'], 1);
     expect(saves.last['body']['description'], 'دفتر الأصول');
     await tap(t, 'رجوع');
-    await tap(t, 'الأصول');
+    await tap(t, 'إضافات معلقة');
     expect(find.text('عرض مسودات الدفاتر'), findsOneWidget);
     expect(find.text('إضافة أصل يدوياً'), findsNothing);
     expect(t.takeException(), isNull);
@@ -999,8 +1108,7 @@ void main() {
         },
       );
       await tap(t, 'English');
-      await tap(t, 'FA');
-      await tap(t, 'Assets');
+      await openAdditions(t);
       await tap(t, 'Tasks');
       await tap(t, 'Asset categories');
       await enter(t, 'Search all fields', 'P-01');
@@ -1096,8 +1204,7 @@ void main() {
           return {};
         },
       );
-      await tap(t, 'FA');
-      await tap(t, 'الأصول');
+      await openAdditions(t);
       await tap(t, 'المهام');
       await tap(t, 'فئات الأصول');
       expect(find.text('تعديل'), admin ? findsOneWidget : findsNothing);
@@ -1152,7 +1259,7 @@ void main() {
         },
       );
       await tap(t, 'English');
-      await tap(t, 'FA');
+      await tap(t, 'Assets');
       await tap(t, 'Show more');
       await tap(t, 'Corporate books');
       await tap(t, 'Edit draft');
@@ -1191,7 +1298,7 @@ void main() {
       expect(find.text('Book activated'), findsOneWidget);
       expect(find.text('Edit draft'), findsNothing);
       await tap(t, 'Tasks');
-      await tap(t, 'Assets');
+      await tap(t, 'Pending additions');
       expect(find.text('Draft-A · Book A'), findsOneWidget);
       expect(find.text('Add asset'), findsWidgets);
       await tap(t, 'Add asset');
@@ -1208,7 +1315,7 @@ void main() {
     (t) async {
       await launch(t, items: [bookDraft], admin: false);
       await tap(t, 'English');
-      await tap(t, 'FA');
+      await tap(t, 'Assets');
       await tap(t, 'Show more');
       await tap(t, 'Corporate books');
       expect(find.text('Draft-A'), findsOneWidget);

@@ -8,7 +8,9 @@ Open the document you are working on and select **Ask AgroNova** in the header. 
 | --- | --- | --- |
 | What is missing? | ما الخطوة الناقصة؟ | The next check available for this screen · الخطوة التي يمكن التحقق منها في الشاشة الحالية |
 | Where is Purchase orders? | أين أوامر الشراء؟ | A matching path in the current user's Home menu · مسار مطابق ضمن قائمة المستخدم في الصفحة الرئيسية |
-| Where do I register a laptop? | فين أسجّل كرسي أو لابتوب؟ | Inventory → Asset register · المخزون ← سجل الأصول |
+| Where do I register a laptop? | فين أسجّل كرسي أو لابتوب؟ | Assets → Asset register · الأصول ← سجل الأصول |
+| How does Accounting complete an asset? | كيف تستكمل الحسابات بيانات الأصل؟ | Choose Accounting on the same row · اختر «المحاسبة» في نفس صف الأصل |
+| Should I use Assets or Inventory? | أسجّل الصنف في الأصول ولا المخزون؟ | Equipment in Assets, supplies in Inventory · الأجهزة في «الأصول» والمستهلكات في «المخزون» |
 | How do I generate an SKU? | إزاي أعمل كود للصنف؟ | In Add item choose Generate SKU · في إضافة صنف اضغط إنشاء كود |
 | Who approves it? | مين بيعتمده؟ | Managers save directly. Entry-only users submit for review · مدير المخزن يحفظ مباشرة، وحساب الإدخال يرسل للمراجعة |
 | How do I submit a supplier invoice? | كيف أرسل فاتورة المورد للاعتماد؟ | The submission process and who approves it · خطوات الإرسال ومن يعتمدها |
@@ -26,8 +28,9 @@ Share [inventory videos](https://agro-sys-v2.vercel.app/help/inventory) or
 Ask AgroNova matches the same video catalog filtered by the employee’s access.
 Try «فين باقي الأصناف؟», «فين سعر الشراء؟», «إزاي أطبع باركود؟» or «تصدير النتائج CSV».
 The register shows up to 20 rows per page. Export all and Export results cover
-every applicable page. Purchase prices are separate from stock receipt and
-accounting depreciation.
+every applicable page. The warehouse manager enters the purchase price on the [asset record](https://agro-sys-v2.vercel.app/assets).
+An authorized accountant completes that record. The manager’s access to purchase
+prices does not include books, depreciation, posting or financial reports.
 
 ## Maintaining the assistant
 

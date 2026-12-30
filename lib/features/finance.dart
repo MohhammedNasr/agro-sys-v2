@@ -41,6 +41,7 @@ part 'inventory_choices.dart';
 part 'inventory_forms.dart';
 part 'finance_app_finder.dart';
 part 'finance_operations.dart';
+part 'asset_accounting.dart';
 part 'finance_procurement.dart';
 part 'finance_repairs.dart';
 part 'finance_repair_ap.dart';
@@ -97,7 +98,8 @@ String _journalStatus(Data row) {
 }
 
 const _messages = {
-  'fa_history_conflict': 'راجع الفترتين والأرصدة المحمّلة قبل ترحيل قيد الإهلاك التاريخي.',
+  'fa_history_conflict':
+      'راجع الفترتين والأرصدة المحمّلة قبل ترحيل قيد الإهلاك التاريخي.',
   'fx_basis':
       'راجع المبلغ بالدولار وسعر إثبات الفاتورة. يجب أن يطابقا إجماليها بالجنيه.',
   'fx_amount': 'راجع قيمة الدفعة وسعر الصرف وعدد المنازل العشرية.',

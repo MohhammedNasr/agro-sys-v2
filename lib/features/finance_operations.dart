@@ -13,7 +13,7 @@ String opLabel(String name) => switch (name) {
     'ربط إشعار دائن أو مردود مرحّل',
   ),
   'details' => bi('Asset details', 'تفاصيل الأصل'),
-  'asset' => bi('Assets', 'الأصول'),
+  'asset' => bi('Pending additions', 'إضافات معلقة'),
   'add' => bi('Add asset', 'إضافة أصل يدوياً'),
   'prepare' => bi('Edit source line', 'تعديل سطر المصدر'),
   'upload' => bi('Add assets in Excel', 'إضافة أصول بملف Excel'),
@@ -26,7 +26,7 @@ String opLabel(String name) => switch (name) {
     'Historical depreciation',
     'الإهلاك التاريخي',
   ),
-  'inquiry' => bi('Asset inquiry', 'استعلام الأصول'),
+  'inquiry' => bi('Capitalized assets', 'أصول تم تسجيلها محاسبيًا'),
   'source' => bi('Prepare source lines', 'إعداد سطور المصدر'),
   'book' => bi('Corporate books', 'الدفاتر المؤسسية'),
   'book_activate' => bi('Activate book', 'تفعيل الدفتر'),
@@ -88,7 +88,8 @@ String opLabel(String name) => switch (name) {
 };
 
 class _Operations extends StatefulWidget {
-  const _Operations({super.key, required this.host});
+  const _Operations({super.key, required this.host, this.assetRow});
+  final Data? assetRow;
   final _FinancePageState host;
   @override
   State<_Operations> createState() => _OperationsState();
@@ -104,9 +105,15 @@ class _OperationsState extends State<_Operations>
   _FinancePageState get host => widget.host;
   Data get cfg => host.config;
   bool get admin => host.widget.admin;
-  bool get fa => host.module == 'FA';
+  bool get inRegister => widget.assetRow != null;
+  bool get fa => inRegister || host.module == 'FA';
+  String? registerBook;
   String get view => host.operationView;
-  String get scope => fa ? host.book : host.bank;
+  String get scope => inRegister
+      ? registerBook ?? ''
+      : fa
+      ? host.book
+      : host.bank;
   String get scopeKind => fa ? 'book' : 'bank';
   int get scale => host.scale;
   String form = '', message = '', error = '', query = '', queue = '';
@@ -154,7 +161,9 @@ class _OperationsState extends State<_Operations>
   }
 
   void scopeTo(String value) {
-    if (fa) {
+    if (inRegister) {
+      registerBook = value;
+    } else if (fa) {
       host.book = value;
     } else {
       host.bank = value;
@@ -176,12 +185,14 @@ class _OperationsState extends State<_Operations>
   }
 
   Future<void> refresh() async {
-    if (fa) await host._loadPeriods('FA');
+    if (fa && !inRegister) await host._loadPeriods('FA');
     if (!mounted) return;
     final data = <Data>[], entries = <Data>[];
     while (mounted) {
       final page =
           (await host.widget.request('op_list', {
+                    if (inRegister)
+                      'assetContext': widget.assetRow!['financeId'] ?? 0,
                     if (data.isNotEmpty) 'before': data.last['id'],
                   })
                   as List)
@@ -199,6 +210,10 @@ class _OperationsState extends State<_Operations>
     }
     if (!mounted) return;
     all = data;
+    if (inRegister) {
+      openAccounting();
+      return;
+    }
     if (view == 'repairs') await loadRepairs();
     ledger = entries;
     if (!fa && view != 'bank_setup') cashOverview = CashOverview(data, entries);
@@ -212,6 +227,10 @@ class _OperationsState extends State<_Operations>
   }
 
   void go(String next) {
+    if (inRegister) {
+      Navigator.of(context).pop();
+      return;
+    }
     final returningToCategory = next == 'category' && editingCategory;
     lastCategoryId = returningToCategory ? selected!['id'] : null;
     setState(() {
@@ -265,6 +284,10 @@ class _OperationsState extends State<_Operations>
       error =
           repairMessage(e) ??
           switch (e.message) {
+            'stale' when inRegister => bi(
+              'The record changed. Close, refresh and reopen this asset.',
+              'بيانات الأصل اتغيّرت. اقفل النافذة وحدّث السجل وافتح الأصل تاني.',
+            ),
             'fa_duplicate' => bi(
               'Asset number already exists.',
               'رقم الأصل مسجل بالفعل.',
@@ -447,7 +470,11 @@ class _OperationsState extends State<_Operations>
       final data = body ?? payload();
       final repairPr = action == 'pr' && data['repairId'] != null;
       final result = await host.widget.request(
-        repairPr ? 'repair_pr' : 'op_$action',
+        inRegister && widget.assetRow!['financeId'] == null
+            ? 'inbox_complete'
+            : repairPr
+            ? 'repair_pr'
+            : 'op_$action',
         {
           if (repairPr)
             for (final key in _jobKeys) key: data[key],
@@ -457,6 +484,10 @@ class _OperationsState extends State<_Operations>
         },
       );
       if (!mounted) return;
+      if (inRegister) {
+        Navigator.of(context).pop('saved');
+        return;
+      }
       if (action == scopeKind) scopeTo(data['code'].toString().trim());
       if (action == 'book_activate') scopeTo(result['code']);
       if (action == 'transfer') scopeTo(row!['body']['book']);
@@ -558,10 +589,7 @@ class _OperationsState extends State<_Operations>
           group('Procurement', 'المشتريات', [
             for (final k in _procurement) link(k),
           ]),
-          group('Fixed Assets', 'الأصول الثابتة', [
-            link('source'),
-            link('book'),
-          ]),
+          group('Assets', 'الأصول', [link('source'), link('book')]),
         ] else if (fa) ...[
           group('Transactions', 'الحركات', [
             link('repairs'),
@@ -574,10 +602,22 @@ class _OperationsState extends State<_Operations>
                 currency: host.currency,
               ),
             ),
+            if (host._hasAssetRegister)
+              task(_assetRegisterLabel, host._openAssetRegister),
             if (scope != '')
-              for (final k in ['add', 'upload', if (admin) 'migration'])
+              for (final k in [
+                if (!host._hasAssetRegister) 'add',
+                'upload',
+                if (admin) 'migration',
+              ])
                 task(opLabel(k), () => edit(k)),
-            for (final k in ['asset', 'source', 'inquiry', ..._events, 'event'])
+            for (final k in [
+              'asset',
+              if (!host._hasAssetRegister) 'source',
+              'inquiry',
+              ..._events,
+              'event',
+            ])
               link(k),
           ]),
           group('Procurement', 'المشتريات', [
@@ -663,6 +703,7 @@ class _OperationsState extends State<_Operations>
 
   @override
   Widget build(BuildContext context) {
+    if (inRegister) return accountingDialog();
     final heading = _wrap([
       button(bi('Back', 'رجوع'), busy ? null : _back),
       Text(
@@ -1065,7 +1106,14 @@ class _OperationsState extends State<_Operations>
               primary: true,
             ),
           if (assetList || view == 'inquiry')
-            button(opLabel('add'), () => edit('add'), primary: true),
+            if (host._hasAssetRegister)
+              button(
+                _assetRegisterLabel,
+                host._openAssetRegister,
+                primary: true,
+              )
+            else
+              button(opLabel('add'), () => edit('add'), primary: true),
           if (assetList || view == 'inquiry')
             button(opLabel('upload'), () => edit('upload')),
           if (admin && (assetList || view == 'inquiry'))

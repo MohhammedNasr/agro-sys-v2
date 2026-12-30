@@ -264,8 +264,8 @@ extension _Procurement on _OperationsState {
                 )
               : availableScopes.isEmpty && fields['repairId'] == null
               ? bi(
-                  'Activate a corporate book in Fixed Assets to request an asset.',
-                  'فعّل دفترًا مؤسسيًا في الأصول الثابتة لطلب شراء أصل.',
+                  'Activate a corporate book in Assets to request an asset.',
+                  'فعّل دفترًا مؤسسيًا في قسم الأصول لطلب شراء أصل.',
                 )
               : null,
         ),

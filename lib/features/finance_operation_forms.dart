@@ -499,6 +499,10 @@ extension _OperationForms on _OperationsState {
     final Data b = selected?['body'] ?? {};
     final po = b['origin'] == 'PO';
     final warehouse = b['origin'] == 'Warehouse';
+    final physical =
+        warehouse &&
+        form == 'prepare' &&
+        (inRegister || selected?['catalogId'] != null);
     final events = _events.contains(form);
     final manual = form == 'manual_statement';
     final isFile =
@@ -522,6 +526,7 @@ extension _OperationForms on _OperationsState {
       'description',
       'Description *',
       'الوصف *',
+      lock: physical,
       autofocus: editingCategory,
       width: 335,
     );
@@ -553,8 +558,13 @@ extension _OperationForms on _OperationsState {
       'مصروف الإهلاك *',
       'Expense',
     );
-    final location = field('location', 'Location *', 'الموقع *');
-    final employee = field('employee', 'Employee', 'الموظف');
+    final location = field(
+      'location',
+      'Location *',
+      'الموقع *',
+      lock: physical,
+    );
+    final employee = field('employee', 'Employee', 'الموظف', lock: physical);
     final when = dateField(
       'Date · YYYY-MM-DD',
       'التاريخ · YYYY-MM-DD',
@@ -608,7 +618,9 @@ extension _OperationForms on _OperationsState {
           if (admin)
             button(
               bi('Create asset category', 'إنشاء فئة أصول'),
-              () => edit('category'),
+              () => inRegister
+                  ? Navigator.pop(context, 'category')
+                  : edit('category'),
               primary: true,
             )
           else
@@ -652,7 +664,10 @@ extension _OperationForms on _OperationsState {
                 ),
             ]),
           ]),
-        if (selected != null && !purchasing && !editingCategory)
+        if (selected != null &&
+            !purchasing &&
+            !editingCategory &&
+            !(inRegister && form == 'prepare'))
           _panel(bi('Source details', 'تفاصيل المصدر'), [
             if (b['assetItem'] != null) purchaseItem(b),
             _wrap([
@@ -791,72 +806,98 @@ extension _OperationForms on _OperationsState {
         ] else if (purchasing)
           ...purchaseFields(code, description, qty, unit, when)
         else if (form == 'add' || form == 'prepare' || form == 'migration') ...[
-          _panel(bi('Addition', 'الإضافة'), [
-            if (warehouse)
-              Text(
-                migrating
-                    ? bi(
-                        'This will complete the existing warehouse draft with historical depreciation. Verify the total cost, original dates and useful life in years.',
-                        'سيتم استكمال مسودة المخزن نفسها بالإهلاك التاريخي. راجع إجمالي التكلفة والتواريخ الأصلية والعمر بالسنوات.',
-                      )
-                    : bi(
-                        'Save an incomplete draft while collecting details. Use Ready to post only for a current addition. For earlier depreciation, save the draft and choose Asset migration on this row.',
-                        'يمكن حفظ مسودة غير مكتملة. استخدم جاهز للترحيل للإضافات الحالية فقط. للإهلاك السابق احفظ المسودة واختر ترحيل الأصول السابقة لهذا السطر.',
-                      ),
-              ),
-            if (warehouse && selected?['state'] == 'hold')
-              Text(
-                bi(
-                  'On hold. Confirm the classification before releasing this draft.',
-                  'مسودة معلقة. راجع تصنيف الأصل قبل رفع التعليق.',
-                ),
-                style: const TextStyle(color: _financeError),
-              ),
-            _wrap([
-              if (book?['startDate'] == null) Text(scope),
-              if (!migrating)
-                choice('queue', 'Queue', 'قائمة الانتظار', {
-                  for (final k in _queues) k: opLabel(k),
-                }),
-              if (form == 'add' ||
-                  form == 'prepare' && (b['number'] ?? '') == '')
-                RecordValue(
-                  label: bi('Asset number', 'رقم الأصل'),
-                  value: bi('Assigned on save', 'يُخصّص عند الحفظ'),
-                )
-              else
-                field(
-                  'number',
-                  'Asset number *',
-                  'رقم الأصل *',
-                  max: 60,
-                  lock: warehouse || form == 'prepare',
-                ),
-              field(
-                'serial',
-                'Serial number',
-                'الرقم المسلسل',
-                lock: warehouse,
-              ),
-              description,
-              cost,
-              qty,
-              dateField('In service · YYYY-MM-DD', 'بدء الخدمة · YYYY-MM-DD'),
-              if (migrating)
-                migrationDate(
-                  'depreciationStart',
-                  fieldName('depreciationStart'),
-                ),
-              if (warehouse && warehouseDraftEdit)
-                migrationDate(
-                  'depreciationStart',
+          _panel(
+            inRegister
+                ? bi('Asset and acquisition cost', 'الأصل وتكلفة الشراء')
+                : bi('Addition', 'الإضافة'),
+            [
+              if (warehouse && inRegister)
+                Text(
                   bi(
-                    'Historical start (optional)',
-                    'بدء الإهلاك السابق (اختياري)',
+                    'Save a draft until the cost and service date are confirmed. Posting is separate.',
+                    'احفظ مسودة لحين تأكيد التكلفة وتاريخ التشغيل. الترحيل خطوة منفصلة.',
                   ),
+                )
+              else if (warehouse)
+                Text(
+                  migrating
+                      ? bi(
+                          'This will complete the existing warehouse draft with historical depreciation. Verify the total cost, original dates and useful life in years.',
+                          'سيتم استكمال مسودة المخزن نفسها بالإهلاك التاريخي. راجع إجمالي التكلفة والتواريخ الأصلية والعمر بالسنوات.',
+                        )
+                      : bi(
+                          'Save an incomplete draft while collecting details. Use Ready to post only for a current addition. For earlier depreciation, save the draft and choose Asset migration on this row.',
+                          'يمكن حفظ مسودة غير مكتملة. استخدم جاهز للترحيل للإضافات الحالية فقط. للإهلاك السابق احفظ المسودة واختر ترحيل الأصول السابقة لهذا السطر.',
+                        ),
                 ),
-            ]),
-          ]),
+              if (warehouse && selected?['state'] == 'hold')
+                Text(
+                  bi(
+                    'On hold. Confirm the classification before releasing this draft.',
+                    'مسودة معلقة. راجع تصنيف الأصل قبل رفع التعليق.',
+                  ),
+                  style: const TextStyle(color: _financeError),
+                ),
+              if (warehouse) const SizedBox(height: 18),
+              _wrap([
+                if (book?['startDate'] == null)
+                  RecordValue(
+                    label: bi('Book', 'الدفتر'),
+                    value: scope,
+                    identifier: true,
+                  ),
+                if (!migrating)
+                  choice(
+                    'queue',
+                    'Queue',
+                    inRegister ? 'حالة المحاسبة' : 'قائمة الانتظار',
+                    {for (final k in _queues) k: opLabel(k)},
+                  ),
+                if (form == 'add' ||
+                    form == 'prepare' && (b['number'] ?? '') == '')
+                  RecordValue(
+                    label: inRegister
+                        ? bi('Book asset number', 'رقم الأصل بالدفتر')
+                        : bi('Asset number', 'رقم الأصل'),
+                    value: bi('Assigned on save', 'يُخصّص عند الحفظ'),
+                  )
+                else
+                  field(
+                    'number',
+                    inRegister ? 'Book asset number' : 'Asset number *',
+                    inRegister ? 'رقم الأصل بالدفتر' : 'رقم الأصل *',
+                    max: 60,
+                    lock: warehouse || form == 'prepare',
+                  ),
+                field(
+                  'serial',
+                  'Serial number',
+                  'الرقم المسلسل',
+                  lock: warehouse,
+                ),
+                description,
+                cost,
+                qty,
+                dateField(
+                  inRegister ? 'In service' : 'In service · YYYY-MM-DD',
+                  inRegister ? 'بدء الخدمة' : 'بدء الخدمة · YYYY-MM-DD',
+                ),
+                if (migrating)
+                  migrationDate(
+                    'depreciationStart',
+                    fieldName('depreciationStart'),
+                  ),
+                if (warehouse && warehouseDraftEdit)
+                  migrationDate(
+                    'depreciationStart',
+                    bi(
+                      'Historical start (optional)',
+                      'بدء الإهلاك السابق (اختياري)',
+                    ),
+                  ),
+              ]),
+            ],
+          ),
           _panel(
             bi('Financial details', 'البيانات المالية'),
             [
@@ -944,13 +985,18 @@ extension _OperationForms on _OperationsState {
           ),
           _panel(bi('Descriptive details', 'البيانات الوصفية'), [
             _wrap([
-              field('tag', 'Tag number', 'رقم البطاقة'),
-              field('manufacturer', 'Manufacturer', 'الشركة المصنعة'),
-              field('model', 'Model', 'الطراز'),
+              field('tag', 'Tag number', 'رقم البطاقة', lock: physical),
+              field(
+                'manufacturer',
+                'Manufacturer',
+                'الشركة المصنعة',
+                lock: physical,
+              ),
+              field('model', 'Model', 'الطراز', lock: physical),
               field('project', 'Project', 'المشروع', lock: po),
               field('supplier', 'Supplier', 'المورد', lock: po),
               field('invoice', 'Invoice number', 'رقم الفاتورة', lock: po),
-              field('comments', 'Comments', 'تعليقات'),
+              field('comments', 'Comments', 'تعليقات', lock: physical),
             ]),
           ]),
         ] else if (events)

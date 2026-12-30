@@ -55,17 +55,34 @@ class WarehouseCatalog {
     return result != null;
   }
 
-  Widget register(BuildContext context, bool asset, VoidCallback back) =>
-      _CatalogRegister(
-        key: ValueKey((storeId, asset)),
-        asset: asset,
-        manager: true,
-        details: true,
-        request: request,
-        open: (asset, {row, variant}) =>
-            edit(context, asset, row: row, variant: variant),
-        back: back,
-      );
+  Widget register(
+    BuildContext context,
+    bool asset,
+    VoidCallback back, {
+    Future<bool> Function(Data row)? accounting,
+    VoidCallback? accountingTools,
+    CatalogRequest Function(int store)? forStore,
+    bool manage = true,
+    bool canCreate = true,
+  }) => _CatalogRegister(
+    key: ValueKey((storeId, asset, accounting != null)),
+    asset: asset,
+    manager: manage,
+    accounting: accounting,
+    accountingTools: accountingTools,
+    canCreate: canCreate,
+    forStore: forStore,
+    details: true,
+    request: request,
+    open: (asset, {row, variant}) {
+      final id = row?['store'];
+      final catalog = id is int && id != storeId && forStore != null
+          ? WarehouseCatalog(request: forStore(id), userId: userId, storeId: id)
+          : this;
+      return catalog.edit(context, asset, row: row, variant: variant);
+    },
+    back: back,
+  );
 
   Future<void> showRegister(BuildContext context, bool asset) async {
     await Navigator.of(context).push<void>(

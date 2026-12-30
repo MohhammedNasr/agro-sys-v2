@@ -71,6 +71,7 @@ enum GuideTopic {
   stockIssue,
   companyAssets,
   assetOrStock,
+  assetAccounting,
   assetPosting,
   assetBook,
   assetMove,
@@ -226,8 +227,8 @@ enum GuideTopic {
       'افتح مراجعة القيود في الأستاذ العام وحدد المصدر والحالة. افتح القيد وراجع المدين والدائن والتاريخ. المسودة تنتظر الترحيل النهائي.',
     ),
     assets => bi(
-      'Check the order line type is Asset. In Receipt accounting, review the receipt journal. After final posting, use Transfer to Mass Additions and open Prepare source lines in Fixed Assets.',
-      'تحقق من أن نوع سطر الأمر «أصل». راجع قيد الاستلام في محاسبة الاستلام. بعد الترحيل النهائي اختر نقل إلى الإضافات المجمعة ثم افتح إعداد سطور المصدر في الأصول الثابتة.',
+      'Check that the order line type is Asset. In Receipt accounting, review the journal. After final posting, choose Transfer to Mass Additions. In Assets → Prepare source lines, complete the receipt line without adding the equipment again.',
+      'تحقق من أن نوع سطر الأمر «أصل». راجع القيد في «محاسبة الاستلام». بعد الترحيل النهائي اختر «نقل إلى الإضافات المجمعة». من «الأصول» ← «إعداد سطور المصدر» أكمل سطر الاستلام دون تسجيل الأصل مرة أخرى.',
     ),
     banks => bi(
       'In Cash Management → Bank Creation, create the bank, then the branch, then its account. Check the business unit and cash account.',
@@ -238,8 +239,8 @@ enum GuideTopic {
       'افتح كشوف البنك والمطابقة البنكية وحدد الحساب والكشف. للمطابقة اليدوية قارن السطر المفتوح بسطر مرحّل لنفس البنك والمبلغ والإشارة.',
     ),
     inventoryItem => bi(
-      'Open Item register → Add item. Enter a unique SKU or select Generate SKU. Add the name and category. Use Description for any extra details. Managers and admins can enter the unit purchase price on Basic details and save directly. For stock use Receive or Opening balance. For a new asset, select the active item on an Asset requisition in Procurement.',
-      'افتح «سجل الأصناف» واضغط «إضافة صنف». اكتب الاسم واختر التصنيف. اكتب كود خاص بالصنف أو اضغط «إنشاء كود». لو عندك تفاصيل إضافية اكتبها في «وصف». سعر شراء الوحدة موجود في البيانات الأساسية لمدير المخزن ومسؤول الشركة. أكمل بيانات الشراء من «السعر والفاتورة» ثم احفظ. لإضافة الكمية للمخزن سجّل «استلام» أو «رصيد أول المدة». لشراء أصل جديد اختر الصنف المفعّل في طلب شراء من نوع «أصل».',
+      'Open Inventory → Item register → Add item. Enter a unique SKU or select Generate SKU. Add the name and category. Use Description for any extra details. Warehouse managers and company admins can enter the unit purchase price in Basic details and save directly. For stock use Receive or Opening balance.',
+      'افتح «المخزون» ← «سجل الأصناف» واضغط «إضافة صنف». اكتب الاسم واختر التصنيف. اكتب كود خاص بالصنف أو اضغط «إنشاء كود». لو عندك تفاصيل إضافية اكتبها في «وصف». سعر شراء الوحدة موجود في البيانات الأساسية لمدير المخزن ومسؤول الشركة. أكمل بيانات الشراء من «السعر والفاتورة» ثم احفظ. لإضافة الكمية للمخزن سجّل «استلام» أو «رصيد أول المدة».',
     ),
     inventoryChoices => bi(
       'Search Category or Issue unit. Select a match, or type a new value and select Add to list to reuse it. Pick the type to see its specifications.',

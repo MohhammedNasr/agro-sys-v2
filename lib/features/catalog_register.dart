@@ -8,6 +8,10 @@ class _CatalogRegister extends StatefulWidget {
   const _CatalogRegister({
     super.key,
     this.standalone = false,
+    this.accounting,
+    this.accountingTools,
+    this.canCreate = true,
+    this.forStore,
     required this.asset,
     required this.manager,
     required this.details,
@@ -15,7 +19,10 @@ class _CatalogRegister extends StatefulWidget {
     required this.open,
     required this.back,
   });
-  final bool asset, manager, details, standalone;
+  final bool asset, manager, details, standalone, canCreate;
+  final Future<bool> Function(Data row)? accounting;
+  final VoidCallback? accountingTools;
+  final CatalogRequest Function(int store)? forStore;
   final CatalogRequest request;
   final Future<bool> Function(bool asset, {Data? row, Data? variant}) open;
   final VoidCallback back;
@@ -68,6 +75,18 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
   num total = 0;
   void toggleExport(bool value) => setState(() => exporting = value);
   bool get asset => widget.asset;
+  bool get unified => asset && widget.accounting != null;
+  CatalogRequest requestFor(Data row) =>
+      row['store'] is int && widget.forStore != null
+      ? widget.forStore!(row['store'])
+      : widget.request;
+
+  Future<void> accounting(Data row) async {
+    if (loading || !unified) return;
+    final changed = await widget.accounting!(row);
+    if (mounted && changed) await load();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -206,7 +225,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
           asset: asset,
           restoring: trash,
           row: row,
-          request: widget.request,
+          request: requestFor(row),
         ),
       );
       if (!mounted || changed != true) return;
@@ -246,8 +265,17 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
     final p = row['payload'] as Data;
     final state = trash ? 'deleted' : row['status'] as String;
     final value = labelValue(p, asset);
+    final physical = row['financeOnly'] != true && row['readOnly'] != true;
     final canEdit =
-        row['editable'] as bool? ?? (state == 'pending' || state == 'rejected');
+        physical &&
+        (!unified || widget.manager) &&
+        (row['editable'] as bool? ??
+            (state == 'pending' || state == 'rejected'));
+    final hasAccounting =
+        unified &&
+        !trash &&
+        (row['financeId'] != null ||
+            row['direct'] == true && state == 'active');
     final id = (p[asset ? 'number' : 'code'] ?? '').toString();
     final gaps = <String>[
       if ((p['category'] ?? '') == '') bi('Category', 'التصنيف'),
@@ -292,11 +320,13 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
               p['employee'],
               if (row['quantity'] != null)
                 '${row['quantity']} ${asset ? 'وحدة' : p['uom']}',
-              if (asset && widget.manager)
+              if (physical && asset && widget.manager)
                 sharedAssetLabel(p)
                     ? bi('By quantity', 'بالكمية')
                     : bi('By serial number', 'بالرقم المسلسل'),
-              if (row['missing'] == true)
+              if (!physical)
+                bi('Read only · already recorded', 'مسجل بالفعل · للعرض فقط'),
+              if (physical && row['missing'] == true)
                 bi('Missing ', 'ناقص ') + gaps.join('، '),
             ].whereType<String>().where((v) => v.isNotEmpty).join(' · '),
             style: const TextStyle(color: financeOliveDark),
@@ -306,12 +336,15 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
               "متاح ${row['available']} · محجوز ${row['reserved']} · منتهي ${row['expired']} · قرب الانتهاء ${row['expiring']}",
               style: Theme.of(context).textTheme.bodySmall,
             ),
-          if (widget.manager && (row['purchases'] as List? ?? []).isEmpty)
+          if (physical &&
+              widget.manager &&
+              (row['purchases'] as List? ?? []).isEmpty)
             Text(
               bi('Purchase price not recorded', 'سعر الشراء غير مسجل'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
-          if (widget.manager && (row['purchases'] as List? ?? []).isNotEmpty)
+          if ((widget.manager || unified) &&
+              (row['purchases'] as List? ?? []).isNotEmpty)
             Text(
               [
                 for (final l in row['purchases'])
@@ -324,6 +357,34 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
         ],
       ],
     );
+    final stateView = !hasAccounting
+        ? badge(state)
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                switch (row['financeState']) {
+                  'new' => bi('Draft', 'مسودة'),
+                  'hold' => bi('On hold', 'معلّق'),
+                  'ready' => bi('Ready to post', 'جاهز للترحيل'),
+                  'accounting' => bi('Journal pending', 'قيد بانتظار الترحيل'),
+                  'posted' => bi('Posted', 'تم الترحيل'),
+                  'retired' => bi('Retired', 'مستبعد'),
+                  _ => bi('Needs accounting', 'بانتظار المحاسبة'),
+                },
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: financeOliveDark,
+                ),
+              ),
+              if (row['financeNumber'] != null && row['financeNumber'] != id)
+                Text(
+                  "${bi('Book no.', 'رقم الأصل بالدفتر')} ${row['financeNumber']}",
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+            ],
+          );
     final barcode = Text(
       value,
       textDirection: TextDirection.ltr,
@@ -335,7 +396,14 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (!trash) ...[
-          if (widget.details && widget.manager)
+          if (hasAccounting)
+            OutlinedButton.icon(
+              key: ValueKey('accounting-${row['id']}'),
+              onPressed: loading ? null : () => accounting(row),
+              icon: const Icon(Icons.calculate_outlined, size: 17),
+              label: Text(bi('Accounting', 'المحاسبة')),
+            ),
+          if (physical && widget.details && widget.manager)
             IconButton(
               onPressed: () => recordTools(row),
               tooltip: bi('Documents and history', 'المرفقات وسجل التعديلات'),
@@ -348,12 +416,13 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
               icon: const Icon(Icons.edit_outlined, size: 17),
               label: Text(bi('Edit', 'تعديل')),
             ),
-          OutlinedButton.icon(
-            key: ValueKey('print-${row['id']}'),
-            onPressed: () => showCatalogLabel(context, p, asset),
-            icon: const Icon(Icons.print_outlined, size: 17),
-            label: Text(bi('Barcode', 'الباركود')),
-          ),
+          if (physical || printableCode(value))
+            OutlinedButton.icon(
+              key: ValueKey('print-${row['id']}'),
+              onPressed: () => showCatalogLabel(context, p, asset),
+              icon: const Icon(Icons.print_outlined, size: 17),
+              label: Text(bi('Barcode', 'الباركود')),
+            ),
           if (!asset)
             IconButton.outlined(
               key: ValueKey('variant-${row['id']}'),
@@ -365,7 +434,10 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
               icon: const Icon(Icons.content_copy_outlined, size: 18),
             ),
         ],
-        if (widget.manager)
+        if (widget.manager &&
+            physical &&
+            row['linked'] != true &&
+            row['financeId'] == null)
           OutlinedButton.icon(
             key: ValueKey("${trash ? 'restore' : 'delete'}-${row['id']}"),
             onPressed: loading ? null : () => changeVisibility(row),
@@ -394,7 +466,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: wide
-          ? _columns(words, barcode, badge(state), actions)
+          ? _columns(words, barcode, stateView, actions)
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -402,7 +474,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                   children: [
                     Expanded(child: words),
                     const SizedBox(width: 6),
-                    badge(state),
+                    Flexible(child: stateView),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -483,11 +555,24 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (!trash) ...[
-                          FilledButton.icon(
-                            onPressed: () => open(),
-                            icon: const Icon(Icons.add),
-                            label: Text(_title(asset)),
-                          ),
+                          if (widget.canCreate)
+                            FilledButton.icon(
+                              onPressed: () => open(),
+                              icon: const Icon(Icons.add),
+                              label: Text(_title(asset)),
+                            ),
+                          if (widget.accountingTools != null)
+                            OutlinedButton.icon(
+                              key: const ValueKey('asset-accounting-tools'),
+                              onPressed: widget.accountingTools,
+                              icon: const Icon(
+                                Icons.account_balance_outlined,
+                                size: 19,
+                              ),
+                              label: Text(
+                                bi('Accounting tools', 'أدوات المحاسبة'),
+                              ),
+                            ),
                           OutlinedButton.icon(
                             key: const ValueKey('copy-register-link'),
                             onPressed: () => copyPageLink(
@@ -553,7 +638,10 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                             onSubmitted: (_) => load(reset: true),
                           ),
                         ),
-                        if (widget.details && !trash) ...[
+                        if (widget.details &&
+                            !trash &&
+                            (!unified ||
+                                widget.manager && widget.canCreate)) ...[
                           OutlinedButton.icon(
                             key: const ValueKey('catalog-filter'),
                             onPressed: filterDialog,
@@ -579,7 +667,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                             ),
                           ),
                         ],
-                        if (!widget.manager)
+                        if (!widget.manager && !unified)
                           SizedBox(
                             width: 210,
                             child: DropdownButtonFormField<String>(
@@ -646,6 +734,11 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                                 ? bi(
                                     'No deleted records',
                                     'لا توجد سجلات محذوفة',
+                                  )
+                                : !widget.canCreate
+                                ? bi(
+                                    'No assets recorded yet.',
+                                    'لا توجد أصول مسجلة حتى الآن.',
                                   )
                                 : asset
                                 ? bi(

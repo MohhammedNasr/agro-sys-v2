@@ -10,7 +10,13 @@ extension _AssetMigration on _OperationsState {
   Widget migrationDate(String key, String label) => _wrap([
     KeyedSubtree(
       key: ValueKey((key, fields[key])),
-      child: field(key, '$label *', '$label *', width: 298, max: 10),
+      child: field(
+        key,
+        migrating ? '$label *' : label,
+        migrating ? '$label *' : label,
+        width: 298,
+        max: 10,
+      ),
     ),
     IconButton(
       tooltip: label,

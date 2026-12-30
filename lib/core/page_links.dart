@@ -19,11 +19,18 @@ abstract final class PageLinks {
   };
 
   static const operations = {
+    // Existing bookmarks open the corresponding tools in Assets.
+    // The shared asset register itself is always at /assets.
     'inquiry': '/finance/fixed-assets',
     'asset': '/finance/assets',
     'book': '/finance/asset-books',
+    'category': '/finance/asset-categories',
     'source': '/finance/asset-sources',
     'adjust': '/finance/asset-adjustments',
+    'depreciation': '/finance/asset-depreciation',
+    'move': '/finance/asset-transfers',
+    'disposal': '/finance/asset-retirements',
+    'event': '/finance/asset-history',
     'repairs': '/finance/repairs',
     'bank_setup': '/finance/banks',
     'reconcile': '/finance/reconciliation',

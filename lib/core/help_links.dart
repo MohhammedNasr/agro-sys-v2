@@ -13,7 +13,7 @@ abstract final class HelpLinks {
     'customers': 'العملاء',
     'suppliers': 'الموردون',
     'cash': 'النقدية',
-    'assets': 'الأصول الثابتة',
+    'assets': 'الأصول',
   };
 
   static bool matches(String path) =>

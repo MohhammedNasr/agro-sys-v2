@@ -125,7 +125,9 @@ class Tutorial {
           results[id] = Tutorial(
             id,
             title,
-            category,
+            category == 'الأصول الثابتة'
+                ? HelpLinks.categories['assets']!
+                : category,
             duration,
             title == label ? tags : '$tags $label',
             video,
@@ -146,6 +148,8 @@ List<String> _lessons(GuideTopic? topic) => switch (topic) {
     'manager-edit',
     'manager-asset',
   ],
+  GuideTopic.assetAccounting ||
+  GuideTopic.assetPosting ||
   GuideTopic.assetBook => const ['asset'],
   GuideTopic.assetSpecs => const [
     'manager-specs',

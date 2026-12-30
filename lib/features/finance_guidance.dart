@@ -22,12 +22,12 @@ extension _FinanceGuidance on _FinancePageState {
         final assets = widget.webPath == PageLinks.assets;
         return dialogGuidance ??
             guide(
-              assets
-                  ? bi('Asset register', 'سجل الأصول')
-                  : bi('Item register', 'سجل الأصناف'),
-              topic: assets
-                  ? GuideTopic.companyAssets
-                  : GuideTopic.inventoryItem,
+              assets ? _assetRegisterLabel : bi('Item register', 'سجل الأصناف'),
+              topic: !assets
+                  ? GuideTopic.inventoryItem
+                  : _hasAssetRegister
+                  ? GuideTopic.assetAccounting
+                  : GuideTopic.companyAssets,
               scope: widget.webPath,
             );
       }
@@ -82,7 +82,7 @@ extension _FinanceGuidance on _FinancePageState {
       if (widget.settingsBuilder != null)
         return guide(bi('Settings', 'الإعدادات'), topic: GuideTopic.settings);
       return guide(
-        '$home · ${module == 'PO' ? _tabs['PO'] : ui(module)}',
+        '$home · ${ui(_tabs[module] ?? module)}',
         step: bi(
           'Search for a task or select an app below.',
           'ابحث عن مهمة أو اختر تطبيقًا من الصفحة.',
@@ -491,10 +491,11 @@ extension _OperationGuidance on _OperationsState {
       'order' => GuideTopic.order,
       'receipt' => GuideTopic.receipt,
       'bank_setup' => GuideTopic.banks,
-      'book' => GuideTopic.assetBook,
+      'book' || 'category' => GuideTopic.assetBook,
+      'asset' || 'inquiry' => GuideTopic.assetPosting,
       'source' => GuideTopic.assets,
       'move' => GuideTopic.assetMove,
-      _ => fa ? GuideTopic.companyAssets : GuideTopic.reconciliation,
+      _ => fa ? GuideTopic.assetAccounting : GuideTopic.reconciliation,
     };
     String? step;
     if (purchasing && form.isNotEmpty) {
@@ -590,10 +591,15 @@ extension _OperationGuidance on _OperationsState {
               'Select a book to review its categories. A company administrator can edit the defaults.',
               'اختر الدفتر لمراجعة فئاته. يمكن لمسؤول الشركة تعديل الإعدادات الافتراضية.',
             );
+    } else if (fa && view == 'asset') {
+      step = bi(
+        'Review the pending entries in this book. For equipment already recorded by the warehouse, choose Accounting on its row in the Asset register.',
+        'راجع الإضافات المعلقة في هذا الدفتر. للأجهزة التي سجّلها المخزن، اختر «المحاسبة» من صف الأصل في «سجل الأصول».',
+      );
     } else if (fa && view == 'inquiry') {
       step = bi(
-        'Search by employee, location or serial number. Open Pending additions for assets still awaiting posting.',
-        'ابحث بالموظف أو الموقع أو المسلسل. افتح «إضافات معلقة» للأصول التي تنتظر الترحيل.',
+        'Search by employee, location or serial number. Check the journal status. For assets awaiting posting, open Pending additions.',
+        'ابحث بالموظف أو الموقع أو المسلسل وراجع حالة القيد. افتح «إضافات معلقة» للأصول التي تنتظر الترحيل.',
       );
     } else if (!fa && scope.isEmpty) {
       step = GuideTopic.banks.instructions;

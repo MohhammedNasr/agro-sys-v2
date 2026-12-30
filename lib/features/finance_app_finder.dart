@@ -24,7 +24,7 @@ class _AppFinderState extends State<_AppFinder> {
       final label = normalize(
         '${row.$1} ${row.$2} ${ui(row.$3.label)} ${row.$3.label}',
       );
-      final keywords = row.$3.label == bi('Company assets', 'أصول الشركة')
+      final keywords = row.$1 == 'FA' && row.$3.label == _assetRegisterLabel
           ? '$label ${normalize(companyAssetKeywords)}'
           : label;
       return words.every(keywords.contains);

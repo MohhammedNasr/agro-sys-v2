@@ -278,10 +278,11 @@ extension _CatalogTools on _CatalogRegisterState {
   }
 
   Future<void> recordTools(Data row) async {
+    final request = requestFor(row);
     final files = (row['files'] as List? ?? []);
     final p = row['payload'] as Data;
     int historyPage = 0;
-    Future<Data?> requestHistory() => widget.request('history', {
+    Future<Data?> requestHistory() => request('history', {
       'id': row['id'],
       'offset': historyPage * registerPageSize,
     });
@@ -316,7 +317,7 @@ extension _CatalogTools on _CatalogRegisterState {
                   warning = 'الحد الأقصى للملف 2 MB';
                   return;
                 }
-                final result = await widget.request('attach', {
+                final result = await request('attach', {
                   ...input,
                   'version': row['version'],
                   'data': base64Encode(pick.files.single.bytes!),
@@ -324,7 +325,7 @@ extension _CatalogTools on _CatalogRegisterState {
                 if (result?['saved'] != true) throw StateError('upload');
                 if (d.mounted) Navigator.pop(d, true);
               } else {
-                final result = await widget.request('document', input);
+                final result = await request('document', input);
                 final bytes = base64Decode(
                   (result!['data'] as String).replaceAll(RegExp(r'\s'), ''),
                 );
