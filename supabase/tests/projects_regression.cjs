@@ -5,6 +5,9 @@ const {prepare, connections} = require('./projects_concurrency.cjs')
 async function run() {
   const {db, names, read} = await prepare(false,false,true)
   const fixture = read('tests/project_fixture.sql')
+  // pg clients don't interpret psql's nested relative includes.
+  const testSql = file => read('tests/'+file)
+    .replace(/^\\ir ([a-z0-9_]+\.sql)$/gm, (_, child) => testSql(child))
   const marker = '  p:=pg_temp.pj('
   assert.ok(fixture.includes(marker))
   await db.query('begin;\n'+fixture.split('create function pg_temp.pj(')[0]+
@@ -80,7 +83,7 @@ async function run() {
   }
   for(const test of ['contract_register','installations','installation_reports','installation_digest','finance',
     'asset_books','asset_integrity','projects','project_draft_links','project_finance','project_controls','project_planning','ppm','phase_1','workspace_pages','site_workforce','caravan_register']){
-    let sql=read('tests/'+test+'.sql').replace('\\ir project_fixture.sql',()=>fixture)
+    let sql=testSql(test+'.sql')
     if(test==='project_controls') sql=read('tests/project_finance.sql').split('set local role authenticated;')[0]
       .replace('\\ir project_fixture.sql',()=>fixture)+sql
     if(test==='installation_digest') sql=sql.replace(/^select .*as can_run_mock .*$/m,'').replace(/^\\(if :can_run_mock|endif)$/gm,'')

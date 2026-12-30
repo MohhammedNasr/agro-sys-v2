@@ -1,5 +1,7 @@
 // UI text from pre-ARB screens. Domain codes and data stay in their original language.
 const englishLabels = <String, String>{
+  "راجع الفترتين والأرصدة المحمّلة قبل ترحيل قيد الإهلاك التاريخي.":
+      "Check FA and GL periods and loaded balances before posting historical depreciation.",
   "يرتبط دفتر أصول مفعّل بعملة دفتر الأستاذ وتقويمه ودقة مبالغه. احتفظ بهذه الإعدادات.":
       "Keep the ledger currency, calendar and decimal places used by the active asset book.",
   "الفترة": "Period",

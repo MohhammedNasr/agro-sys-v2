@@ -323,6 +323,7 @@ mixin FinanceFields<T extends StatefulWidget> on State<T> {
     double width = 270,
     bool numeric = false,
     bool locked = false,
+    bool autofocus = false,
     int max = 160,
   }) {
     return SizedBox(
@@ -330,6 +331,7 @@ mixin FinanceFields<T extends StatefulWidget> on State<T> {
       child: TextFormField(
         key: ValueKey(label),
         initialValue: value,
+        autofocus: autofocus,
         readOnly: locked,
         maxLength: max,
         textDirection: numeric ? TextDirection.ltr : null,

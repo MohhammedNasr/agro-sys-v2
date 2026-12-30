@@ -238,8 +238,8 @@ enum GuideTopic {
       'افتح كشوف البنك والمطابقة البنكية وحدد الحساب والكشف. للمطابقة اليدوية قارن السطر المفتوح بسطر مرحّل لنفس البنك والمبلغ والإشارة.',
     ),
     inventoryItem => bi(
-      'Open Item register → Add item. Enter a unique SKU or select Generate SKU. Add the name and category. Use Description for any extra details. Managers and admins can enter the unit purchase price on Basic details and save directly. Record the stock separately using Receive or Opening balance.',
-      'افتح «سجل الأصناف» واضغط «إضافة صنف». اكتب الاسم واختر التصنيف. اكتب كود خاص بالصنف أو اضغط «إنشاء كود». لو عندك تفاصيل إضافية اكتبها في «وصف». سعر شراء الوحدة موجود في البيانات الأساسية لمدير المخزن ومسؤول الشركة. أكمل بيانات الشراء من «السعر والفاتورة» ثم احفظ. لإضافة الكمية للمخزن سجّل «استلام» أو «رصيد أول المدة».',
+      'Open Item register → Add item. Enter a unique SKU or select Generate SKU. Add the name and category. Use Description for any extra details. Managers and admins can enter the unit purchase price on Basic details and save directly. For stock use Receive or Opening balance. For a new asset, select the active item on an Asset requisition in Procurement.',
+      'افتح «سجل الأصناف» واضغط «إضافة صنف». اكتب الاسم واختر التصنيف. اكتب كود خاص بالصنف أو اضغط «إنشاء كود». لو عندك تفاصيل إضافية اكتبها في «وصف». سعر شراء الوحدة موجود في البيانات الأساسية لمدير المخزن ومسؤول الشركة. أكمل بيانات الشراء من «السعر والفاتورة» ثم احفظ. لإضافة الكمية للمخزن سجّل «استلام» أو «رصيد أول المدة». لشراء أصل جديد اختر الصنف المفعّل في طلب شراء من نوع «أصل».',
     ),
     inventoryChoices => bi(
       'Search Category or Issue unit. Select a match, or type a new value and select Add to list to reuse it. Pick the type to see its specifications.',

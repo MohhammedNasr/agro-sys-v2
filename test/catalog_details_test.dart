@@ -26,6 +26,7 @@ void main() {
         await t.pumpWidget(
           app(
             CatalogEntryPage(
+              location: Uri.parse('/assets'),
               userId: 'test-manager',
               signOut: () {},
               info: const {
@@ -37,6 +38,7 @@ void main() {
                 'warehouse': 'المخزن',
               },
               request: (a, p) async {
+                if (a == 'register') return {'rows': [], 'more': false};
                 if (a == 'choices') return {'rows': options.toList()};
                 if (a == 'option') {
                   options.add(p);
@@ -69,6 +71,7 @@ void main() {
               w is TextField &&
               (w.decoration?.labelText ?? '').startsWith(name),
         );
+        await t.pumpAndSettle();
         await tap(find.text('إضافة أصل'));
         if (width == 360) {
           t.view.viewInsets = const FakeViewPadding(bottom: 380);

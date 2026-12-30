@@ -158,6 +158,7 @@ extension _Repairs on _OperationsState {
       ),
   ]);
   void _setJob(Data r) {
+    clearPurchaseItem();
     fields.addAll({
       'repairId': r['id'],
       'type': 'service',

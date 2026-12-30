@@ -1,5 +1,6 @@
 -- Run in the disposable cluster from local.sh, after bootstrap.
 begin;
+\ir asset_purchase_fixture.sql
 select set_config('agronova.test_company', (select id::text from public.companies where code='MAIN'), true);
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
@@ -675,7 +676,9 @@ begin
   perform public.finance_operations(c,'op_tasks');
   perform public.finance_operations(c,'op_book_activate',jsonb_build_object('body',
     bk||jsonb_build_object('ledger',s->'ledger','startDate','2028-03-01')));
-  x:=public.finance_operations(c,'op_pr',pr);
+  perform public.finance_operations(c,'op_category',jsonb_build_object('body',bk||'{"book":"CORP","code":"Pump"}'::jsonb));
+  perform public.finance_operations(c,'op_category',jsonb_build_object('body',bk||'{"book":"CORP","code":"Motor"}'::jsonb));
+  x:=public.finance_operations(c,'op_pr',pg_temp.purchase_item(c,pr));
   y:=public.finance_operations(c,'op_order',x||po);
   z:=public.finance_operations(c,'op_receive',y||rec)||'{"body":{}}'::jsonb;
   begin
@@ -690,6 +693,7 @@ begin
   exception when raise_exception then assert sqlerrm='stale'; end;
   t:=public.finance_operations(c,'op_list')->0;
   assert t#>>'{body,po}'='PO1' and t#>>'{body,cost}'='3600';
+  assert t#>>'{body,life}' is null;
   t:=t||jsonb_build_object('body',(t->'body')||'{"number":"A1","category":"Pump","location":"Field"}'::jsonb);
   x:=public.finance_operations(c,'op_prepare',t)||'{"body":{}}'::jsonb;
   y:=public.finance_operations(c,'op_post',x)||'{"body":{}}'::jsonb;

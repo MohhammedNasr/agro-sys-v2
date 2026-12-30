@@ -1,4 +1,5 @@
 begin;
+\ir asset_purchase_fixture.sql
 \ir project_fixture.sql
 set local search_path=pg_catalog,agronova_private,public,pg_temp;
 create function pg_temp.pp(b jsonb,a text default 'apply',token text default gen_random_uuid()::text)
@@ -220,18 +221,21 @@ begin
  perform public.finance_periods(c,'period_open','{"module":"FA","month":"2026-01","first":true}');
  book:=book||jsonb_build_object('ledger',public.finance_workspace(c,'load')#>'{setup,ledger}');
  perform public.finance_operations(c,'op_book_activate',jsonb_build_object('body',book));
+ perform public.finance_operations(c,'op_category',jsonb_build_object('body',book||'{"book":"TEST","code":"System"}'::jsonb));
  a:=pg_temp.pp(pg_temp.inv('CIP-INV','5000000','100002')||jsonb_build_object('capital',true,'splits',
   jsonb_build_array(jsonb_build_object('task',current_setting('demo.node'),'amount','5000000'))));
  b:=jsonb_build_object('original',a->'id')||'{"kind":"capitalize","ref":"CA-1","remaining":"5000000","book":"TEST",
   "assets":[{"number":"FA1","description":"Pump","cost":"1800000","category":"System","units":"1","location":"Field"},
-  {"number":"FA2","description":"Pivot","cost":"1200000","category":"System","units":"1","location":"Field"}]}'::jsonb;
+  {"number":"FA2","description":"Pivot","cost":"1200000","category":"System","life":"120","units":"1","location":"Field"}]}'::jsonb;
  x:=pg_temp.pp(b); assert x#>>'{result,remaining}'='2000000',x;
+ assert (select value#>>'{body,life}' from jsonb_array_elements(public.finance_operations(c,'op_list'))
+   where value->>'kind'='asset' and value#>>'{body,number}'='FA2')='120';
  perform pg_temp.bad(b||'{"ref":"CA-2"}','stale');
  assert (select sum(cip) from ppm_funds)=2000000;
  assert not exists(select from ppm_reconcile where difference<>0);
  begin
-   x:=public.finance_operations(c,'op_pr','{"body":{"unit":"BU1","code":"PR-FA","description":"Pump","type":"asset",
-     "book":"TEST","units":"1","price":"5000000"}}');
+   x:=public.finance_operations(c,'op_pr',pg_temp.purchase_item(c,'{"body":{"unit":"BU1","code":"PR-FA","description":"Pump","type":"asset",
+     "book":"TEST","units":"1","price":"5000000"}}'));
    x:=public.finance_operations(c,'op_order',x||'{"body":{"code":"PO-FA","supplier":"Test","offset":["01","01","210102","010","0001","00","00"]}}');
    perform public.finance_operations(c,'op_receive',x||'{"body":{"units":"1","code":"REC-FA","day":"2026-01-11","invoice":"CIP-INV"}}');
    raise exception 'Unexpected duplicate receipt';

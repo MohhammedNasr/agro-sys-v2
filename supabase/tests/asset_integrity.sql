@@ -1,5 +1,6 @@
 -- Run on the disposable database after bootstrap. Exercise the public RPCs.
 begin;
+\ir asset_purchase_fixture.sql
 select set_config('agronova.test_company',(select id::text from public.companies where code='MAIN'),true);
 set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
@@ -96,6 +97,10 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'invalid_pr_supplier' then raise; end if;
   end;
+  perform pg_temp.asset_reject(c,'op_pr',requisition,'op_asset_item');
+  requisition:=pg_temp.purchase_item(c,requisition);
+  perform pg_temp.asset_reject(c,'op_pr',jsonb_set(requisition,'{body,sku}','"OTHER"'),'op_asset_item');
+  assert public.finance_operations(c,'op_asset_items','{"book":"CORP","search":"pUmP"}')#>>'{items,0,code}'='PUMP-1';
   pr:=public.procurement_requisition(c,jsonb_set(requisition,'{body,supplier}','"  مورد مقترح  "'));
   select value into strict b from jsonb_array_elements(public.finance_operations(c,'op_list')) where value->'id'=pr->'id';
   assert b#>>'{body,supplier}'='مورد مقترح' and b#>>'{body,description}'='Pump';
@@ -104,6 +109,7 @@ begin
   select value into strict po from jsonb_array_elements(public.finance_operations(c,'op_list')) where value->'id'=po->'id';
   assert po->>'state'='open' and po#>>'{body,receivedUnits}'='2';
   assert po#>>'{body,supplier}'='Factory';
+  assert po#>'{body,assetItem}'=requisition#>'{body,assetItem}' and po#>>'{body,sku}'='PUMP-1';
   perform pg_temp.asset_reject(c,'op_receive',po||receive,'op_quantity');
   perform pg_temp.asset_reject(c,'op_transfer',rc,'op_receipt');
   perform public.finance_operations(c,'op_final',rc);
@@ -112,6 +118,8 @@ begin
   assert journal#>'{document,lines,0,codes}'=bk->'clearing' and journal#>>'{document,lines,0,dr}'='202';
   assert journal#>'{document,lines,1,codes}'=purchase#>'{body,offset}' and journal#>>'{document,lines,1,cr}'='202';
   addition:=public.finance_operations(c,'op_transfer',rc);
+  assert addition->>'assetNumber'='1';
+  assert public.finance_operations(c,'op_list')#>>'{0,body,sku}'='PUMP-1';
   perform pg_temp.asset_reject(c,'op_transfer',rc,'stale');
   b:=(public.finance_operations(c,'op_list')#>'{0,body}')||
     '{"number":"PUMP1","category":"Pump","location":"Farm A","residual":"2","invoice":"changed"}'::jsonb;
@@ -120,6 +128,8 @@ begin
   end loop;
   perform pg_temp.asset_reject(c,'op_prepare',addition||jsonb_build_object('body',b||'{"residual":"200"}'::jsonb),'op_asset');
   addition:=public.finance_operations(c,'op_prepare',addition||jsonb_build_object('body',b))||'{"body":{}}'::jsonb;
+  assert public.finance_operations(c,'op_list')#>>'{0,body,number}'='1';
+  assert public.finance_operations(c,'op_list')#>>'{0,body,sku}'='PUMP-1';
   assert public.finance_operations(c,'op_list')#>>'{0,body,invoice}'='INV1';
 
   -- Recheck depreciation accounts at draft creation and on both final posting paths.
@@ -176,6 +186,7 @@ begin
   rc:=public.finance_operations(c,'op_receive',po||'{"body":{"code":"RC2","day":"2028-01-31","units":"1"}}'::jsonb)||'{"body":{}}'::jsonb;
   perform public.finance_operations(c,'op_final',rc);
   addition:=public.finance_operations(c,'op_transfer',rc);
+  assert addition->>'assetNumber'='2';
   b:=(public.finance_operations(c,'op_list')#>'{0,body}')||'{"number":"PUMP2","category":"Pump","location":"Farm A"}'::jsonb;
   addition:=public.finance_operations(c,'op_prepare',addition||jsonb_build_object('body',b))||'{"body":{}}'::jsonb;
   asset:=public.finance_operations(c,'op_post',addition)||'{"body":{}}'::jsonb;
@@ -209,4 +220,50 @@ rollback to pending_event;
 select public.finance_operations(current_setting('agronova.test_company')::uuid,'op_event',
   current_setting('agronova.retirement')::jsonb);
 select pg_temp.assert_asset_controls(current_setting('agronova.test_company')::uuid);
+
+-- A category edit changes defaults for later additions, even after the old
+-- defaults have been used for purchases and depreciation.
+do $edit$
+declare
+  c uuid:=current_setting('agronova.test_company')::uuid;
+  original jsonb:=public.finance_operations(c,'op_list');
+  journals jsonb:=public.finance_workspace(c,'list');
+  category jsonb; updated jsonb; request jsonb; saved jsonb; addition jsonb;
+begin
+  select value into strict category from jsonb_array_elements(original) where value->>'kind'='category';
+  request:=jsonb_build_object('id',category->'id','version',category->'version','body',
+    jsonb_set(category->'body','{costAccount,2}','"100002"')||
+    '{"description":"مضخات الري","life":"48","code":"Pump","unknown":"ignore"}'::jsonb);
+  perform pg_temp.asset_reject(c,'op_category',request-'id','stale');
+  perform pg_temp.asset_reject(c,'op_category',request-'version','stale');
+  perform pg_temp.asset_reject(c,'op_category',jsonb_set(request,'{body,code}','"Other"'),'stale');
+  perform pg_temp.asset_reject(c,'op_category',jsonb_set(request,'{body,book}','"Other"'),'op_book');
+  perform pg_temp.asset_reject(c,'op_category',jsonb_set(request,'{body,description}','" "'),'fa_category_description');
+  perform pg_temp.asset_reject(c,'op_category',jsonb_set(request,'{body,life}','"0"'),'op_asset');
+  perform pg_temp.asset_reject(c,'op_category',jsonb_set(request,'{body,reserve,2}','"100002"'),'op_distinct');
+  saved:=public.finance_operations(c,'op_category',request);
+  assert saved->'id'=category->'id' and (saved->>'version')::int=(category->>'version')::int+1;
+  perform pg_temp.asset_reject(c,'op_category',request,'stale');
+  select value into strict updated from jsonb_array_elements(public.finance_operations(c,'op_list'))
+    where value->>'kind'='category';
+  assert updated->'code'=category->'code' and updated->'parent_id'=category->'parent_id';
+  assert updated->'body'=(request->'body')-'code'-'unknown';
+  assert (select jsonb_agg(value order by value->'id') from jsonb_array_elements(public.finance_operations(c,'op_list'))
+            where value->>'kind'<>'category') =
+         (select jsonb_agg(value order by value->'id') from jsonb_array_elements(original)
+            where value->>'kind'<>'category');
+  assert public.finance_workspace(c,'list')=journals;
+  addition:=public.finance_operations(c,'op_add','{"body":{"number":"PUMP3","category":"Pump",
+    "book":"CORP","day":"2028-01-31","units":"1","cost":"1500","location":"Farm A","description":"New pump"}}');
+  select value into strict updated from jsonb_array_elements(public.finance_operations(c,'op_list'))
+    where value->'id'=addition->'id';
+  assert updated#>>'{body,life}'='48' and updated#>>'{body,costAccount,2}'='100002';
+  perform set_config('agronova.test_edit',jsonb_set(request,'{version}',saved->'version')::text,true);
+end $edit$;
+reset role;
+update public.employees set role='manager' where company_id=current_setting('agronova.test_company')::uuid
+  and user_id='00000000-0000-0000-0000-000000000001';
+set local role authenticated;
+select pg_temp.asset_reject(current_setting('agronova.test_company')::uuid,'op_category',
+  current_setting('agronova.test_edit')::jsonb,'access_denied');
 rollback;

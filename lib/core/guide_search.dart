@@ -442,7 +442,6 @@ extension GuideSearch on WorkflowAssistant {
     GuideTopic.stockIssue ||
     GuideTopic.stockReceipt ||
     GuideTopic.tracking ||
-    GuideTopic.stockAsset ||
     GuideTopic.opening ||
     GuideTopic.itemApproval ||
     GuideTopic.custody ||
@@ -454,7 +453,7 @@ extension GuideSearch on WorkflowAssistant {
     GuideTopic.warehouse => bi('Warehouses', 'إدارة المخازن'),
     GuideTopic.assetQuantity ||
     GuideTopic.assetSpecs ||
-    GuideTopic.companyAssets => bi('Asset register', 'سجل الأصول'),
+    GuideTopic.companyAssets => bi('Company assets', 'أصول الشركة'),
     GuideTopic.assetPosting ||
     GuideTopic.assetMove => bi('Company assets', 'أصول الشركة'),
     GuideTopic.workers => bi('Site workforce', 'العاملون بالموقع'),
@@ -472,6 +471,7 @@ extension GuideSearch on WorkflowAssistant {
     GuideTopic.goals ||
     GuideTopic.followups ||
     GuideTopic.transport => bi('Contracts', 'العقود'),
+    GuideTopic.stockAsset ||
     GuideTopic.requisition ||
     GuideTopic.order => bi('Purchase requisitions', 'طلبات الشراء'),
     GuideTopic.receipt => bi('Purchase orders', 'أوامر الشراء'),

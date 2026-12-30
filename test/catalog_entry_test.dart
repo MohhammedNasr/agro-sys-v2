@@ -62,9 +62,9 @@ void main() {
                   'active': true,
                 };
               }
-              expect(data['number'], startsWith('FA-'));
-              expect(data['description'], 'حاسب');
-              expect(data['units'], '1');
+              expect(data['code'], startsWith('SKU-'));
+              expect(data['name'], 'حاسب');
+              expect(data['uom'], 'EA');
               expect(data.keys, isNot(contains('serialOrigin')));
               expect(data.keys, isNot(contains('cost')));
               expect(data.keys, isNot(contains('store')));
@@ -75,7 +75,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('إضافة صنف'), findsOneWidget);
-      expect(find.text('إضافة أصل'), findsOneWidget);
+      expect(find.text('إضافة أصل'), findsNothing);
       expect(find.text('سجل الأصناف'), findsNothing);
       for (final label in [
         'المالية',
@@ -88,27 +88,27 @@ void main() {
       ]) {
         expect(find.text(label), findsNothing);
       }
-      await tester.tap(find.text('إضافة أصل'));
+      await tester.tap(find.text('إضافة صنف'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('generate-number')));
+      await tester.tap(find.byKey(const ValueKey('generate-code')));
       await tester.enterText(
-        find.byKey(const ValueKey('entry-description')),
+        find.byKey(const ValueKey('entry-name')),
         'حاسب',
       );
       await tester.enterText(
-        find.byKey(const ValueKey('entry-location')),
-        'المكتب',
+        find.byKey(const ValueKey('entry-category')),
+        'أجهزة',
       );
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const ValueKey('entry-units')), '١');
+      await tester.enterText(find.byKey(const ValueKey('entry-uom')), 'EA');
       final save = find.text('إرسال للمراجعة');
       await tester.tap(save);
       await tester.tap(save);
       await tester.pump();
-      expect(calls, ['context', 'asset']);
+      expect(calls, ['context', 'item']);
       response.complete({'saved': true});
       await tester.pumpAndSettle();
-      expect(find.text('تم إرسال الأصل للمراجعة'), findsOneWidget);
+      expect(find.text('تم إرسال الصنف للاعتماد'), findsOneWidget);
       expect(find.textContaining('طباعة الباركود'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

@@ -18,6 +18,7 @@ async function main(){
  const shared=read('project_fixture.sql').split('do $fixture$')[0]
  const test=read('ppm.sql')
  const common=test.split('savepoint clean;')[0].replace('\\ir project_fixture.sql',()=>shared)
+   .replace('\\ir asset_purchase_fixture.sql',()=>read('asset_purchase_fixture.sql'))
  assert.ok(common.includes('demo.t2')&&common.includes('pg_temp.pj('))
  await db.query(common)
  await db.query("select set_config('demo.node',$1,true),set_config('demo.project',$2,true),set_config('demo.line',$3,true)",[meta.node,meta.project,meta.line])

@@ -106,10 +106,12 @@ void main() {
         } else {
           await tap(find.text('المخازن وحركات المخزون'));
         }
-        expect(find.text('سجل الأصول (8)'), findsOneWidget);
+        expect(find.text('سجل الأصول (8)'), findsNothing);
+        expect(key('warehouse-assets'), findsNothing);
         expect(find.text('سجل الأصناف (0)'), findsOneWidget);
-        await tap(key('warehouse-assets'));
-        expect(find.text('سجل الأصول'), findsOneWidget);
+        await tap(key('warehouse-items'));
+        expect(find.text('سجل الأصناف'), findsOneWidget);
+        expect(find.text('إضافة أصل'), findsNothing);
         await tap(find.byType(BackButton));
         await tap(find.text('إضافة صنف'));
         final body = key('editor-scroll-base');

@@ -162,7 +162,8 @@ set local request.jwt.claim.sub='00000000-0000-0000-0000-000000000006';
 do $movement$
 declare s jsonb:=public.catalog_entry('inv_load'); v jsonb; r jsonb;
 begin
- v:=jsonb_build_object('store',s#>'{stores,0,id}','item',s#>'{items,2,id}','day','2026-01-05','qty',2);
+ v:=jsonb_build_object('store',s#>'{stores,0,id}','item',
+   (select value->'id' from jsonb_array_elements(s->'items') where value->>'code'='XZ'),'day','2026-01-05','qty',2);
  r:=public.catalog_entry('inv_new',v||jsonb_build_object('key',gen_random_uuid(),'kind','opening','ref','OPEN-1'));
  assert r->>'state'='posted';
  r:=public.catalog_entry('inv_new',v||jsonb_build_object('key',gen_random_uuid(),'kind','count','ref','CT-1'));

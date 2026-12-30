@@ -146,7 +146,6 @@ class _StockDialogState extends State<_StockDialog>
       'loss' => GuideTopic.stockTransfer,
       'receive' => GuideTopic.stockReceipt,
       'opening' || 'import' => GuideTopic.opening,
-      'capitalize' => GuideTopic.stockAsset,
       'count' || 'counted' || 'adjust' => GuideTopic.counts,
       'loan' => GuideTopic.custody,
       'pr' => GuideTopic.requisition,
@@ -290,8 +289,7 @@ class _StockDialogState extends State<_StockDialog>
               'pr' ||
               'project' ||
               'repair' ||
-              'issue' ||
-              'capitalize' => ['stock', 'consumable'].contains(i['kind']),
+              'issue' => ['stock', 'consumable'].contains(i['kind']),
               _ => true,
             },
       )
@@ -1249,14 +1247,6 @@ class _StockDialogState extends State<_StockDialog>
           employee,
           day('due', bi('Due back', 'تاريخ الرد')),
         ],
-        if (a == 'capitalize')
-          pick('book', bi('Corporate book', 'دفتر الأصول'), {
-            for (final r
-                in page.paged
-                    ? _rows(widget.support, 'books')
-                    : page.rows('books'))
-              if (r['unit'] == store['unit']) r['code']: r['code'],
-          }),
         if (['pr', 'receive'].contains(a) &&
             _qty(current['pack']) > 1 &&
             current['tracking'] != 'serial')
@@ -1333,8 +1323,7 @@ class _StockDialogState extends State<_StockDialog>
               'سيتم إرسال الطلب للمراجعة. يتغير الرصيد بعد الاعتماد.',
             ),
           )
-        else if (['project', 'capitalize'].contains(a) ||
-            a == 'return' && row['kind'] == 'project')
+        else if (a == 'project' || a == 'return' && row['kind'] == 'project')
           Text(bi('This records a final journal.', 'سيتم تسجيل قيد نهائي.'))
         else if (owned && financial(a) && x['existingGL'] != true)
           page.manager

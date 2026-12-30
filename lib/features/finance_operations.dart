@@ -17,6 +17,15 @@ String opLabel(String name) => switch (name) {
   'add' => bi('Add asset', 'إضافة أصل يدوياً'),
   'prepare' => bi('Edit source line', 'تعديل سطر المصدر'),
   'upload' => bi('Add assets in Excel', 'إضافة أصول بملف Excel'),
+  'migration' => bi('Asset migration', 'ترحيل الأصول السابقة'),
+  'migration_upload' => bi(
+    'Asset migration in Excel',
+    'ترحيل الأصول السابقة بملف Excel',
+  ),
+  'historical_depreciation' => bi(
+    'Historical depreciation',
+    'الإهلاك التاريخي',
+  ),
   'inquiry' => bi('Asset inquiry', 'استعلام الأصول'),
   'source' => bi('Prepare source lines', 'إعداد سطور المصدر'),
   'book' => bi('Corporate books', 'الدفاتر المؤسسية'),
@@ -104,11 +113,15 @@ class _OperationsState extends State<_Operations>
   final filters = <String, String>{};
   int? statementId;
   final scroll = ScrollController();
+  final categoryEditButton = FocusNode();
+  int? lastCategoryId;
+  bool get editingCategory => form == 'category' && selected != null;
   final bookDate = TextEditingController();
   bool bookEdited = false;
   bool busy = false;
   int limit = 40;
   int supplierRevision = 0;
+  int lifeRevision = 0;
   bool showPurchaseFilters = false;
   int? purchaseDetail;
   RepairBook? repairs;
@@ -120,6 +133,9 @@ class _OperationsState extends State<_Operations>
   Map<String, String> repairFilters = {};
   bool returnToRepairs = false;
   List<Data> all = [], ledger = [], upload = [];
+  Data? migrationReview;
+  List<Data>? migrationHistory;
+  int historyOffset = 0, migrationIndex = 0;
   CashOverview? cashOverview;
   Data? selected;
   Data fields = {};
@@ -153,6 +169,7 @@ class _OperationsState extends State<_Operations>
 
   @override
   void dispose() {
+    categoryEditButton.dispose();
     bookDate.dispose();
     scroll.dispose();
     super.dispose();
@@ -195,18 +212,22 @@ class _OperationsState extends State<_Operations>
   }
 
   void go(String next) {
+    final returningToCategory = next == 'category' && editingCategory;
+    lastCategoryId = returningToCategory ? selected!['id'] : null;
     setState(() {
       form = '';
       error = '';
       message = '';
-      query = '';
+      if (!returningToCategory) query = '';
       queue = '';
-      limit = 40;
+      if (!returningToCategory) limit = 40;
       showPurchaseFilters = false;
       purchaseDetail = null;
       filters.clear();
       statementId = null;
       upload = [];
+      migrationReview = null;
+      migrationHistory = null;
       fields = {};
       selected = null;
       host.operationView = next;
@@ -215,6 +236,18 @@ class _OperationsState extends State<_Operations>
       host._publishPage(PageLinks.operations[next]);
     }
     top();
+    if (returningToCategory && !busy) _restoreCategoryFocus();
+  }
+
+  void _restoreCategoryFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || categoryEditButton.context == null) return;
+      categoryEditButton.requestFocus();
+      Scrollable.ensureVisible(
+        categoryEditButton.context!,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+    });
   }
 
   Future<void> run(Future<void> Function() fn) async {
@@ -232,6 +265,58 @@ class _OperationsState extends State<_Operations>
       error =
           repairMessage(e) ??
           switch (e.message) {
+            'fa_duplicate' => bi(
+              'Asset number already exists.',
+              'رقم الأصل مسجل بالفعل.',
+            ),
+            'fa_serial_conflict' => bi(
+              'This identifier already belongs to an asset. Find it by serial number and use its current asset number.',
+              'هذا المعرّف مسجل لأصل آخر. ابحث بالرقم المسلسل واستخدم رقم الأصل الحالي.',
+            ),
+            'fa_use_migration' => bi(
+              'An earlier depreciation date is saved. Use Asset migration or clear that date and save the draft first.',
+              'تم حفظ تاريخ إهلاك سابق. استخدم ترحيل الأصول السابقة أو امسح التاريخ واحفظ المسودة أولاً.',
+            ),
+            'fa_warehouse_changed' => bi(
+              'Refresh the warehouse draft. Check the book, original number, units and serial number.',
+              'حدّث مسودة المخزن وراجع الدفتر ورقم الأصل الأصلي وعدد الوحدات والرقم المسلسل.',
+            ),
+            'fa_category' => bi(
+              'Choose a category configured for this book.',
+              'اختر فئة معرّفة في هذا الدفتر.',
+            ),
+            'fa_life' => _lifeError,
+            'fa_category_description' => _categoryDescriptionError,
+            'stale' when editingCategory => bi(
+              'This category has changed. Cancel, refresh the list and reopen the category to review the latest values.',
+              'تغيّرت بيانات الفئة. ألغِ التعديل وحدّث القائمة ثم افتح الفئة مجددًا لمراجعة أحدث البيانات.',
+            ),
+            'op_asset_item' => bi(
+              'Select an active item for this book again. The selected item is unavailable or its code changed.',
+              'اختر صنفًا مفعّلًا لهذا الدفتر مجددًا. الصنف لم يعد متاحًا أو تغيّر كوده.',
+            ),
+            'fa_cutover' => bi(
+              'Use the first day of a month on or after the book start.',
+              'اختر أول يوم من شهر لا يسبق تاريخ بدء الدفتر.',
+            ),
+            'fa_start' => bi(
+              'Depreciation must start on or after the service date and before cutover.',
+              'يجب أن يبدأ الإهلاك من تاريخ بدء الخدمة أو بعده وقبل تاريخ التحويل.',
+            ),
+            'fa_batch_size' => bi(
+              'Split the file into batches of up to 6,000 depreciation months.',
+              'قسّم الملف إلى دفعات بحد أقصى ٦٠٠٠ شهر إهلاك للدفعة.',
+            ),
+            'fa_review_changed' => bi(
+              'The data or eligible months changed. Review the schedule again.',
+              'تغيرت البيانات أو الأشهر المؤهلة. راجع الجدول مرة أخرى.',
+            ),
+            'unknown_action'
+                when migrating || selected?['body']?['origin'] == 'Migration' =>
+              bi(
+                'Asset migration needs the database update. Nothing was saved.',
+                'يلزم تحديث قاعدة البيانات لترحيل الأصول. لم يُحفظ شيء.',
+              ),
             _
                 when e.code == 'PGRST202' &&
                     (view == 'repairs' ||
@@ -327,6 +412,11 @@ class _OperationsState extends State<_Operations>
                       'راجع القيم المطلوبة والتواريخ والحسابات.',
                     ),
           };
+      if (migrating &&
+          e.message.startsWith('fa_') &&
+          int.tryParse('${e.details}') != null) {
+        error = '${bi("Asset", "الأصل")} ${e.details} · $error';
+      }
     } catch (_) {
       error = bi(
         'Could not complete the request. Refresh to check the latest records.',
@@ -370,6 +460,12 @@ class _OperationsState extends State<_Operations>
       if (action == scopeKind) scopeTo(data['code'].toString().trim());
       if (action == 'book_activate') scopeTo(result['code']);
       if (action == 'transfer') scopeTo(row!['body']['book']);
+      if (editingCategory &&
+          query.isNotEmpty &&
+          !data.values.join(' ').toLowerCase().contains(query.toLowerCase())) {
+        // A search for the old description would hide the updated row.
+        query = data['code'];
+      }
       final keepStatement = action == 'match' || action == 'unmatch'
           ? statementId
           : null;
@@ -381,7 +477,16 @@ class _OperationsState extends State<_Operations>
       }
       statementId = keepStatement;
       message = bi('Saved', 'تم الحفظ');
-      if (action == 'book_activate') {
+      if ((action == 'add' || action == 'transfer') &&
+          result is Map &&
+          result['assetNumber'] != null) {
+        message +=
+            ' · ${bi("Asset number", "رقم الأصل")} ${result["assetNumber"]}';
+      }
+      if (action == 'category' && row != null) {
+        message =
+            '${bi('Category updated', 'تم تحديث الفئة')} · ${row['code']}';
+      } else if (action == 'book_activate') {
         message = bi('Book activated', 'تم تفعيل الدفتر');
       } else if (action == 'book_draft') {
         message = bi('Book draft saved', 'تم حفظ مسودة الدفتر');
@@ -390,6 +495,9 @@ class _OperationsState extends State<_Operations>
       if (['receive', 'cash', 'post'].contains(action))
         message += ' · ${opLabel('draft')} #${result['journal_id']}';
       await refresh();
+      if (mounted && action == 'category' && row != null) {
+        _restoreCategoryFocus();
+      }
     });
   }
 
@@ -467,7 +575,7 @@ class _OperationsState extends State<_Operations>
               ),
             ),
             if (scope != '')
-              for (final k in ['add', 'upload'])
+              for (final k in ['add', 'upload', if (admin) 'migration'])
                 task(opLabel(k), () => edit(k)),
             for (final k in ['asset', 'source', 'inquiry', ..._events, 'event'])
               link(k),
@@ -528,7 +636,9 @@ class _OperationsState extends State<_Operations>
 
   void _back() {
     if (busy || host.busy) return;
-    if (form == 'book') {
+    if (migrationReview != null) {
+      editMigrationInputs();
+    } else if (form == 'book') {
       cancelBook();
     } else if (form == 'pr' && returnToRepairs) {
       returnToRepairs = false;
@@ -556,7 +666,9 @@ class _OperationsState extends State<_Operations>
     final heading = _wrap([
       button(bi('Back', 'رجوع'), busy ? null : _back),
       Text(
-        opLabel(form == '' ? view : form),
+        editingCategory
+            ? bi('Edit asset category', 'تعديل فئة الأصول')
+            : opLabel(form == '' ? view : form),
         style: const TextStyle(
           fontWeight: FontWeight.bold,
           fontSize: 21,
@@ -733,7 +845,10 @@ class _OperationsState extends State<_Operations>
   Widget tiles() {
     final pending = assets.where((r) => _queues.contains(r['state']));
     final active = assets.where(
-      (r) => r['state'] == 'posted' && r['journal_status'] == 'final',
+      (r) =>
+          r['state'] == 'posted' &&
+          (r['journal_status'] == 'final' ||
+              r['body']['origin'] == 'Migration'),
     );
     return LayoutBuilder(
       builder: (context, c) {
@@ -913,9 +1028,30 @@ class _OperationsState extends State<_Operations>
           );
     }).toList();
     if (purchase) return purchaseRegister(results);
+    if (assetList || view == 'inquiry') {
+      // Keep unnumbered and legacy identifiers after the numeric sequence.
+      results.sort((a, b) {
+        final left = '${a["body"]["number"] ?? ""}';
+        final right = '${b["body"]["number"] ?? ""}';
+        final x = BigInt.tryParse(left, radix: 10);
+        final y = BigInt.tryParse(right, radix: 10);
+        if (x == null && y == null) return left.compareTo(right);
+        if (x == null) return 1;
+        if (y == null) return -1;
+        return x.compareTo(y);
+      });
+    }
     return [
       if (fa && !['book', 'category'].contains(view)) tiles(),
       if (view == 'book') bookLedger(),
+      if (view == 'book' && scope.isNotEmpty)
+        _wrap([
+          RecordValue(
+            label: bi('Selected book', 'الدفتر المحدد'),
+            value: scope,
+          ),
+          button(opLabel('category'), () => go('category')),
+        ]),
       const SizedBox(height: 12),
       if (view == 'position')
         ...position()
@@ -932,6 +1068,8 @@ class _OperationsState extends State<_Operations>
             button(opLabel('add'), () => edit('add'), primary: true),
           if (assetList || view == 'inquiry')
             button(opLabel('upload'), () => edit('upload')),
+          if (admin && (assetList || view == 'inquiry'))
+            button(opLabel('migration'), () => edit('migration')),
           if (view == 'inquiry')
             button(bi('Pending additions', 'إضافات معلقة'), () => go('asset')),
           if (assetList) link('receipt'),
@@ -1022,9 +1160,10 @@ class _OperationsState extends State<_Operations>
     final headings = switch (view) {
       'category' => [
         reference,
+        if (admin) action,
         description,
         bi('Business unit', 'وحدة الأعمال'),
-        bi('Life (months)', 'العمر بالشهور'),
+        bi('Default life (months)', 'العمر الافتراضي بالأشهر'),
         account,
         bi('Clearing', 'التسوية'),
         bi('Reserve', 'المجمع'),
@@ -1057,10 +1196,11 @@ class _OperationsState extends State<_Operations>
         entry,
       ],
       'asset' || 'source' => [
+        asset,
+        bi('Serial number', 'الرقم المسلسل'),
         description,
         status,
         action,
-        asset,
         cost,
         units,
         bi('In service', 'بدء الخدمة'),
@@ -1074,6 +1214,7 @@ class _OperationsState extends State<_Operations>
       ],
       _ => [
         asset,
+        bi('Serial number', 'الرقم المسلسل'),
         action,
         entry,
         description,
@@ -1084,7 +1225,6 @@ class _OperationsState extends State<_Operations>
         day,
         bi('Location', 'الموقع'),
         bi('Employee', 'الموظف'),
-        bi('Serial', 'المسلسل'),
         bi('Comments', 'تعليقات'),
       ],
     };
@@ -1100,12 +1240,22 @@ class _OperationsState extends State<_Operations>
       switch (view) {
         case 'category':
           return [
-            Text(code),
+            Text(code, textDirection: TextDirection.ltr),
+            if (admin)
+              OutlinedButton(
+                focusNode: lastCategoryId != null && lastCategoryId == r['id']
+                    ? categoryEditButton
+                    : null,
+                onPressed: state == 'active' && !busy
+                    ? () => edit('category', r)
+                    : null,
+                child: Text(bi('Edit', 'تعديل')),
+              ),
             val('description'),
             val('unit'),
             val('life'),
             for (final k in ['costAccount', 'clearing', 'reserve', 'expense'])
-              combo(k),
+              if (b[k] == null) const Text('—') else combo(k),
           ];
         case 'cash':
           return [
@@ -1149,6 +1299,8 @@ class _OperationsState extends State<_Operations>
         case 'asset':
         case 'source':
           return [
+            val('number'),
+            val('serial'),
             _link(
               b['description'] == '' ? opLabel('prepare') : b['description'],
               () => edit('prepare', r),
@@ -1169,9 +1321,20 @@ class _OperationsState extends State<_Operations>
                 ),
                 primary: true,
               )
+            else if (isWarehouseDraft(r))
+              _wrap([
+                button(
+                  bi('Edit draft', 'تعديل المسودة'),
+                  () => edit('prepare', r),
+                ),
+                if (admin && r['state'] != 'hold')
+                  button(
+                    bi('Migrate draft', 'ترحيل المسودة'),
+                    () => edit('migration', r),
+                  ),
+              ])
             else
               button(opLabel('prepare'), () => edit('prepare', r)),
-            val('number'),
             Text(fmt(b['cost'])),
             val('units'),
             val('day'),
@@ -1181,20 +1344,33 @@ class _OperationsState extends State<_Operations>
             val('receipt'),
             val('invoice'),
             val('project'),
-            val('origin'),
+            if (b['origin'] == 'Warehouse')
+              Text(bi('Warehouse draft', 'مسودة من المخزن'))
+            else
+              val('origin'),
           ];
         default:
           return [
             val('number'),
+            val('serial'),
             if (view == 'event')
               Text(opLabel(b['action']))
             else if (r['journal_status'] == 'draft')
               finalButton(r)
+            else if (view == 'depreciation' &&
+                b['months'] == int.tryParse('${b["life"]}'))
+              Text(bi('Fully depreciated', 'مُهلك بالكامل'))
             else if (_events.contains(view) && admin)
               button(opLabel(view), () => edit(view, r))
             else
               _link(bi('Details', 'التفاصيل'), () => edit('details', r)),
-            journal(r),
+            if (r['kind'] == 'asset' && b['origin'] == 'Migration')
+              _link(
+                opLabel('historical_depreciation'),
+                () => edit('details', r),
+              )
+            else
+              journal(r),
             val('description'),
             stateText,
             Text(fmt(b['cost'])),
@@ -1209,7 +1385,6 @@ class _OperationsState extends State<_Operations>
             val('day'),
             val('location'),
             val('employee'),
-            val('serial'),
             val('comments'),
           ];
       }

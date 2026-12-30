@@ -60,7 +60,14 @@ class _WarehouseRepository extends _Repository {
             'kind': 'book',
             'state': 'active',
             'code': 'Main',
-            'body': {'unit': 'BU1', 'life': '60', 'description': 'Corporate'},
+            'body': {'unit': 'BU1', 'description': 'Corporate'},
+          },
+          {
+            'id': 2,
+            'kind': 'category',
+            'state': 'active',
+            'code': 'Equipment',
+            'body': {'book': 'Main', 'unit': 'BU1', 'life': '60'},
           },
         ],
         'choices' => {'rows': []},
@@ -504,9 +511,10 @@ void main() {
         expect(find.text('سجل الأصناف'), findsOneWidget);
         expect(find.text('إضافة أصل'), findsNothing);
         await browse('/inventory');
-        await tap(find.byKey(const ValueKey('warehouse-assets')));
-        expect(router.currentConfiguration.path, '/assets');
-        expect(find.text('سجل الأصول'), findsOneWidget);
+        expect(find.byKey(const ValueKey('warehouse-assets')), findsNothing);
+        await tap(find.byKey(const ValueKey('warehouse-items')));
+        expect(router.currentConfiguration.path, '/items');
+        expect(find.text('سجل الأصناف'), findsOneWidget);
         await tap(find.byType(BackButton));
         expect(router.currentConfiguration.path, '/inventory');
         await browse('/inventory/documents');
@@ -521,9 +529,10 @@ void main() {
         await browse('/');
         if (admin) {
           await tap(find.byKey(const ValueKey('finance-INV')));
-          await tap(find.text('سجل الأصول'));
-          expect(router.currentConfiguration.path, '/assets');
-          expect(find.text('إضافة أصل'), findsOneWidget);
+          expect(find.text('سجل الأصول'), findsNothing);
+          await tap(find.text('سجل الأصناف'));
+          expect(router.currentConfiguration.path, '/items');
+          expect(find.text('إضافة أصل'), findsNothing);
           await browse('/');
           await tap(find.byKey(const ValueKey('finance-الشركة')));
           await tap(find.text('أصول الشركة'));
@@ -534,11 +543,13 @@ void main() {
           await browse('/inventory');
           expect(
             find.byKey(const ValueKey('warehouse-assets')),
-            findsOneWidget,
+            findsNothing,
           );
         } else {
-          await tap(find.text('سجل الأصول'));
-          expect(router.currentConfiguration.path, '/assets');
+          expect(find.text('إضافة أصل'), findsNothing);
+          expect(find.text('سجل الأصول'), findsNothing);
+          await tap(find.text('سجل الأصناف'));
+          expect(router.currentConfiguration.path, '/items');
           await browse('/finance/fixed-assets');
           expect(find.text('استعلام الأصول'), findsNothing);
         }
@@ -1024,9 +1035,11 @@ void main() {
       expect(repo.calls, contains('op_list'));
       expect(find.text('استعلام الأصول'), findsWidgets);
       await tap(find.text('إضافة أصل يدوياً'));
-      expect(find.text('رقم الأصل *'), findsOneWidget);
+      expect(find.text('يُخصّص عند الحفظ'), findsOneWidget);
+      expect(find.text('الرقم المسلسل'), findsOneWidget);
       await tap(find.text('اسأل أجرونوفا'));
-      expect(find.text('أدخل رقم الأصل.'), findsOneWidget);
+      expect(find.text('أدخل الوصف.'), findsOneWidget);
+      expect(find.text('أدخل رقم الأصل.'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

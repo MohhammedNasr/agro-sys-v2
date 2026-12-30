@@ -42,7 +42,7 @@ const _ppFields = {
 };
 const _ppCodes = 'expense offset cash gain loss tax_account revenue';
 const _ppNumbers =
-    'amount quantity price rate overtime percent units hours revision target_revision remaining cost tax retain markup release_days billing_rate fx_version';
+    'amount quantity price rate overtime percent units hours revision target_revision remaining cost tax retain markup release_days billing_rate fx_version life';
 const _ppMoney = 'amount price rate cost remaining billing_rate';
 const _defaults = {
   'revision': '0',
@@ -377,6 +377,11 @@ class _PpmEntryState extends State<_PpmEntry> with FinanceFields<_PpmEntry> {
       _ppCodes.split(' ').contains(n) &&
       !(n == 'revenue' && v('feature') == 'methods');
   String label(String n) => switch (n) {
+    'category' when k == 'capitalize' => bi(
+      'Asset category code',
+      'رمز فئة الأصل',
+    ),
+    'life' => bi('Override life (months)', 'تعديل عمر الأصل بالأشهر'),
     'quantity' when k == 'labor' => bi(
       'Total hours including overtime',
       'إجمالي الساعات شاملاً الإضافي',
@@ -561,6 +566,15 @@ class _PpmEntryState extends State<_PpmEntry> with FinanceFields<_PpmEntry> {
         if (spec.endsWith('?')) continue;
         throw FormatException('${label(key)} · ${bi("Required", "مطلوب")}');
       }
+      if (key == 'life' &&
+          !RegExp(r'^[1-9][0-9]{0,2}$').hasMatch(western(raw))) {
+        throw FormatException(
+          bi(
+            'Enter 1–999 months or leave blank for the category default.',
+            'أدخل من ١ إلى ٩٩٩ شهرًا أو اترك الحقل فارغاً لاستخدام عمر الفئة.',
+          ),
+        );
+      }
       if (_ppMoney.split(' ').contains(key)) {
         result[key] = minor(GroupedAmount.raw(raw), host.scale).toString();
       } else if (account(key)) {
@@ -588,7 +602,15 @@ class _PpmEntryState extends State<_PpmEntry> with FinanceFields<_PpmEntry> {
   }
 
   List<String> get partFields => k == 'capitalize'
-      ? ['number', 'description', 'category', 'location', 'units', 'cost']
+      ? [
+          'number',
+          'description',
+          'category',
+          'life?',
+          'location',
+          'units',
+          'cost',
+        ]
       : ['task', k == 'fund' ? v('price_mode') : 'amount'];
   List<Data> collect() {
     if (widget.batch != null) return widget.batch!;
@@ -1203,6 +1225,13 @@ class _PpmEntryState extends State<_PpmEntry> with FinanceFields<_PpmEntry> {
                                     '${bi("Task dates", "تواريخ المهمة")} · ${_ltr(taskWindow)}',
                                   ),
                                 if (['fund', 'capitalize'].contains(k)) ...[
+                                  if (k == 'capitalize')
+                                    Text(
+                                      bi(
+                                        'Use an asset category code from the selected book. Leave life blank to use the category default.',
+                                        'أدخل رمز فئة أصول من الدفتر المحدد. اترك العمر فارغًا لاستخدام عمر الفئة.',
+                                      ),
+                                    ),
                                   for (int i = 0; i < parts; i++)
                                     _box([
                                       _heading(

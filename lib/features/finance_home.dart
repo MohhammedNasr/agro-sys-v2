@@ -53,18 +53,12 @@ extension _HomeActions on _FinancePageState {
           (label: area.label, icon: area.icon, open: () => _inventory(area)),
         if (widget.admin &&
             widget.warehouseCatalog != null &&
-            widget.onNavigate != null) ...[
+            widget.onNavigate != null)
           (
             label: bi('Item register', 'سجل الأصناف'),
             icon: Icons.table_rows_outlined,
             open: () => _publishPage(PageLinks.items),
           ),
-          (
-            label: bi('Asset register', 'سجل الأصول'),
-            icon: Icons.chair_outlined,
-            open: () => _publishPage(PageLinks.assets),
-          ),
-        ],
       ];
     }
     if (target == 'PO') {

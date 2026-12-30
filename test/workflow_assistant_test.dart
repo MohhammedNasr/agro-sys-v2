@@ -208,6 +208,18 @@ void main() {
                         calls.add(a);
                         if (a == 'load')
                           return {'setup': fixture, 'version': 1};
+                        if (a == 'op_asset_items') {
+                          return {
+                            'items': [
+                              {
+                                'id': 1,
+                                'code': 'P-1',
+                                'name': 'Pump',
+                                'uom': 'EA',
+                              },
+                            ],
+                          };
+                        }
                         if (a == 'op_list')
                           return <Map<String, dynamic>>[
                             {
@@ -242,6 +254,10 @@ void main() {
       await tap(find.text('Procurement'));
       await tap(find.text('Purchase requisitions'));
       await tap(find.text('Create · Purchase requisitions'));
+      await tap(find.byKey(const ValueKey('asset-pr-item')));
+      await tap(find.text('P-1 · Pump · EA'));
+      await t.enterText(find.byKey(const ValueKey('Description *')), '');
+      await t.pumpAndSettle();
       final before = calls.toList();
       await tap(find.byTooltip('Ask AgroNova'));
       expect(find.text('Enter a reference.'), findsOneWidget);

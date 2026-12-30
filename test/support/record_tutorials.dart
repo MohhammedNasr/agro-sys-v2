@@ -103,7 +103,19 @@ class _WarehouseRepository extends _Repository {
             'kind': 'book',
             'state': 'active',
             'code': 'Main',
-            'body': {'unit': 'BU1', 'life': '60', 'description': 'دفتر الشركة'},
+            'body': {'unit': 'BU1', 'description': 'دفتر الشركة'},
+          },
+          {
+            'id': 2,
+            'kind': 'category',
+            'state': 'active',
+            'code': 'IT',
+            'body': {
+              'book': 'Main',
+              'unit': 'BU1',
+              'description': 'أجهزة حاسب',
+              'life': '60',
+            },
           },
         ],
         'inv_load' => {
@@ -794,7 +806,10 @@ Future<void> openInstallations() async {
   await click('تركيب المحور الشرقي', 'اضغط على اسم عقد التركيبات المطلوب');
 }
 
-Future<void> showCatalogDemo({bool manager = false}) async {
+Future<void> showCatalogDemo({
+  bool manager = false,
+  bool assetRegister = false,
+}) async {
   final items = <Map<String, dynamic>>[
     for (final (id, state, color) in [
       if (id == 'manager-pages')
@@ -843,6 +858,7 @@ Future<void> showCatalogDemo({bool manager = false}) async {
   ];
   await show(
     CatalogEntryPage(
+      location: assetRegister ? Uri.parse('/assets') : null,
       info: {
         'manager': manager,
         'details': manager,
@@ -967,9 +983,16 @@ class _TrainingFiles extends FilePicker {
   }
 }
 
-Future<void> _managerDemo() async {
+Future<void> _managerDemo({bool assetRegister = false}) async {
   FilePicker.platform = _TrainingFiles();
-  await showCatalogDemo(manager: true);
+  await showCatalogDemo(manager: true, assetRegister: assetRegister);
+}
+
+// The physical register is a separate authorized page. The inventory
+// landing page only offers items. Keep the same file picker across exports.
+Future<void> _openAssetRegister() async {
+  await showCatalogDemo(manager: true, assetRegister: true);
+  await see('سجل الأصول', 'افتح رابط سجل أصول الشركة لمراجعة العهد المسجّلة');
 }
 
 Future<void> _saveLabels(String caption) async {
@@ -1132,8 +1155,7 @@ void managerLessons() {
         'الوصف بيظهر تحت اسم الصنف والكود',
         look: true,
       );
-      await step(find.byType(BackButton), 'لإدارة أصل، ارجع لإدارة المخزن');
-      await click('سجل الأصول', 'افتح سجل الأصول. نفس الخطوات متاحة للأصناف');
+      await _openAssetRegister();
       await key('delete-2', 'لو سجّلت أصل بالخطأ، اضغط «حذف» في صفه');
       await step(
         x('عدد القطع في السجل'),
@@ -1262,8 +1284,8 @@ void managerLessons() {
     'المخزون',
     'مكتب أثاث أصول قياسات خشب عهدة خصائص نوع تصنيف',
     () async {
-      await _managerDemo();
-      await click('إضافة أصل', 'افتح إضافة أصل لتسجيل الأثاث الموجود');
+      await _managerDemo(assetRegister: true);
+      await click('إضافة أصل', 'من سجل أصول الشركة سجّل بيانات الأثاث الموجود');
       await key('generate-number', 'اضغط «إنشاء كود»');
       await type('اسم الأصل', 'مكتب خشب', 'اكتب اسمًا واضحًا للأصل');
       await type('التصنيف', 'أثاث مكتبي', 'حدد التصنيف الرئيسي');
@@ -1344,8 +1366,8 @@ void managerLessons() {
     'المخزون',
     'أصل جهاز عهدة رقم مسلسل باركود طباعة رول',
     () async {
-      await _managerDemo();
-      await click('إضافة أصل', 'لتسجيل جهاز أو قطعة أثاث، اختر «إضافة أصل»');
+      await _managerDemo(assetRegister: true);
+      await click('إضافة أصل', 'من سجل أصول الشركة سجّل عهدة جهاز موجود');
       await key('generate-number', 'لو الأصل من غير كود، اضغط «إنشاء كود»');
       await type('اسم الأصل', 'شاشة مكتب', 'اكتب اسم الأصل');
       await type('مكان الأصل', 'مكتب المشتريات', 'حدّد مكان الأصل الفعلي');
@@ -1365,7 +1387,7 @@ void managerLessons() {
         look: true,
       );
       await click('حفظ', 'اضغط حفظ مرة واحدة علشان تسجّل الشاشتين');
-      await click('سجل الأصول', 'افتح سجل الأصول للوصول إلى الجهاز');
+      await see('سجل الأصول', 'راجع الجهاز في سجل الأصول بعد الحفظ');
       await key(
         'print-3',
         'كل شاشة ليها صف مستقل. اختار الباركود من صف الشاشة المطلوبة',
@@ -1389,8 +1411,8 @@ void managerLessons() {
     'المخزون',
     'تعديل عدد أصول أصل كمية كراسي أثاث مكتب دولاب باركود واحد مشترك طباعة ملصقات زيادة الكمية qty quantity asset shared barcode',
     () async {
-      await _managerDemo();
-      await click('إضافة أصل', 'لو القطع متطابقة، تقدر تسجّلها كلها مرة واحدة');
+      await _managerDemo(assetRegister: true);
+      await click('إضافة أصل', 'سجّل العهد المتطابقة بالكمية في سجل أصول الشركة');
       await type('اسم الأصل', 'كرسي مكتب', 'اكتب اسم واضح للقطع المتطابقة');
       await key('track-quantity', 'اختار «بالكمية» لسجل واحد وباركود واحد');
       await key(
@@ -1400,7 +1422,7 @@ void managerLessons() {
       await type('مكان الأصل', 'مقر الدقي', 'حدّد مكان الكراسي');
       await type('الكمية', '٣', 'اكتب عدد الكراسي الموجودة في المكان ده');
       await click('حفظ', 'احفظ الكراسي في سجل واحد');
-      await click('سجل الأصول', 'لو العدد زاد بعد كده، افتح سجل الأصول');
+      await see('سجل الأصول', 'راجع العدد في سجل الأصول بعد الحفظ');
       await key('edit-3', 'اضغط تعديل جنب كرسي المكتب');
       await type(
         'الكمية بعد التعديل',
@@ -1445,8 +1467,7 @@ void managerLessons() {
         'تأكد من الاسم الجديد في الصف نفسه',
         look: true,
       );
-      await step(find.byType(BackButton), 'ارجع لإدارة المخازن لتعديل أصل');
-      await click('سجل الأصول', 'افتح «سجل الأصول»');
+      await _openAssetRegister();
       await step(
         contains('SN-64301'),
         'حدد الجهاز من باركوده الحالي قبل التعديل',
@@ -1540,11 +1561,7 @@ void managerLessons() {
         'اضغط «تصدير الكل CSV» لتنزيل كل الأصناف حتى مع البحث',
       );
       await see('تم تصدير 3 سجل', 'تأكد من العدد، ثم افتح ملف الأصناف في إكسل');
-      await step(
-        find.byType(BackButton),
-        'ارجع للشاشة الرئيسية لتنزيل الأصول في ملف منفصل',
-      );
-      await click('سجل الأصول', 'افتح «سجل الأصول»');
+      await _openAssetRegister();
       await key('catalog-export', 'اضغط «تصدير الكل CSV» لحفظ ملف الأصول');
       await see(
         'تم تصدير 2 سجل',
@@ -1567,8 +1584,8 @@ void catalogLessons() {
     'المخزون',
     'أصل مسلسل باركود توليد ملصق طباعة جهاز',
     () async {
-      await showCatalogDemo();
-      await click('إضافة أصل', 'لجهاز واحد، افتح «إضافة أصل»');
+      await showCatalogDemo(assetRegister: true);
+      await click('إضافة أصل', 'من رابط سجل أصول الشركة سجّل عهدة جهاز موجود');
       await key(
         'generate-number',
         'أنشئ رقم الأصل، ثم راجع الحقول المطلوبة أعلى النموذج',
@@ -1584,7 +1601,7 @@ void catalogLessons() {
         'إن لم تجد المسلسل على الجهاز، أنشئ له رقمًا داخليًا',
       );
       await click('إرسال للمراجعة', 'احفظ الأصل مرة واحدة قبل طباعة الملصق');
-      await click('سجل الأصول', 'افتح سجل الأصول وابحث عن الجهاز');
+      await see('سجل الأصول', 'تأكّد من ظهور الجهاز في سجل الأصول');
       await key('print-1', 'اضغط «الباركود» لمعاينة رقم الجهاز');
       await see(
         'تصدير PDF',
@@ -1641,7 +1658,7 @@ void catalogLessons() {
     'مراجعة حالة طلب تعديل بحث الأصول تصدير CSV إكسل',
     () async {
       await showCatalogDemo();
-      await see('سجل الأصول', 'للأجهزة والأثاث افتح سجل الأصول');
+      await see('تسجيل الأصناف', 'تأكد من اسم المخزن قبل مراجعة الأصناف');
       await click('سجل الأصناف', 'لقطع الغيار والمستهلكات افتح سجل الأصناف');
       await see('تمت الإضافة', 'الأخضر يعني تمت الإضافة، والأصفر قيد المراجعة');
       await type('بحث بالاسم', 'أبيض', 'ابحث بالاسم أو اللون أو الرمز');
@@ -1676,22 +1693,28 @@ void main() {
         final calls = <String>[];
         await show(
           CatalogEntryPage(
-            info: const {
+            location: asset ? Uri.parse('/assets') : null,
+            info: {
               'active': true,
+              'registers': asset,
               'warehouse': 'المخزن الرئيسي',
               'name': 'موظف المخزن',
             },
             userId: 'demo-entry',
             signOut: () {},
             request: (action, data) async {
+              if (action == 'register') return {'rows': [], 'more': false};
               calls.add(action);
               return {'saved': true};
             },
           ),
         );
+        final title = asset ? 'سجل الأصول' : 'تسجيل الأصناف';
         await see(
-          'تسجيل الأصناف والأصول',
-          'بعد تسجيل الدخول، تأكّد من اسم المخزن أعلى الشاشة',
+          title,
+          asset
+              ? 'افتح رابط سجل أصول الشركة لتسجيل العهدة فقط'
+              : 'بعد تسجيل الدخول، تأكّد من اسم المخزن أعلى الشاشة',
         );
         if (asset) {
           await click('إضافة أصل', 'للأجهزة والأثاث اختر «إضافة أصل»');
@@ -1760,9 +1783,9 @@ void main() {
         );
         expect(calls, [asset ? 'asset' : 'item']);
         await see(
-          'تسجيل الأصناف والأصول',
+          title,
           asset
-              ? 'تم إرسال الأصل للمراجعة. يمكنك الآن تسجيل أصل آخر'
+              ? 'تم إرسال بيانات العهدة للمراجعة دون إنشاء قيد محاسبي'
               : 'الصنف في انتظار الاعتماد. لا تسجّله مرة أخرى',
         );
       },
@@ -2217,15 +2240,17 @@ void main() {
       await tab('FA', 'الأصول الثابتة');
       await click('الأصول', 'افتح «الأصول»');
       await click('إضافة أصل يدوياً', 'اختر «إضافة أصل يدوياً»');
-      await type('رقم الأصل', 'FA-101', 'أدخل الرقم المميز للأصل');
+      await see('يُخصّص عند الحفظ', 'يخصّص النظام رقم الأصل عند الحفظ');
+      await type('الرقم المسلسل', 'PC-101', 'اكتب الرقم المسلسل للجهاز إن وجد');
       await type('الوصف', 'حاسب المكتب', 'اكتب وصفًا يمكن البحث عنه');
       await type('التكلفة', '12000', 'أدخل تكلفة الأصل من المستند');
       await type('الوحدات', '1', 'أدخل عدد الوحدات المسجّلة');
       await type('بدء الخدمة', '2026-11-01', 'حدّد تاريخ بدء الاستخدام الفعلي');
-      await type('الفئة', 'أجهزة حاسب', 'صنّف الأصل حسب دليل الشركة');
+      await click('الفئة *', 'افتح قائمة الفئات للدفتر المختار');
+      await click('IT · أجهزة حاسب', 'اختر فئة الجهاز لتحميل عمره الافتراضي');
       await type('الموقع *', 'مكتب الموقع', 'حدّد مكان الأصل');
       await step(
-        field('العمر بالشهور'),
+        field('العمر بالأشهر'),
         'راجع حساب الإهلاك والعمر المعتمد قبل الحفظ',
         look: true,
       );
@@ -2632,12 +2657,19 @@ void main() {
         value: 'ازاي اضيف صنف وباركود',
         send: true,
       );
-      await click(
-        'كيف أعمل باركود؟',
+      // Longer answers can put a suggestion underneath the fixed composer.
+      final barcode = x('كيف أعمل باركود؟');
+      await Scrollable.ensureVisible(barcode.evaluate().single, alignment: .5);
+      await settle();
+      await step(
+        barcode,
         'جرّب أيضًا الأسئلة المقترحة أسفل المحادثة',
       );
       await step(
-        contains('الباركود اختياري').last,
+        find.byWidgetPredicate(
+          (w) =>
+              w is SelectableText && (w.data ?? '').contains('الباركود اختياري'),
+        ),
         'اتّبع الإجابة وأكمل عملك في نفس النموذج',
         look: true,
       );

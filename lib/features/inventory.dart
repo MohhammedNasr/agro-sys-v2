@@ -45,7 +45,7 @@ String _stockLabel(String key) => switch (key) {
   'issue' => bi('Issue to expense', 'صرف لمصروف'),
   'project' => bi('Issue to project', 'صرف لمشروع'),
   'repair' => bi('Issue to repair', 'صرف لإصلاح'),
-  'capitalize' => bi('Send to Fixed Assets', 'تحويل للأصول الثابتة'),
+  'capitalize' => bi('Historical asset transfer', 'تحويل أصل سابق'),
   'return' => bi('Return to stock', 'رد للمخزن'),
   'supplier_return' => bi('Return to supplier', 'رد للمورد'),
   'move' => bi('Move between bins', 'نقل بين مواقع التخزين'),
@@ -152,6 +152,10 @@ String _stockError(Object e) {
     'op_book' => bi(
       'Check the asset book and business unit.',
       'راجع دفتر الأصول ووحدة الأعمال.',
+    ),
+    'inv_asset_purchase' => bi(
+      'Request new assets through Procurement using an active item.',
+      'اطلب الأصول الجديدة من المشتريات باستخدام صنف مفعّل.',
     ),
     'segment_in_use' => bi(
       'This segment is used in inventory.',
@@ -586,13 +590,13 @@ class _InventoryState extends State<_Inventory>
     );
   }
 
-  Future<void> register(bool asset) async {
+  Future<void> openItems() async {
     if (busy || !catalogEnabled) return;
     if (host.widget.onNavigate != null) {
-      host._publishPage(asset ? PageLinks.assets : PageLinks.items);
+      host._publishPage(PageLinks.items);
       return;
     }
-    await catalog.showRegister(context, asset);
+    await catalog.showRegister(context, false);
     if (mounted) await refresh();
   }
 
@@ -627,7 +631,6 @@ class _InventoryState extends State<_Inventory>
       'release',
       'count',
       'adjust',
-      'capitalize',
       'return',
       'delivery',
       'loss',
@@ -821,7 +824,6 @@ class _InventoryState extends State<_Inventory>
               'loan',
               'project',
               'repair',
-              if (admin) 'capitalize',
             ])
               WorkspaceOption(
                 label: _stockLabel(k),
@@ -1223,6 +1225,7 @@ class _InventoryState extends State<_Inventory>
     final aboveLimit =
         !admin && supervisor && limit != null && _qty(d['qty']) > _qty(limit);
     final reviews =
+        k != 'capitalize' &&
         state == 'review' &&
         (admin || supervisor && ['transfer', 'release'].contains(k));
     final separate =
@@ -1325,6 +1328,13 @@ class _InventoryState extends State<_Inventory>
         for (final m in _rows(d, 'matches'))
           Text(
             '${bi("AP", "فاتورة مورد")} · ${m['invoice']} · ${m['qty']} · ${_stockLabel(m['state'])}',
+          ),
+        if (k == 'capitalize' && state == 'review')
+          Text(
+            bi(
+              'This transfer can only be cancelled. For new purchases, use an asset requisition.',
+              'يمكن إلغاء هذا التحويل فقط. للمشتريات الجديدة استخدم طلب شراء أصل.',
+            ),
           ),
         if (aboveLimit && reviews && canAct)
           Text(
@@ -1522,25 +1532,18 @@ class _InventoryState extends State<_Inventory>
           _wrap([
             act('item', primary: true),
             if (catalogEnabled)
-              for (final asset in [false, true])
-                OutlinedButton.icon(
-                  key: ValueKey(asset ? 'warehouse-assets' : 'warehouse-items'),
-                  onPressed: busy ? null : () => register(asset),
-                  icon: Icon(
-                    asset ? Icons.chair_outlined : Icons.table_rows_outlined,
-                    size: 18,
-                  ),
-                  label: Text(
-                    [
-                      asset
-                          ? bi('Asset register', 'سجل الأصول')
-                          : bi('Item register', 'سجل الأصناف'),
-                      if (data['catalogCounts']?[asset ? 'asset' : 'item']
-                          case final int count)
-                        '($count)',
-                    ].join(' '),
-                  ),
+              OutlinedButton.icon(
+                key: const ValueKey('warehouse-items'),
+                onPressed: busy ? null : openItems,
+                icon: const Icon(Icons.table_rows_outlined, size: 18),
+                label: Text(
+                  [
+                    bi('Item register', 'سجل الأصناف'),
+                    if (data['catalogCounts']?['item'] case final int count)
+                      '($count)',
+                  ].join(' '),
                 ),
+              ),
             if (hasExisting)
               button(
                 bi('Enable existing item', 'تفعيل صنف موجود'),

@@ -19,6 +19,14 @@ extension _Procurement on _OperationsState {
         );
       return null;
     }
+    if (form == 'pr' &&
+        value('type') == 'asset' &&
+        fields['assetItem'] == null) {
+      return bi(
+        'Select an active item for the asset purchase.',
+        'اختر صنفًا مفعّلًا لشراء الأصل.',
+      );
+    }
     if (form == 'pr' && value('description').isEmpty)
       return bi(
         'Describe the requested item or service.',
@@ -125,6 +133,63 @@ extension _Procurement on _OperationsState {
     ),
   ]);
 
+  void clearPurchaseItem() {
+    if (fields['itemName'] != null &&
+        fields['description'] == fields['itemName']) {
+      fields.remove('description');
+    }
+    for (final key in ['assetItem', 'sku', 'itemName', 'itemUnit']) {
+      fields.remove(key);
+    }
+  }
+
+  Future<void> selectPurchaseItem() async {
+    final book = fields['book'];
+    final item = await showWorkspaceDialog<Data>(
+      context: context,
+      useRootNavigator: false,
+      builder: (_) => _InventoryPicker(
+        title: bi('Select purchase item', 'اختيار صنف الشراء'),
+        request: {'book': book},
+        fetch: (query) async =>
+            await host.widget.request('op_asset_items', query) as Data,
+        field: 'items',
+        label: (i) => '${i["code"]} · ${i["name"]} · ${i["uom"]}',
+        emptyLabel: bi(
+          'No matching active item. Check the book or add and activate the item in Inventory.',
+          'لا يوجد صنف مفعّل مطابق. راجع الدفتر أو أضف الصنف وفعّله في المخزون.',
+        ),
+      ),
+    );
+    if (!mounted ||
+        item == null ||
+        form != 'pr' ||
+        fields['book'] != book ||
+        fields['type'] != 'asset')
+      return;
+    updateForm(() {
+      clearPurchaseItem();
+      fields.addAll({
+        'assetItem': item['id'],
+        'sku': item['code'],
+        'itemName': item['name'],
+        'itemUnit': item['uom'],
+      });
+      if ('${fields["description"] ?? ""}'.trim().isEmpty) {
+        fields['description'] = item['name'];
+      }
+    });
+  }
+
+  Widget purchaseItem(Data b) => RecordValue(
+    label: bi('Purchase item', 'صنف الشراء'),
+    value: [
+      b['sku'],
+      b['itemName'],
+      b['itemUnit'],
+    ].whereType<String>().join(' · '),
+  );
+
   List<Widget> purchaseFields(
     Widget code,
     Widget description,
@@ -138,9 +203,83 @@ extension _Procurement on _OperationsState {
       return [
         repairPicker(),
         _panel(
+          bi('Purchase purpose', 'غرض الشراء'),
+          [
+            _wrap([
+              choice(
+                'type',
+                'Line type',
+                'نوع السطر',
+                {
+                  if (availableScopes.isNotEmpty && fields['repairId'] == null)
+                    'asset': bi('Asset', 'أصل'),
+                  'service': opLabel('service'),
+                },
+                change: (v) {
+                  clearPurchaseItem();
+                  resetAccounts();
+                  if (v == 'asset') {
+                    fields['unit'] = find(
+                      'book',
+                      fields['book'],
+                    )?['body']['unit'];
+                  }
+                },
+              ),
+              if (asset) ...[
+                choice(
+                  'book',
+                  'Corporate book',
+                  'الدفتر المؤسسي',
+                  {for (final r in availableScopes) r['code']: r['code']},
+                  change: (v) {
+                    clearPurchaseItem();
+                    fields['unit'] = find('book', v)?['body']['unit'];
+                  },
+                ),
+                RecordValue(
+                  label: bi('Business unit', 'وحدة الأعمال'),
+                  value: fields['unit'] ?? '—',
+                ),
+                OutlinedButton.icon(
+                  key: const ValueKey('asset-pr-item'),
+                  onPressed: busy || (fields['book'] ?? '') == ''
+                      ? null
+                      : selectPurchaseItem,
+                  icon: const Icon(Icons.search),
+                  label: Text(
+                    fields['assetItem'] == null
+                        ? bi('Select item *', 'اختر الصنف *')
+                        : bi('Change item', 'تغيير الصنف'),
+                  ),
+                ),
+                if (fields['assetItem'] != null) purchaseItem(fields),
+              ],
+            ]),
+          ],
+          hint: asset
+              ? bi(
+                  'Use an active inventory item. The receipt goes to Mass Additions after final accounting and transfer. Warehouse quantities stay unchanged.',
+                  'اختر صنفًا مفعّلًا من المخزون. بعد الترحيل النهائي لقيد الاستلام، انقل الاستلام إلى الإضافات المجمعة. لا تتغير كميات المخزن.',
+                )
+              : availableScopes.isEmpty && fields['repairId'] == null
+              ? bi(
+                  'Activate a corporate book in Fixed Assets to request an asset.',
+                  'فعّل دفترًا مؤسسيًا في الأصول الثابتة لطلب شراء أصل.',
+                )
+              : null,
+        ),
+        _panel(
           bi('Request details', 'تفاصيل الطلب'),
           [
-            _wrap([code, description, field('project', 'Project', 'المشروع')]),
+            _wrap([
+              code,
+              KeyedSubtree(
+                key: ValueKey(fields['assetItem']),
+                child: description,
+              ),
+              field('project', 'Project', 'المشروع'),
+            ]),
             const SizedBox(height: 14),
             supplierField(),
           ],
@@ -151,24 +290,6 @@ extension _Procurement on _OperationsState {
         ),
         _panel(bi('Quantity and price', 'الكمية والسعر'), [
           _wrap([
-            choice(
-              'type',
-              'Line type',
-              'نوع السطر',
-              {
-                if (availableScopes.isNotEmpty && fields['repairId'] == null)
-                  'asset': bi('Asset', 'أصل'),
-                'service': opLabel('service'),
-              },
-              change: (v) {
-                resetAccounts();
-                if (v == 'asset')
-                  fields['unit'] = find(
-                    'book',
-                    fields['book'],
-                  )?['body']['unit'];
-              },
-            ),
             qty,
             field('price', 'Unit price *', 'سعر الوحدة *', number: true),
             RecordValue(
@@ -180,44 +301,21 @@ extension _Procurement on _OperationsState {
             ),
           ]),
         ]),
-        _panel(
-          bi('Accounting', 'المحاسبة'),
-          [
+        if (!asset)
+          _panel(bi('Accounting', 'المحاسبة'), [
             _wrap([
-              if (asset) ...[
-                choice(
-                  'book',
-                  'Corporate book',
-                  'الدفتر المؤسسي',
-                  {for (final r in availableScopes) r['code']: r['code']},
-                  change: (v) =>
-                      fields['unit'] = find('book', v)?['body']['unit'],
-                ),
-                RecordValue(
-                  label: bi('Business unit', 'وحدة الأعمال'),
-                  value: fields['unit'] ?? '—',
-                ),
-              ] else ...[
-                if (fields['repairId'] == null)
-                  unit
-                else
-                  RecordValue(label: fieldName('unit'), value: fields['unit']),
-                account(
-                  'expense',
-                  'Service expense *',
-                  'مصروف الخدمة *',
-                  'Expense',
-                ),
-              ],
+              if (fields['repairId'] == null)
+                unit
+              else
+                RecordValue(label: fieldName('unit'), value: fields['unit']),
+              account(
+                'expense',
+                'Service expense *',
+                'مصروف الخدمة *',
+                'Expense',
+              ),
             ]),
-          ],
-          hint: asset
-              ? bi(
-                  'Asset receipts can move to Mass Additions after final posting.',
-                  'يمكن نقل استلامات الأصول إلى الإضافات المجمعة بعد الترحيل النهائي.',
-                )
-              : null,
-        ),
+          ]),
       ];
     }
     final b = selected!['body'];
@@ -276,6 +374,7 @@ extension _Procurement on _OperationsState {
     final Data b = r['body'];
     return _panel(bi('Source details', 'تفاصيل المصدر'), [
       if (b['repair'] != null) _repairBadge(b['repair']),
+      if (b['assetItem'] != null) purchaseItem(b),
       _wrap([
         for (final k in [
           'pr',
@@ -372,7 +471,15 @@ extension _Procurement on _OperationsState {
             () => purchaseDetail = purchaseDetail == r['id'] ? null : r['id'],
           ),
         ),
-        SizedBox(width: 195, child: Text(b['description'] ?? '—')),
+        SizedBox(
+          width: 195,
+          child: Text(
+            [
+              if (b['assetItem'] != null) b['sku'],
+              b['description'] ?? '—',
+            ].join(' · '),
+          ),
+        ),
         SizedBox(width: 158, child: Text(b['supplier'] ?? '—')),
         Text(
           view == 'order'

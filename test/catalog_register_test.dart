@@ -64,45 +64,46 @@ void main() {
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);
       final sent = <Map<String, dynamic>>[];
-      await t.pumpWidget(
-        app(
-          CatalogEntryPage(
-            userId: 'test-register',
-            info: const {
-              'warehouse': 'مخزن',
-              'name': 'موظف',
-              'active': true,
-              'registers': true,
-            },
-            signOut: () {},
-            request: (a, p) async {
-              if (a == 'register') {
-                return {
-                  'more': false,
-                  'rows': [
-                    for (final i in [1, 2])
-                      {
-                        'id': i,
-                        'version': 3,
-                        'status': i == 1 ? 'pending' : 'active',
-                        'payload': {
-                          'code': 'SKU-OLD$i',
-                          'barcode': '00120000$i',
-                          'name': 'صمام',
-                          'category': 'قطع غيار',
-                          'color': 'أزرق',
-                          'uom': 'قطعة',
-                        },
+      Widget register(String path) => app(
+        CatalogEntryPage(
+          location: Uri.parse(path),
+          userId: 'test-register',
+          info: const {
+            'warehouse': 'مخزن',
+            'name': 'موظف',
+            'active': true,
+            'registers': true,
+          },
+          signOut: () {},
+          request: (a, p) async {
+            if (a == 'register') {
+              if (p['kind'] == 'asset') return {'more': false, 'rows': []};
+              return {
+                'more': false,
+                'rows': [
+                  for (final i in [1, 2])
+                    {
+                      'id': i,
+                      'version': 3,
+                      'status': i == 1 ? 'pending' : 'active',
+                      'payload': {
+                        'code': 'SKU-OLD$i',
+                        'barcode': '00120000$i',
+                        'name': 'صمام',
+                        'category': 'قطع غيار',
+                        'color': 'أزرق',
+                        'uom': 'قطعة',
                       },
-                  ],
-                };
-              }
-              sent.add(p);
-              return {'saved': true};
-            },
-          ),
+                    },
+                ],
+              };
+            }
+            sent.add(p);
+            return {'saved': true};
+          },
         ),
       );
+      await t.pumpWidget(register('/assets'));
       await t.pumpAndSettle();
       Finder k(String s) => find.byKey(ValueKey(s));
       Future<void> tap(Finder f) async {
@@ -128,7 +129,8 @@ void main() {
       expect(find.text('اكتملت الحقول المطلوبة'), findsOneWidget);
       await tap(find.text('إرسال للمراجعة'));
       expect(sent.single['serialOrigin'], 'internal');
-      await tap(find.text('سجل الأصناف'));
+      await t.pumpWidget(register('/items'));
+      await t.pumpAndSettle();
       expect(k('delete-1'), findsNothing);
       expect(k('catalog-trash'), findsNothing);
       expect(k('edit-2'), findsNothing);
@@ -164,69 +166,69 @@ void main() {
         addTearDown(t.view.resetDevicePixelRatio);
         final sent = <Map<String, dynamic>>[];
         final actions = <String>[];
-        await t.pumpWidget(
-          app(
-            CatalogEntryPage(
-              userId: 'warehouse-manager',
-              signOut: () {},
-              info: const {
-                'active': true,
-                'registers': true,
-                'manager': true,
-                'name': 'مدير المخزن',
-                'warehouse': 'المخزن الرئيسي',
-              },
-              request: (a, p) async {
-                actions.add(a);
-                if (a == 'inv_load')
-                  return {
-                    'admin': true,
-                    'scale': 2,
-                    'currency': 'EGP',
-                    'employee': 'who',
-                    'months': ['2026-01'],
-                    'stockSetup': <String, dynamic>{
-                      'units': {
-                        'BU01': ['Main', '01'],
+        Widget page({Uri? location}) => app(
+          CatalogEntryPage(
+            location: location,
+            userId: 'warehouse-manager',
+            signOut: () {},
+            info: const {
+              'active': true,
+              'registers': true,
+              'manager': true,
+              'name': 'مدير المخزن',
+              'warehouse': 'المخزن الرئيسي',
+            },
+            request: (a, p) async {
+              actions.add(a);
+              if (a == 'inv_load')
+                return {
+                  'admin': true,
+                  'scale': 2,
+                  'currency': 'EGP',
+                  'employee': 'who',
+                  'months': ['2026-01'],
+                  'stockSetup': <String, dynamic>{
+                    'units': {
+                      'BU01': ['Main', '01'],
+                    },
+                  },
+                  'stores': [
+                    {
+                      'id': 1,
+                      'unit': 'BU01',
+                      'entity': '01',
+                      'code': 'W1',
+                      'name': 'Main',
+                      'role': 'admin',
+                      'state': 'active',
+                      'bins': ['MAIN'],
+                    },
+                  ],
+                };
+              if (a == 'register')
+                return {
+                  'rows': [
+                    {
+                      'id': 18,
+                      'version': 2,
+                      'status': 'active',
+                      'editable': true,
+                      'payload': {
+                        'number': 'D-12',
+                        'description': 'مكتب',
+                        'location': 'المخزن',
+                        'units': '1',
                       },
                     },
-                    'stores': [
-                      {
-                        'id': 1,
-                        'unit': 'BU01',
-                        'entity': '01',
-                        'code': 'W1',
-                        'name': 'Main',
-                        'role': 'admin',
-                        'state': 'active',
-                        'bins': ['MAIN'],
-                      },
-                    ],
-                  };
-                if (a == 'register')
-                  return {
-                    'rows': [
-                      {
-                        'id': 18,
-                        'version': 2,
-                        'status': 'active',
-                        'editable': true,
-                        'payload': {
-                          'number': 'D-12',
-                          'description': 'مكتب',
-                          'location': 'المخزن',
-                          'units': '1',
-                        },
-                      },
-                    ],
-                  };
-                if (a != 'asset') throw StateError('out of scope: $a');
-                sent.add(p);
-                return {'saved': true};
-              },
-            ),
+                  ],
+                };
+              if (a != 'asset') throw StateError('out of scope: $a');
+              sent.add(p);
+              return {'saved': true};
+            },
           ),
         );
+        await t.pumpWidget(page());
         await t.pumpAndSettle();
         Future<void> tap(Finder f) async {
           await t.ensureVisible(f);
@@ -239,7 +241,10 @@ void main() {
         expect(actions, ['inv_load']);
         expect(find.text('الفترات المحاسبية'), findsNothing);
         await tap(find.text('رجوع'));
-        await tap(find.text('سجل الأصول'));
+        expect(find.text('سجل الأصول'), findsNothing);
+        expect(find.text('إضافة أصل'), findsNothing);
+        await t.pumpWidget(page(location: Uri.parse('/assets')));
+        await t.pumpAndSettle();
         expect(find.text('تمت الإضافة'), findsOneWidget);
         expect(find.text('قيد المراجعة'), findsNothing);
         expect(find.text('مطلوب تعديل'), findsNothing);

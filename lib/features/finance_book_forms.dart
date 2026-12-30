@@ -43,7 +43,6 @@ extension _BookForms on _OperationsState {
         'code': draft?['code'] ?? '',
         'description': b['description'] ?? '',
         'unit': b['unit'] ?? (units.length == 1 ? units.keys.first : ''),
-        'life': b['life'] ?? '',
         'minCost': b['minCost'] == null ? '' : fmt(b['minCost']),
         'minUnits': b['minUnits'] ?? '',
         for (final key in _bookAccounts.keys)
@@ -90,13 +89,6 @@ extension _BookForms on _OperationsState {
       return bi('Choose a business unit.', 'اختر وحدة أعمال.');
     }
     if (!_validBookDate(western(bookDate.text))) return _bookDateError;
-    final life = western(fields['life']);
-    if (life.isNotEmpty && !RegExp(r'^[1-9][0-9]{0,2}$').hasMatch(life)) {
-      return bi(
-        'Enter a life of 1 to 999 months.',
-        'أدخل عمراً من ١ إلى ٩٩٩ شهراً.',
-      );
-    }
     try {
       minor(fields['minCost'], scale);
     } on FormatException {
@@ -134,7 +126,6 @@ extension _BookForms on _OperationsState {
   Future<void> saveBook({required bool activate}) {
     final String code = fields['code'].trim();
     final day = western(bookDate.text);
-    final life = western(fields['life']);
     final units = western(fields['minUnits']);
     return submit(
       activate ? 'book_activate' : 'book_draft',
@@ -148,7 +139,6 @@ extension _BookForms on _OperationsState {
         'startDate': day,
         'minCost': minor(fields['minCost'], scale).toString(),
         'minUnits': units.isEmpty ? '0' : units,
-        if (life.isNotEmpty) 'life': life,
         for (final key in _bookAccounts.keys)
           if (fields[key] != null) key: fields[key],
       },
@@ -198,7 +188,6 @@ extension _BookForms on _OperationsState {
 
   List<String> get missingBookFields => [
     if (fields['description'].trim().isEmpty) bi('description', 'الوصف'),
-    if (western(fields['life']).isEmpty) bi('life in months', 'العمر بالشهور'),
     for (final a in _bookAccounts.entries)
       if (fields[a.key] == null) bi(a.value.$1, a.value.$2),
   ];
@@ -318,10 +307,9 @@ extension _BookForms on _OperationsState {
           ),
         ),
         _panel(
-          bi('Depreciation and accounts', 'الإهلاك والحسابات'),
+          bi('Default accounts', 'الحسابات الافتراضية'),
           [
             _wrap([
-              input('life', 'Life in months', 'العمر بالشهور', numeric: true),
               for (final e in _bookAccounts.entries)
                 account(e.key, e.value.$1, e.value.$2, e.value.$3),
               if (_bookAccounts.keys.any(fields.containsKey))
@@ -335,8 +323,8 @@ extension _BookForms on _OperationsState {
             ]),
           ],
           hint: bi(
-            'Monthly straight-line depreciation. Choose three distinct asset accounts and one expense account.',
-            'قسط ثابت شهري. اختر ثلاثة حسابات أصول مختلفة وحساب مصروف.',
+            'Choose three distinct asset accounts and one expense account. After activation, set useful life in Asset categories. You can change it for each asset.',
+            'اختر ثلاثة حسابات أصول مختلفة وحساب مصروف. بعد التفعيل حدّد العمر الإنتاجي في فئات الأصول. يمكنك تعديله لكل أصل على حدة.',
           ),
         ),
         if (!complete)
@@ -380,7 +368,6 @@ extension _BookForms on _OperationsState {
       bi('Description', 'الوصف'),
       bi('Minimum cost', 'أقل تكلفة'),
       bi('Minimum units', 'أقل عدد وحدات'),
-      bi('Life (months)', 'العمر بالشهور'),
       for (final a in _bookAccounts.values) bi(a.$1, a.$2),
     ],
     [
@@ -398,7 +385,6 @@ extension _BookForms on _OperationsState {
           Text(r['body']['description'] ?? '—'),
           Text(fmt(r['body']['minCost'])),
           Text(r['body']['minUnits'] ?? '—'),
-          Text(r['body']['life'] ?? '—'),
           for (final k in _bookAccounts.keys)
             _code(r['body'][k]?.join('-') ?? '—'),
         ],

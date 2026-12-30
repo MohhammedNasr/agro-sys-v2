@@ -12,13 +12,17 @@ const _assetColumns = {
   'location': 'Location',
   'employee': 'Employee',
   'tag': 'Tag',
-  'serial': 'Serial',
+  'serial': 'Serial Number',
   'manufacturer': 'Manufacturer',
   'model': 'Model',
   'project': 'Project',
   'invoice': 'Invoice',
   'supplier': 'Supplier',
   'comments': 'Comments',
+};
+const _migrationColumns = {
+  ..._assetColumns,
+  'depreciationStart': 'Original Depreciation Start Date',
 };
 const _statementColumns = {
   'day': 'Date',
@@ -37,10 +41,23 @@ List<Data> parseOperationsExcel(
   Uint8List bytes, {
   required bool assets,
   required int scale,
+  bool migration = false,
 }) {
-  final cols = assets ? _assetColumns : _statementColumns;
-  final tab = assets ? 'Assets' : 'Statement';
+  final cols = migration
+      ? _migrationColumns
+      : assets
+      ? _assetColumns
+      : _statementColumns;
+  final tab = migration
+      ? 'Asset Migration'
+      : assets
+      ? 'Assets'
+      : 'Statement';
   final sheet = readSheets(bytes, headers: {tab: cols.values.toList()})[tab];
+  // Accept workbooks downloaded before the serial heading was expanded.
+  if (assets && sheet?[1]?[11] == 'Serial') {
+    sheet![1]![11] = _assetColumns['serial']!;
+  }
   if (sheet == null ||
       sheet[1]?.join('|') != cols.values.join('|') ||
       sheet.length < 2 ||
@@ -54,6 +71,7 @@ List<Data> parseOperationsExcel(
   }
   final result = <Data>[];
   final numbers = <String>{};
+  final serials = <String>{};
   for (final row in sheet.entries.where((e) => e.key != 1)) {
     final x = Map<String, String>.fromIterables(cols.keys, row.value);
     try {
@@ -61,16 +79,30 @@ List<Data> parseOperationsExcel(
       if (date == null || dayKey(date) != x['day'])
         throw const FormatException();
       if (assets) {
+        x['life'] = western(x['life']!.trim());
+        if (migration) {
+          if (x['residual']!.trim().isEmpty) {
+            throw const FormatException();
+          }
+          final start = DateTime.tryParse(x['depreciationStart']!);
+          if (start == null ||
+              dayKey(start) != x['depreciationStart'] ||
+              start.isBefore(date)) {
+            throw const FormatException();
+          }
+        }
         if ([
-              'number',
+              if (migration || x['serial']!.isEmpty) 'number',
               'description',
               'category',
               'location',
             ].any((k) => x[k]!.isEmpty) ||
-            !numbers.add(x['number']!.toLowerCase()) ||
+            (x['number']!.isNotEmpty &&
+                !numbers.add(x['number']!.toLowerCase())) ||
+            (x['serial']!.isNotEmpty &&
+                !serials.add(x['serial']!.toLowerCase())) ||
             !RegExp(r'^[1-9][0-9]{0,5}$').hasMatch(x['units']!) ||
-            x['life'] != '' &&
-                !RegExp(r'^[1-9][0-9]{0,2}$').hasMatch(x['life']!))
+            x['life'] != '' && !_validLife(x['life']!))
           throw const FormatException();
         for (final k in ['cost', 'residual']) {
           x[k] = _minorUnits(x[k]!, scale);
@@ -95,7 +127,69 @@ List<Data> parseOperationsExcel(
   return result;
 }
 
+String get _lifeError => bi(
+  'Enter a useful life of 1 to 999 whole months.',
+  'أدخل العمر الإنتاجي بعدد صحيح من ١ إلى ٩٩٩ شهرًا.',
+);
+
+String get _categoryDescriptionError => bi(
+  'Enter a category description of up to 160 characters.',
+  'أدخل وصف الفئة بما لا يتجاوز ١٦٠ حرفًا.',
+);
+
+bool _validLife(String value) => RegExp(r'^[1-9][0-9]{0,2}$').hasMatch(value);
+
 extension _OperationForms on _OperationsState {
+  Iterable<Data> get assetCategories =>
+      scoped.where((r) => r['kind'] == 'category' && r['state'] == 'active');
+
+  Data? assetCategory(Object? code) {
+    final key = (code ?? '').toString().trim().toLowerCase();
+    return assetCategories
+        .where((r) => r['code'].toString().toLowerCase() == key)
+        .firstOrNull;
+  }
+
+  String get selectedLife => western((fields['life'] ?? '').toString().trim());
+
+  bool get warehouseDraftEdit =>
+      form == 'prepare' &&
+      selected?['body']?['origin'] == 'Warehouse' &&
+      fields['queue'] != 'ready';
+
+  String? get assetLifeIssue {
+    if (form == 'category') return _validLife(selectedLife) ? null : _lifeError;
+    if (!['add', 'prepare', 'migration'].contains(form)) return null;
+    if (form != 'migration' &&
+        fields['queue'] != 'ready' &&
+        selectedLife.isEmpty)
+      return null;
+    if (assetCategory(fields['category']) == null) {
+      return bi(
+        'Choose a category configured for this book.',
+        'اختر فئة معرّفة في هذا الدفتر.',
+      );
+    }
+    return _validLife(selectedLife) ? null : _lifeError;
+  }
+
+  Data resolveAssetRow(Data row) {
+    final category = assetCategory(row['category']);
+    if (category == null) {
+      throw FormatException(
+        bi(
+          'Asset ${row["number"]} needs a category configured for this book.',
+          'اختر للأصل ${row["number"]} فئة معرّفة في هذا الدفتر.',
+        ),
+      );
+    }
+    final life = (row['life'] ?? '') == ''
+        ? category['body']['life']
+        : row['life'];
+    if (!_validLife('$life')) throw FormatException(_lifeError);
+    return {...row, 'category': category['code'], 'life': life};
+  }
+
   void edit(String k, [Data? row]) {
     if (k == 'book') {
       openBook(row);
@@ -114,13 +208,19 @@ extension _OperationForms on _OperationsState {
       scopeKind: scope,
       'unit': unit,
       'day': today,
-      'life': defaults?['life'] ?? '',
+      if (['category', 'add', 'migration'].contains(k)) 'life': '',
       'units': '1',
       'action': 'deposit',
       'type': scope.isEmpty ? 'service' : 'asset',
       if (k == 'order') 'supplier': b['supplier'] ?? '',
       'residual': '0',
       'queue': 'ready',
+      if (k == 'migration' || k == 'migration_upload') ...{
+        'cutover': defaults?['startDate'] ?? '${today.substring(0, 7)}-01',
+        'day': '',
+        'depreciationStart': '',
+        'drafts': false,
+      },
       if (k == 'branch' || k == 'bank' || k == 'bank_details') ...{
         'institution':
             b['institution'] ??
@@ -131,21 +231,44 @@ extension _OperationForms on _OperationsState {
         'balanceTarget': fmt(b['balanceTarget'] ?? '0'),
         'group': b['group'] ?? '',
       },
-      if (k == 'category' && defaults != null)
+      if (k == 'category' && row != null) ...{
+        'code': row['code'],
+        'description': b['description'] ?? '',
+        'life': b['life'],
+      },
+      if (k == 'category')
         for (final name in ['costAccount', 'clearing', 'reserve', 'expense'])
-          name: defaults[name],
+          name: (row == null ? defaults : b)?[name],
       if (k == 'receive')
         'units': '${int.parse(b["units"]) - int.parse(b["receivedUnits"])}',
-      if (k == 'prepare' || k == 'details' || _events.contains(k)) ...{
+      if (k == 'prepare' ||
+          k == 'details' ||
+          _events.contains(k) ||
+          k == 'migration' && row != null) ...{
         ...b,
-        'queue': row?['state'] == 'hold' ? 'hold' : 'ready',
+        'queue': b['origin'] == 'Warehouse'
+            ? row!['state']
+            : row?['state'] == 'hold'
+            ? 'hold'
+            : 'ready',
         'cost': b['cost'] == '' ? '' : fmt(b['cost']),
-        'residual': fmt(b['residual']),
+        'residual': b['residual'] == '' ? '' : fmt(b['residual']),
       },
       if (_events.contains(k)) ...{'day': today, 'action': k, 'comments': ''},
     };
+    if (k == 'prepare' || k == 'migration' && row != null) {
+      final category = assetCategory(b['category']);
+      fields['category'] =
+          category?['code'] ??
+          (b['origin'] == 'Warehouse' ? b['category'] : '');
+      if (b['origin'] == 'Warehouse') {
+        fields['expense'] ??= category?['body']['expense'];
+      } else if (category == null || (b['life'] ?? '') == '') {
+        fields['life'] = category?['body']['life'] ?? '';
+      }
+    }
     if (k == 'depreciation') {
-      final start = DateTime.parse(b['day']);
+      final start = DateTime.parse(b['depreciationStart'] ?? b['day']);
       final next = DateTime(
         start.year,
         start.month + (b['months'] as int) + 1,
@@ -158,12 +281,45 @@ extension _OperationForms on _OperationsState {
       message = '';
       form = k;
       upload = [];
+      migrationReview = null;
+      migrationHistory = null;
+      historyOffset = 0;
+      migrationIndex = 0;
     });
     top();
+    if (k == 'details' && b['origin'] == 'Migration')
+      loadMigrationHistory(row!);
   }
 
   Data payload() {
+    final issue = assetLifeIssue;
+    if (issue != null) throw FormatException(issue);
+    if (form == 'category') {
+      final description = (fields['description'] as String? ?? '').trim();
+      if (description.isEmpty || description.runes.length > 160) {
+        throw FormatException(_categoryDescriptionError);
+      }
+      return {
+        'code': selected?['code'] ?? fields['code'],
+        'book': scope,
+        'description': description,
+        'life': selectedLife,
+        for (final key in ['costAccount', 'clearing', 'reserve', 'expense'])
+          key: fields[key],
+      };
+    }
     final result = Data.from(fields);
+    if ((form == 'prepare' || form == 'migration') &&
+        selected?['body']?['origin'] == 'Warehouse' &&
+        !warehouseDraftEdit &&
+        (result['residual'] ?? '').toString().trim().isEmpty) {
+      throw FormatException(
+        bi(
+          'Confirm the residual value. Enter 0 if none.',
+          'أكّد القيمة التخريدية أو أدخل صفرًا إن لم توجد.',
+        ),
+      );
+    }
     if (purchasing) {
       final issue = purchaseIssue;
       if (issue != null) throw FormatException(issue);
@@ -184,6 +340,12 @@ extension _OperationForms on _OperationsState {
       'balanceTarget',
     ]) {
       if (result[k] == null) continue;
+      if (warehouseDraftEdit &&
+          (k == 'cost' || k == 'residual') &&
+          result[k].toString().trim().isEmpty) {
+        result[k] = '';
+        continue;
+      }
       if (k != 'residual' && result[k].toString().trim().isEmpty)
         throw FormatException(bi('Enter all amounts.', 'أدخل كل المبالغ.'));
       result[k] = _minorUnits(
@@ -195,6 +357,7 @@ extension _OperationForms on _OperationsState {
     for (final k in ['life', 'units', 'last4', 'day', 'endDay']) {
       if (result[k] != null) result[k] = western(result[k].toString());
     }
+    if (result.containsKey('life')) result['life'] = selectedLife;
     return result;
   }
 
@@ -204,6 +367,7 @@ extension _OperationForms on _OperationsState {
     String ar, {
     bool number = false,
     bool lock = false,
+    bool autofocus = false,
     int max = 160,
     double width = 232,
   }) => _text(
@@ -212,6 +376,7 @@ extension _OperationForms on _OperationsState {
     (v) => fields[key] = v,
     numeric: number,
     locked: lock,
+    autofocus: autofocus,
     max: max,
     width: width,
   );
@@ -318,11 +483,17 @@ extension _OperationForms on _OperationsState {
   ]);
   Widget editor() {
     if (form == 'book') return bookEditor();
+    if (migrating && migrationReview != null) return migrationPreview();
     final Data b = selected?['body'] ?? {};
     final po = b['origin'] == 'PO';
+    final warehouse = b['origin'] == 'Warehouse';
     final events = _events.contains(form);
     final manual = form == 'manual_statement';
-    final isFile = form == 'upload' || form == 'statement' || manual;
+    final isFile =
+        form == 'upload' ||
+        form == 'migration_upload' ||
+        form == 'statement' ||
+        manual;
     final unit = _picker(
       bi('Business unit', 'وحدة الأعمال'),
       enabledUnits(cfg),
@@ -332,14 +503,23 @@ extension _OperationForms on _OperationsState {
         resetAccounts();
       }),
     );
-    final code = field('code', 'Reference *', 'المرجع *', max: 50);
+    final code = form == 'category'
+        ? field('code', 'Category code *', 'رمز الفئة *', max: 50)
+        : field('code', 'Reference *', 'المرجع *', max: 50);
     final description = field(
       'description',
       'Description *',
       'الوصف *',
+      autofocus: editingCategory,
       width: 335,
     );
-    final qty = field('units', 'Units *', 'الوحدات *', number: true, lock: po);
+    final qty = field(
+      'units',
+      'Units *',
+      'الوحدات *',
+      number: true,
+      lock: po || warehouse,
+    );
     final cost = field(
       'cost',
       'Cost *',
@@ -347,11 +527,13 @@ extension _OperationForms on _OperationsState {
       number: true,
       lock: po && form != 'adjust',
     );
+    final defaultLife = assetCategory(fields['category'])?['body']['life'];
     final life = field(
       'life',
-      'Life in months *',
-      'العمر بالشهور *',
+      form == 'category' ? 'Default life (months) *' : 'Life in months *',
+      form == 'category' ? 'العمر الافتراضي بالأشهر *' : 'العمر بالأشهر *',
       number: true,
+      lock: form != 'category' && defaultLife == null,
     );
     final expense = account(
       'expense',
@@ -381,7 +563,11 @@ extension _OperationForms on _OperationsState {
       _ => view,
     };
     final String? bookCode = switch (form) {
-      'add' || 'upload' || 'prepare' => scope,
+      'add' ||
+      'upload' ||
+      'prepare' ||
+      'migration' ||
+      'migration_upload' => scope,
       'pr' when fields['type'] == 'asset' => fields['book'],
       'receive' when b['type'] == 'asset' => b['book'],
       _ => null,
@@ -389,9 +575,44 @@ extension _OperationForms on _OperationsState {
     final Data? book = bookCode == null
         ? null
         : find('book', bookCode)?['body'];
+    if (book != null &&
+        [
+          'add',
+          'upload',
+          'prepare',
+          'migration',
+          'migration_upload',
+        ].contains(form) &&
+        assetCategories.isEmpty) {
+      return _panel(opLabel('category'), [
+        Text(
+          bi(
+            'Set up a category with a default useful life for $scope before adding assets.',
+            'أنشئ فئة وحدّد العمر الإنتاجي الافتراضي للدفتر $scope قبل إضافة الأصول.',
+          ),
+        ),
+        _wrap([
+          button(bi('Cancel', 'إلغاء'), () => go(view)),
+          if (admin)
+            button(
+              bi('Create asset category', 'إنشاء فئة أصول'),
+              () => edit('category'),
+              primary: true,
+            )
+          else
+            Text(
+              bi(
+                'Ask an administrator to create the category.',
+                'اطلب من المسؤول إنشاء الفئة.',
+              ),
+            ),
+        ]),
+      ]);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (migrating) migrationOptions(),
         if (book != null && book['startDate'] != null)
           _panel(bi('Book rules', 'قواعد الدفتر'), [
             _wrap([
@@ -419,11 +640,13 @@ extension _OperationForms on _OperationsState {
                 ),
             ]),
           ]),
-        if (selected != null && !purchasing)
+        if (selected != null && !purchasing && !editingCategory)
           _panel(bi('Source details', 'تفاصيل المصدر'), [
+            if (b['assetItem'] != null) purchaseItem(b),
             _wrap([
               for (final k in [
                 'number',
+                'serial',
                 'description',
                 'pr',
                 'po',
@@ -444,6 +667,7 @@ extension _OperationForms on _OperationsState {
             ]),
           ]),
         if (form == 'details') ...[
+          if (b['origin'] == 'Migration') migrationHistoryPanel(b),
           _panel(bi('Asset details', 'تفاصيل الأصل'), [
             _wrap([
               for (final k in [
@@ -452,7 +676,6 @@ extension _OperationForms on _OperationsState {
                 'location',
                 'employee',
                 'tag',
-                'serial',
                 'manufacturer',
                 'model',
                 'project',
@@ -491,8 +714,35 @@ extension _OperationForms on _OperationsState {
             ]),
           ]),
         ] else if (form == 'category') ...[
-          _panel(opLabel(form), [
-            _wrap([code, description, Text(scope), life]),
+          _panel(bi('Category details', 'بيانات الفئة'), [
+            _wrap([
+              RecordValue(
+                label: bi('Corporate book', 'الدفتر المؤسسي'),
+                value: scope,
+                identifier: true,
+              ),
+              if (editingCategory)
+                RecordValue(
+                  label: bi('Category code', 'رمز الفئة'),
+                  value: selected!['code'],
+                  identifier: true,
+                )
+              else
+                code,
+              description,
+              life,
+            ]),
+            Text(
+              editingCategory
+                  ? bi(
+                      'New additions use these defaults. Saving leaves existing assets, depreciation and journals unchanged.',
+                      'تستخدم الإضافات الجديدة هذه الإعدادات. تظل الأصول الحالية والإهلاك والقيود كما هي عند الحفظ.',
+                    )
+                  : bi(
+                      'New assets inherit this useful life. You can override it on an individual asset before posting.',
+                      'يرث كل أصل جديد هذا العمر الإنتاجي. يمكنك تعديله لأصل واحد قبل الترحيل.',
+                    ),
+            ),
           ]),
           _panel(
             bi('Default accounts', 'الحسابات الافتراضية'),
@@ -526,81 +776,169 @@ extension _OperationForms on _OperationsState {
           ),
         ] else if (purchasing)
           ...purchaseFields(code, description, qty, unit, when)
-        else if (form == 'add' || form == 'prepare') ...[
+        else if (form == 'add' || form == 'prepare' || form == 'migration') ...[
           _panel(bi('Addition', 'الإضافة'), [
+            if (warehouse)
+              Text(
+                migrating
+                    ? bi(
+                        'This will complete the existing warehouse draft with historical depreciation. Verify the total cost, original dates and useful life in months.',
+                        'سيتم استكمال مسودة المخزن نفسها بالإهلاك التاريخي. راجع إجمالي التكلفة والتواريخ الأصلية والعمر بالأشهر.',
+                      )
+                    : bi(
+                        'Save an incomplete draft while collecting details. Use Ready to post only for a current addition. For earlier depreciation, save the draft and choose Asset migration on this row.',
+                        'يمكن حفظ مسودة غير مكتملة. استخدم جاهز للترحيل للإضافات الحالية فقط. للإهلاك السابق احفظ المسودة واختر ترحيل الأصول السابقة لهذا السطر.',
+                      ),
+              ),
+            if (warehouse && selected?['state'] == 'hold')
+              Text(
+                bi(
+                  'On hold. Confirm the classification before releasing this draft.',
+                  'مسودة معلقة. راجع تصنيف الأصل قبل رفع التعليق.',
+                ),
+                style: const TextStyle(color: _financeError),
+              ),
             _wrap([
               if (book?['startDate'] == null) Text(scope),
-              choice('queue', 'Queue', 'قائمة الانتظار', {
-                for (final k in _queues) k: opLabel(k),
-              }),
-              field('number', 'Asset number *', 'رقم الأصل *', max: 60),
+              if (!migrating)
+                choice('queue', 'Queue', 'قائمة الانتظار', {
+                  for (final k in _queues) k: opLabel(k),
+                }),
+              if (form == 'add' ||
+                  form == 'prepare' && (b['number'] ?? '') == '')
+                RecordValue(
+                  label: bi('Asset number', 'رقم الأصل'),
+                  value: bi('Assigned on save', 'يُخصّص عند الحفظ'),
+                )
+              else
+                field(
+                  'number',
+                  'Asset number *',
+                  'رقم الأصل *',
+                  max: 60,
+                  lock: warehouse || form == 'prepare',
+                ),
+              field(
+                'serial',
+                'Serial number',
+                'الرقم المسلسل',
+                lock: warehouse,
+              ),
               description,
               cost,
               qty,
               dateField('In service · YYYY-MM-DD', 'بدء الخدمة · YYYY-MM-DD'),
-              if (scoped.any((r) => r['kind'] == 'category'))
+              if (migrating)
+                migrationDate(
+                  'depreciationStart',
+                  fieldName('depreciationStart'),
+                ),
+              if (warehouse && warehouseDraftEdit)
+                migrationDate(
+                  'depreciationStart',
+                  bi(
+                    'Historical start (optional)',
+                    'بدء الإهلاك السابق (اختياري)',
+                  ),
+                ),
+            ]),
+          ]),
+          _panel(
+            bi('Financial details', 'البيانات المالية'),
+            [
+              _wrap([
                 choice(
                   'category',
                   'Category *',
                   'الفئة *',
                   {
-                    for (final r in scoped.where(
-                      (r) => r['kind'] == 'category',
-                    ))
-                      r['code']: r['code'],
-                    if ((fields['category'] ?? '') != '')
-                      fields['category']: fields['category'],
+                    if (warehouse &&
+                        assetCategory(b['category']) == null &&
+                        (b['category'] ?? '') != '')
+                      b['category']:
+                          '${b["category"]} · ${bi('Unmapped', 'غير مرتبطة')}',
+                    for (final r in assetCategories)
+                      r['code']: (r['body']['description'] ?? '') == ''
+                          ? r['code']
+                          : '${r["code"]} · ${r["body"]["description"]}',
                   },
                   change: (v) {
-                    final defaults = find('category', v)?['body'];
+                    final defaults = assetCategory(v)?['body'];
                     fields['expense'] = defaults?['expense'];
                     fields['life'] = defaults?['life'] ?? '';
+                    lifeRevision++;
                   },
-                )
-              else
-                field('category', 'Category *', 'الفئة *', max: 50),
-            ]),
-          ]),
-          _panel(bi('Descriptive details', 'البيانات الوصفية'), [
-            _wrap([
-              field('tag', 'Tag number', 'رقم البطاقة'),
-              field('serial', 'Serial number', 'الرقم المسلسل'),
-              field('manufacturer', 'Manufacturer', 'الشركة المصنعة'),
-              field('model', 'Model', 'الطراز'),
-              field('project', 'Project', 'المشروع', lock: po),
-              field('supplier', 'Supplier', 'المورد', lock: po),
-              field('invoice', 'Invoice number', 'رقم الفاتورة', lock: po),
-            ]),
-          ]),
-          _panel(
-            bi('Assignments', 'التخصيصات'),
-            [
-              _wrap([location, employee, expense]),
-            ],
-            hint: bi(
-              'The book expense account applies unless overridden.',
-              'يستخدم حساب مصروف الدفتر افتراضياً.',
-            ),
-          ),
-          _panel(
-            bi('Financial details', 'البيانات المالية'),
-            [
-              _wrap([
-                KeyedSubtree(key: ValueKey(fields['category']), child: life),
+                ),
+                KeyedSubtree(
+                  key: ValueKey((fields['category'], lifeRevision)),
+                  child: life,
+                ),
+                if (defaultLife != null)
+                  RecordValue(
+                    label: bi(
+                      'Category default (months)',
+                      'عمر الفئة الافتراضي بالأشهر',
+                    ),
+                    value: '$defaultLife',
+                    identifier: true,
+                  ),
+                if (defaultLife != null && selectedLife != defaultLife)
+                  button(
+                    bi('Use category life', 'استعادة عمر الفئة'),
+                    () => updateForm(() {
+                      fields['life'] = defaultLife;
+                      lifeRevision++;
+                    }),
+                  ),
                 field(
                   'residual',
                   'Residual value',
                   'القيمة التخريدية',
                   number: true,
                 ),
-                field('comments', 'Comments', 'تعليقات'),
               ]),
+              Text(
+                defaultLife == null
+                    ? bi(
+                        'Choose a category to fill in the useful life.',
+                        'اختر الفئة لتعبئة العمر الإنتاجي.',
+                      )
+                    : bi(
+                        'Changing the life here affects only this asset.',
+                        'تعديل العمر هنا يخص هذا الأصل فقط.',
+                      ),
+              ),
             ],
             hint: bi(
-              'Monthly straight-line depreciation from the service month.',
-              'قسط ثابت شهري من شهر بدء الخدمة.',
+              migrating
+                  ? 'Full-month straight-line from the original depreciation start.'
+                  : 'Monthly straight-line depreciation from the service month.',
+              migrating
+                  ? 'قسط ثابت لشهر كامل من تاريخ بدء الإهلاك الأصلي.'
+                  : 'قسط ثابت شهري من شهر بدء الخدمة.',
             ),
           ),
+          _panel(
+            bi('Assignments', 'التخصيصات'),
+            [
+              _wrap([location, employee, expense]),
+            ],
+            hint: bi(
+              'The category supplies the expense account. You can change it for this asset.',
+              'يأتي حساب المصروف من الفئة ويمكن تغييره لهذا الأصل.',
+            ),
+          ),
+          _panel(bi('Descriptive details', 'البيانات الوصفية'), [
+            _wrap([
+              field('tag', 'Tag number', 'رقم البطاقة'),
+              field('manufacturer', 'Manufacturer', 'الشركة المصنعة'),
+              field('model', 'Model', 'الطراز'),
+              field('project', 'Project', 'المشروع', lock: po),
+              field('supplier', 'Supplier', 'المورد', lock: po),
+              field('invoice', 'Invoice number', 'رقم الفاتورة', lock: po),
+              field('comments', 'Comments', 'تعليقات'),
+            ]),
+          ]),
         ] else if (events)
           _panel(
             opLabel(form),
@@ -756,7 +1094,10 @@ extension _OperationForms on _OperationsState {
                 ),
               ),
             ]),
-          if (manual) manualLines() else ...filePanel(form == 'upload'),
+          if (manual)
+            manualLines()
+          else
+            ...filePanel(form == 'upload' || migrating),
         ] else if (form == 'match')
           _panel(opLabel(form), [
             choice('match', 'Posted journal line', 'سطر قيد مرحّل', {
@@ -769,7 +1110,18 @@ extension _OperationForms on _OperationsState {
                   e['key']: '${e["ref"]} · ${e["day"]} #${e["key"]}',
             }),
           ]),
-        if (form != 'details')
+        if (migrating)
+          ActionFooter(
+            actions: [
+              button(bi('Cancel', 'إلغاء'), () => go(view)),
+              button(
+                bi('Preview depreciation', 'معاينة الإهلاك'),
+                isFile && upload.isEmpty ? null : previewMigration,
+                primary: true,
+              ),
+            ],
+          )
+        else if (form != 'details')
           ActionFooter(
             actions: [
               button(bi('Cancel', 'إلغاء'), () => go(view)),
@@ -778,6 +1130,8 @@ extension _OperationForms on _OperationsState {
                     ? opLabel('final')
                     : isFile && !manual
                     ? bi('Import', 'استيراد')
+                    : warehouseDraftEdit
+                    ? bi('Save draft', 'حفظ المسودة')
                     : bi('Save and close', 'حفظ وإغلاق'),
                 isFile && upload.isEmpty
                     ? null
@@ -802,7 +1156,7 @@ extension _OperationForms on _OperationsState {
   }
 
   String fieldName(String key) => bi(
-    _assetColumns[key] ??
+    _migrationColumns[key] ??
         switch (key) {
           'day' => 'Date',
           'po' => 'PO',
@@ -842,23 +1196,42 @@ extension _OperationForms on _OperationsState {
           'receipt': 'الاستلام',
           'expense': 'مصروف الإهلاك',
           'clearing': 'التسوية',
+          'depreciationStart': 'تاريخ بدء الإهلاك الأصلي',
           'reserve': 'مجمع الإهلاك',
           'costAccount': 'تكلفة الأصل',
         }[key] ??
         key,
   );
   List<Widget> filePanel(bool asset) {
-    final name = asset ? 'Assets' : 'Statement';
-    final cols = asset ? _assetColumns : _statementColumns;
+    final name = migrating
+        ? 'Asset Migration'
+        : asset
+        ? 'Assets'
+        : 'Statement';
+    final cols = migrating
+        ? _migrationColumns
+        : asset
+        ? _assetColumns
+        : _statementColumns;
     final instructions = [
+      if (migrating)
+        bi(
+          'Enter the original service and depreciation dates, total cost and residual value (0 if none). For a draft, match its current asset number, serial number and units. Exclude holds. One cutover per file, up to 6,000 prior monthly charges.',
+          'أدخل تاريخ الخدمة وبدء الإهلاك الأصليين وإجمالي التكلفة والقيمة التخريدية (صفر إن لم توجد). طابق رقم الأصل الحالي والرقم المسلسل وعدد الوحدات مع المسودة واستبعد المسودات المعلقة. تاريخ تحويل واحد لكل ملف وبحد أقصى ٦٠٠٠ قسط شهري سابق.',
+        ),
+      if (asset && !migrating)
+        bi(
+          'For automatic numbering, leave Asset Number blank and enter a unique Serial Number for each row.',
+          'للترقيم التلقائي اترك رقم الأصل فارغاً وأدخل رقماً مسلسلاً فريداً لكل سطر.',
+        ),
       bi(
         'Use text dates YYYY-MM-DD. Paste values only. Currency ${host.currency}.',
         'أدخل التاريخ كنص YYYY-MM-DD والقيم فقط. العملة ${host.currency}.',
       ),
       if (asset)
         bi(
-          'Up to 200 assets. Number, description, category, cost, units, date and location are required. Blank life uses the category or book default.',
-          'حتى ٢٠٠ أصل. الرقم والوصف والفئة والتكلفة والوحدات والتاريخ والموقع مطلوبة. العمر الافتراضي من الفئة أو الدفتر.',
+          'Up to 200 assets. Enter description, category code, cost, units, date and location. Leave Life Months blank for the category default or enter 1–999 months for that asset.',
+          'حتى ٢٠٠ أصل. أدخل الوصف ورمز الفئة والتكلفة والوحدات والتاريخ والموقع. اترك العمر فارغاً لاستخدام عمر الفئة أو أدخل من ١ إلى ٩٩٩ شهرًا لهذا الأصل.',
         )
       else
         bi(
@@ -893,11 +1266,13 @@ extension _OperationForms on _OperationsState {
                 withData: true,
               );
               if (picked == null || !mounted) return;
-              upload = parseOperationsExcel(
+              final entries = parseOperationsExcel(
                 picked.files.single.bytes!,
                 assets: asset,
                 scale: scale,
+                migration: migrating,
               );
+              upload = asset ? entries.map(resolveAssetRow).toList() : entries;
             }),
           ),
         ]),

@@ -7,6 +7,7 @@ import 'package:agronova/features/finance.dart';
 import 'package:agronova/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'finance_test.dart' show fixture;
 
 void main() {
@@ -27,14 +28,22 @@ void main() {
     'po': 'PO-9',
     'cost': '30050',
   };
+  Data category(String code, String life) => {
+    'kind': 'category',
+    'code': code,
+    'state': 'active',
+    'body': {'book': 'Main', 'life': life, 'unit': 'BU1'},
+  };
   final records = <Data>[
     {
       'id': 1,
       'kind': 'book',
       'state': 'active',
       'code': 'Main',
-      'body': {'unit': 'BU1', 'life': '60', 'description': 'Corporate'},
+      'body': {'unit': 'BU1', 'life': '99', 'description': 'Corporate'},
     },
+    category('Pump', '60'),
+    category('Pivot', '120'),
     {
       'id': 2,
       'kind': 'asset',
@@ -195,6 +204,17 @@ void main() {
           t,
           items: items,
           onSave: (a, p) async {
+            if (a == 'op_asset_items') {
+              expect(
+                p['book'],
+                items.firstWhere((i) => i['kind'] == 'book')['code'],
+              );
+              return {
+                'items': [
+                  {'id': 73, 'code': 'P-73', 'name': 'Pump', 'uom': 'EA'},
+                ],
+              };
+            }
             if (a == 'ap_suppliers')
               return [
                 {
@@ -237,7 +257,12 @@ void main() {
         }
 
         await enter('Reference *', 'PR-001');
-        await enter('Description *', 'Pump');
+        await tap(t, 'Save and close');
+        expect(saved, isNull);
+        expect(find.textContaining('Select an active item'), findsWidgets);
+        await tap(t, 'Select item *');
+        await tap(t, 'P-73 · Pump · EA');
+        expect(find.text('Pump'), findsOneWidget);
         await enter('Units *', '2');
         await enter('Unit price *', '1500.50');
         expect(find.textContaining('3,001.00'), findsOneWidget);
@@ -251,9 +276,12 @@ void main() {
         }
         await tap(t, 'Save and close');
         expect(saved?.containsKey('supplier'), named);
+        expect(saved?['assetItem'], 73);
+        expect(saved?['sku'], 'P-73');
         if (named) expect(saved!['supplier'], 'Nile Pumps');
         expect(saved!['price'], '150050');
         await tap(t, 'Create order');
+        expect(find.text('P-73 · Pump · EA'), findsOneWidget);
         final supplier = find.descendant(
           of: find.byKey(const ValueKey('Supplier *')),
           matching: find.byType(EditableText),
@@ -383,6 +411,427 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  Future<void> selectCategory(
+    WidgetTester t,
+    String code, {
+    bool arabic = false,
+  }) async {
+    final picker = find.ancestor(
+      of: find.text(arabic ? 'الفئة *' : 'Category *'),
+      matching: find.byType(DropdownButtonFormField<String>),
+    );
+    await t.ensureVisible(picker);
+    await t.pumpAndSettle();
+    await t.tap(picker);
+    await t.pumpAndSettle();
+    await tap(t, code);
+  }
+
+  testWidgets(
+    'Category life fills, resets, and overrides only this new asset',
+    (t) async {
+      final saves = <Data>[];
+      await launch(
+        t,
+        onSave: (action, data) async {
+          expect(action, 'op_add');
+          saves.add(data['body']);
+          return {};
+        },
+      );
+      await tap(t, 'English');
+      await tap(t, 'FA');
+      await tap(t, 'Assets');
+      await tap(t, 'Add asset');
+      String life() => t
+          .widget<TextField>(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is TextField &&
+                  w.decoration?.labelText == 'Life in months *',
+            ),
+          )
+          .controller!
+          .text;
+      expect(life(), isEmpty);
+      await selectCategory(t, 'Pump');
+      expect(life(), '60');
+      await enter(t, 'Life in months *', '42');
+      await tap(t, 'Use category life');
+      expect(life(), '60');
+      await selectCategory(t, 'Pivot');
+      expect(life(), '120');
+      expect(find.text('Assigned on save'), findsOneWidget);
+      await enter(t, 'Serial number', 'P-12');
+      await enter(t, 'Description *', 'Pivot system');
+      await enter(t, 'Location *', 'Site A');
+      await enter(t, 'Cost *', '120000');
+      await enter(t, 'Life in months *', '1000');
+      await tap(t, 'Save and close');
+      expect(find.textContaining('1 to 999'), findsOneWidget);
+      expect(saves, isEmpty);
+      await enter(t, 'Life in months *', '٧٢');
+      await tap(t, 'Save and close');
+      expect(saves.single['life'], '72');
+      expect(saves.single['serial'], 'P-12');
+      expect(saves.single['number'], isNull);
+      expect(saves.single['category'], 'Pivot');
+      await tap(t, 'Add asset');
+      await selectCategory(t, 'Pivot');
+      expect(life(), '120');
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Arabic source line retains its own life on a narrow screen', (
+    t,
+  ) async {
+    await launch(
+      t,
+      width: 360,
+      scale: 2,
+      items: [
+        records.first,
+        category('Pump', '36'),
+        ...records.where((r) => r['kind'] == 'asset'),
+      ],
+    );
+    await tap(t, 'FA');
+    await tap(t, 'الأصول');
+    await tap(t, 'Center pivot');
+    expect(find.text('60'), findsOneWidget);
+    await tap(t, 'استعادة عمر الفئة');
+    expect(find.text('60'), findsNothing);
+    expect(find.text('36'), findsWidgets);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets(
+    'An unmapped warehouse hold can be edited without reclassification',
+    (t) async {
+      Data? saved;
+      await launch(
+        t,
+        items: [
+          records.first,
+          category('Pump', '60'),
+          {
+            'id': 83,
+            'code': 'WH-83',
+            'version': 1,
+            'state': 'hold',
+            'kind': 'asset',
+            'body': <String, dynamic>{
+              'book': 'Main',
+              'origin': 'Warehouse',
+              'day': '',
+              'category': 'Office supplies',
+              'units': '6',
+              'description': 'Baskets',
+              'number': 'FA-83',
+              'cost': '',
+              'life': '',
+              'residual': '',
+              'location': 'Office',
+            },
+          },
+        ],
+        onSave: (a, p) async {
+          expect(a, 'op_prepare');
+          saved = p['body'];
+          return {'id': 83, 'version': 2};
+        },
+      );
+      await tap(t, 'English');
+      await tap(t, 'FA');
+      await tap(t, 'Assets');
+      expect(find.text('Migrate draft'), findsNothing);
+      await tap(t, 'Edit draft');
+      expect(find.textContaining('On hold.'), findsOneWidget);
+      await enter(t, 'Location *', 'Dokki');
+      await tap(t, 'Save draft');
+      expect(saved?['category'], 'Office supplies');
+      expect(saved?['queue'], 'hold');
+      expect(saved?['location'], 'Dokki');
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets('Assets sort numerically and remain searchable by serial', (
+    t,
+  ) async {
+    await launch(
+      t,
+      items: [
+        ...records.take(3),
+        for (final n in [10, 2, 1])
+          {
+            ...records[3],
+            'id': 100 + n,
+            'code': 'WH-$n',
+            'body': {...body, 'number': '$n', 'serial': 'FA-TEST-$n'},
+          },
+      ],
+    );
+    await tap(t, 'English');
+    await tap(t, 'FA');
+    await tap(t, 'Assets');
+    double y(int n) => t.getTopLeft(find.text('FA-TEST-$n')).dy;
+    expect(y(1), lessThan(y(2)));
+    expect(y(2), lessThan(y(10)));
+    await enter(t, 'Search all fields', 'fa-test-2');
+    expect(find.text('FA-TEST-2'), findsOneWidget);
+    expect(find.text('FA-TEST-10'), findsNothing);
+  });
+
+  testWidgets('Warehouse drafts retain empty amounts and migrate in place', (
+    t,
+  ) async {
+    final draft = <String, dynamic>{
+      'id': 62,
+      'version': 3,
+      'code': 'WH-62',
+      'kind': 'asset',
+      'state': 'new',
+      'body': {
+        ...body,
+        'number': '1',
+        'serial': 'CH-001',
+        'origin': 'Warehouse',
+        'description': 'Office chairs',
+        'cost': '',
+        'residual': '',
+        'life': '',
+        'day': '',
+      }..remove('po'),
+    };
+    final calls = <String>[];
+    await launch(
+      t,
+      items: [
+        {
+          ...records.first,
+          'body': <String, dynamic>{
+            ...records.first['body'],
+            'startDate': '2026-01-01',
+          },
+        },
+        category('Pump', '60'),
+        draft,
+      ],
+      onSave: (a, p) async {
+        calls.add(a);
+        if (a == 'op_prepare') {
+          expect(p['body']['queue'], 'new');
+          expect(p['body']['cost'], '');
+          expect(p['body']['residual'], '');
+          expect(p['body']['life'], '');
+          expect(p['body']['location'], 'Office');
+          expect(p['id'], 62);
+          expect(p['version'], 3);
+          return {'id': 62, 'version': 4};
+        }
+        expect(a, 'op_migration_preview');
+        expect(p['body']['cutover'], '2026-01-01');
+        expect(p['rows'][0]['draftId'], 62);
+        expect(p['rows'][0]['number'], '1');
+        expect(p['rows'][0]['serial'], 'CH-001');
+        expect(p['rows'][0]['draftVersion'], 3);
+        expect(p['rows'][0]['units'], '2');
+        expect(p['rows'][0]['cost'], '1000000');
+        throw const PostgrestException(message: 'fa_warehouse_changed');
+      },
+    );
+    await tap(t, 'English');
+    await tap(t, 'FA');
+    await tap(t, 'Assets');
+    expect(find.text('Serial number'), findsOneWidget);
+    expect(find.text('CH-001'), findsOneWidget);
+    await tap(t, 'Edit draft');
+    expect(
+      t.widget<TextField>(find.widgetWithText(TextField, '1')).readOnly,
+      isTrue,
+    );
+    expect(
+      t.widget<TextField>(find.widgetWithText(TextField, 'CH-001')).readOnly,
+      isTrue,
+    );
+    await enter(t, 'Location *', 'Office');
+    await tap(t, 'Save draft');
+    expect(calls, ['op_prepare']);
+    await tap(t, 'Migrate draft');
+    await enter(t, 'Cost *', '10000');
+    await enter(t, 'Residual value', '0');
+    await enter(t, 'Life in months *', '60');
+    await enter(t, 'In service · YYYY-MM-DD', '2024-01-01');
+    await enter(t, 'Original Depreciation Start Date *', '2024-02-01');
+    await tap(t, 'Preview depreciation');
+    expect(calls, ['op_prepare', 'op_migration_preview']);
+    expect(find.textContaining('Refresh the warehouse draft'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets(
+    'Migration previews the original month, requires review and never posts',
+    (t) async {
+      final calls = <String>[];
+      final example = <String, dynamic>{
+        ...body,
+        'number': 'PV-001',
+        'origin': 'Migration',
+        'cost': '12000000',
+        'migrationCost': '12000000',
+        'day': '2023-12-10',
+        'depreciationStart': '2024-01-15',
+        'cutover': '2026-01-01',
+        'accumulated': '4800000',
+        'months': 24,
+        'expense': ['01', '01', '500000', '010', '0000', '00', '00'],
+        'reserve': ['01', '01', '100003', '010', '0000', '00', '00'],
+      };
+      final months = <Data>[
+        for (var i = 0; i < 24; i++)
+          {
+            'day': DateTime.utc(
+              2024,
+              i + 2,
+              0,
+            ).toIso8601String().substring(0, 10),
+            'amount': '200000',
+            'accumulated': '${(i + 1) * 200000}',
+            'nbv': '${12000000 - (i + 1) * 200000}',
+            'ytd': '${(i % 12 + 1) * 200000}',
+            'status': i == 0 ? 'eligible' : 'closed',
+          },
+      ];
+      final items = [records.first, category('Pump', '60')];
+      await launch(
+        t,
+        items: items,
+        onSave: (action, p) async {
+          calls.add(action);
+          if (action == 'op_migration_history')
+            return [
+              {...months.first, 'status': 'draft', 'journal': 45},
+              ...months.skip(1),
+            ];
+          expect(p['body'], {
+            'book': 'Main',
+            'cutover': '2026-01-01',
+            'drafts': true,
+          });
+          final row = p['rows'][0];
+          expect(row['day'], '2023-12-10');
+          expect(row['depreciationStart'], '2024-01-15');
+          expect(row['cost'], '12000000');
+          expect(row['life'], '60');
+          expect(row.containsKey('accumulated'), isFalse);
+          if (action == 'op_migration_preview')
+            return {
+              'review': [
+                {'asset': example, 'schedule': months},
+              ],
+              'months': 24,
+              'drafts': 1,
+              'token': 'checked',
+            };
+          expect(p['token'], 'checked');
+          items.add({
+            'id': 55,
+            'kind': 'asset',
+            'code': 'A',
+            'body': example,
+            'state': 'posted',
+            'version': 1,
+          });
+          return {'count': 1, 'months': 24, 'drafts': 1};
+        },
+      );
+      await tap(t, 'English');
+      await tap(t, 'FA');
+      await tap(t, 'Assets');
+      await tap(t, 'Asset migration');
+      await enter(t, 'First live month · YYYY-MM-01 *', '2026-01-01');
+      await tap(t, 'Prepare monthly GL drafts for missing balances');
+      await enter(t, 'Asset number *', 'PV-001');
+      await enter(t, 'Description *', 'Center pivot');
+      await enter(t, 'Cost *', '120000');
+      await enter(t, 'In service · YYYY-MM-DD', '2023-12-10');
+      await enter(t, 'Original Depreciation Start Date *', '2024-01-15');
+      await selectCategory(t, 'Pump');
+      await enter(t, 'Location *', 'F1');
+      await tap(t, 'Preview depreciation');
+      expect(find.text('2024-02-29'), findsOneWidget);
+      expect(find.text('Draft on import'), findsOneWidget);
+      await tap(t, 'Next');
+      expect(find.text('2025-12-31'), findsOneWidget);
+      await tap(t, 'Back');
+      expect(find.text('PV-001'), findsOneWidget);
+      await tap(t, 'Preview depreciation');
+      expect(calls, ['op_migration_preview', 'op_migration_preview']);
+      await tap(t, 'Review and import');
+      expect(calls.length, 2);
+      await tap(t, 'Approve and import');
+      expect(calls.last, 'op_migrate');
+      await tap(t, 'Historical depreciation');
+      expect(find.text('#45 · Draft'), findsOneWidget);
+      expect(calls.last, 'op_migration_history');
+      await tap(t, 'Back');
+      await tap(t, 'Depreciation');
+      final action = find.widgetWithText(OutlinedButton, 'Depreciation').last;
+      await t.ensureVisible(action);
+      await t.tap(action);
+      await t.pumpAndSettle();
+      expect(find.text('2026-01-31'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets(
+    'Older database permits a forecast but never implies a draft is eligible',
+    (t) async {
+      await launch(
+        t,
+        onSave: (action, p) async {
+          expect(action, 'op_migration_preview');
+          throw const PostgrestException(message: 'unknown_action');
+        },
+      );
+      await tap(t, 'English');
+      await tap(t, 'FA');
+      await tap(t, 'Assets');
+      await tap(t, 'Asset migration');
+      await enter(t, 'First live month · YYYY-MM-01 *', '2026-01-01');
+      await enter(t, 'Cost *', '120000');
+      await enter(t, 'In service · YYYY-MM-DD', '2023-12-10');
+      await enter(t, 'Original Depreciation Start Date *', '2024-01-15');
+      await selectCategory(t, 'Pump');
+      await tap(t, 'Preview depreciation');
+      expect(find.text('2024-02-29'), findsOneWidget);
+      expect(find.text('Preview only'), findsNWidgets(12));
+      expect(find.text('Review and import'), findsNothing);
+      expect(find.text('Draft on import'), findsNothing);
+      expect(find.text('48000.00'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+  testWidgets('Arabic migration on narrow screens', (t) async {
+    await launch(t, width: 360, scale: 2);
+    await tap(t, 'FA');
+    await tap(t, 'الأصول');
+    await tap(t, 'ترحيل الأصول السابقة');
+    expect(find.text('تاريخ بدء الإهلاك الأصلي *'), findsOneWidget);
+    await tap(t, 'ترحيل الأصول السابقة بملف Excel');
+    expect(find.text('تنزيل قالب Excel'), findsOneWidget);
+    await tap(t, 'رجوع');
+    expect(t.takeException(), isNull);
+  });
+  testWidgets('Managers cannot start a migration', (t) async {
+    await launch(t, admin: false);
+    await tap(t, 'English');
+    await tap(t, 'FA');
+    await tap(t, 'Assets');
+    expect(find.text('Asset migration'), findsNothing);
+  });
   testWidgets('FA draft saves without posting defaults and reopens in Arabic', (
     t,
   ) async {
@@ -463,9 +912,7 @@ void main() {
     expect(find.text('12.34'), findsOneWidget);
     await enter(t, 'الوصف', 'دفتر الأصول');
     expect(
-      find.textContaining(
-        'للتفعيل، أكمل العمر بالشهور، تكلفة الأصل، تسوية الأصول',
-      ),
+      find.textContaining('للتفعيل، أكمل تكلفة الأصل، تسوية الأصول'),
       findsOneWidget,
     );
     await tap(t, 'حفظ المسودة');
@@ -501,6 +948,160 @@ void main() {
       },
     },
   };
+  Data pumpCategory() => {
+    'id': 22,
+    'version': 3,
+    'kind': 'category',
+    'state': 'active',
+    'code': 'P-01',
+    'body': {
+      'book': 'Main',
+      'unit': 'BU1',
+      'life': '60',
+      'description': 'Pumps',
+      'costAccount': account('101000'),
+      'clearing': account('102000'),
+      'reserve': account('103000'),
+      'expense': account('501000'),
+    },
+  };
+
+  testWidgets(
+    'Asset category edit loads defaults and submits the selected version',
+    (t) async {
+      final saves = <Data>[], items = [records.first, pumpCategory()];
+      await launch(
+        t,
+        items: items,
+        setup: enrichedSetup,
+        onSave: (action, data) async {
+          saves.add({'action': action, ...data});
+          if (saves.length == 1) {
+            throw const PostgrestException(message: 'stale');
+          }
+          items[1] = {
+            ...items[1],
+            'version': 5,
+            'body': <String, dynamic>{...items[1]['body'], ...data['body']},
+          };
+          return {'id': 22, 'version': 5};
+        },
+      );
+      await tap(t, 'English');
+      await tap(t, 'FA');
+      await tap(t, 'Assets');
+      await tap(t, 'Tasks');
+      await tap(t, 'Asset categories');
+      await enter(t, 'Search all fields', 'P-01');
+      await tap(t, 'Edit');
+      expect(find.text('Edit asset category'), findsOneWidget);
+      expect(find.text('Category code *'), findsNothing);
+      expect(find.text('P-01'), findsOneWidget);
+      expect(find.text('60'), findsOneWidget);
+      expect(
+        t
+            .widget<EditableText>(
+              find.descendant(
+                of: find.widgetWithText(TextField, 'Pumps'),
+                matching: find.byType(EditableText),
+              ),
+            )
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      for (final code in ['101000', '102000', '103000', '501000']) {
+        expect(find.text(account(code).join('-')), findsOneWidget);
+      }
+      await enter(t, 'Default life (months) *', '0');
+      await tap(t, 'Save and close');
+      expect(find.textContaining('1 to 999'), findsOneWidget);
+      await enter(t, 'Default life (months) *', '٤٨');
+      await enter(t, 'Description *', '  ');
+      await tap(t, 'Save and close');
+      expect(
+        find.textContaining('Enter a category description'),
+        findsOneWidget,
+      );
+      expect(saves, isEmpty);
+      await enter(t, 'Description *', 'Irrigation pumps');
+      await tap(t, 'Save and close');
+      expect(find.textContaining('This category has changed'), findsOneWidget);
+      expect(saves.single['version'], 3);
+      await tap(t, 'Cancel');
+      expect(find.text('Pumps'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'P-01'), findsOneWidget);
+      expect(
+        t
+            .widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Edit'))
+            .focusNode!
+            .hasFocus,
+        isTrue,
+      );
+      items[1]['version'] = 4;
+      await tap(t, 'Refresh');
+      await enter(t, 'Search all fields', 'Pumps');
+      await tap(t, 'Edit');
+      await enter(t, 'Description *', 'Irrigation equipment');
+      await enter(t, 'Default life (months) *', '٤٨');
+      await tap(t, 'Save and close');
+      expect(saves.last, {
+        'action': 'op_category',
+        'id': 22,
+        'version': 4,
+        'body': {
+          'code': 'P-01',
+          'description': 'Irrigation equipment',
+          'life': '48',
+          'book': 'Main',
+          'costAccount': account('101000'),
+          'clearing': account('102000'),
+          'reserve': account('103000'),
+          'expense': account('501000'),
+        },
+      });
+      expect(find.text('Irrigation equipment'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'P-01'), findsOneWidget);
+      expect(find.text('48'), findsOneWidget);
+      expect(find.textContaining('Category updated'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  for (final admin in [true, false]) {
+    testWidgets('Arabic asset category editing at phone width, admin=$admin', (
+      t,
+    ) async {
+      final requests = <String>[];
+      await launch(
+        t,
+        items: [records.first, pumpCategory()],
+        admin: admin,
+        setup: enrichedSetup,
+        width: 380,
+        scale: 2,
+        onSave: (action, data) async {
+          requests.add(action);
+          return {};
+        },
+      );
+      await tap(t, 'FA');
+      await tap(t, 'الأصول');
+      await tap(t, 'المهام');
+      await tap(t, 'فئات الأصول');
+      expect(find.text('تعديل'), admin ? findsOneWidget : findsNothing);
+      if (admin) {
+        await tap(t, 'تعديل');
+        expect(find.text('تعديل فئة الأصول'), findsOneWidget);
+        await enter(t, 'الوصف *', 'مضخات');
+        await tap(t, 'رجوع');
+        expect(find.text('Pumps'), findsOneWidget);
+      }
+      expect(requests, isEmpty);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   final bookDraft = <String, dynamic>{
     'id': 18,
     'version': 4,
@@ -550,7 +1151,7 @@ void main() {
         findsOneWidget,
       );
       await enter(t, 'Book code *', 'Draft-A');
-      await enter(t, 'Life in months', '٦٠');
+      expect(find.text('Life in months'), findsNothing);
       for (final code in ['102000', '103000']) {
         await tap(t, 'Accumulated depreciation');
         await tap(t, 'Enter full account');
@@ -574,7 +1175,7 @@ void main() {
       expect(saves.single['action'], 'op_book_activate');
       expect(saves.single['version'], 4);
       expect(saves.single['id'], 18);
-      expect(saves.single['body']['life'], '60');
+      expect(saves.single['body'].containsKey('life'), isFalse);
       expect(saves.single['body']['reserve'], account('103000'));
       expect(find.text('Book activated'), findsOneWidget);
       expect(find.text('Edit draft'), findsNothing);
@@ -583,10 +1184,10 @@ void main() {
       expect(find.text('Draft-A · Book A'), findsOneWidget);
       expect(find.text('Add asset'), findsWidgets);
       await tap(t, 'Add asset');
-      expect(find.text('Book rules'), findsOneWidget);
-      expect(find.text('2026-01-01'), findsWidgets);
-      expect(find.text('1000.00 EGP'), findsOneWidget);
-      expect(find.text('Minimum units'), findsOneWidget);
+      await tap(t, 'Create asset category');
+      expect(find.text('Default life (months) *'), findsOneWidget);
+      expect(find.text('Draft-A'), findsWidgets);
+      expect(find.text(account('103000').join('-')), findsOneWidget);
       expect(t.takeException(), isNull);
     },
   );
@@ -879,7 +1480,58 @@ void main() {
         true,
       );
       expect(rows.single['number'], '0001');
+      final autoColumns = [...cols]..[11] = 'Serial Number';
+      final autoRow = ['', ...row.skip(1), '', '', 'FA-001'];
+      final numbered = read(
+        operationWorkbook({
+          'Assets': [
+            autoColumns,
+            autoRow,
+            [...autoRow]..[11] = 'FA-002',
+          ],
+        }),
+        true,
+      );
+      expect(numbered.first['number'], isEmpty);
+      expect(numbered.last['serial'], 'FA-002');
+      expect(
+        () => read(
+          operationWorkbook({
+            'Assets': [
+              autoColumns,
+              autoRow,
+              [...autoRow]..[11] = 'fa-001',
+            ],
+          }),
+          true,
+        ),
+        throwsFormatException,
+      );
       expect(rows.single['cost'], '350012');
+      Uint8List historical(String start) => operationWorkbook({
+        'Asset Migration': [
+          [...cols, 'Original Depreciation Start Date'],
+          [...row, ...List.filled(cols.length - row.length, ''), start],
+        ],
+      });
+      final migration = parseOperationsExcel(
+        historical('2028-02-01'),
+        assets: true,
+        scale: 2,
+        migration: true,
+      );
+      expect(migration.single['depreciationStart'], '2028-02-01');
+      expect(migration.single['day'], '2028-01-31');
+      expect(() => read(historical('2028-02-01'), true), throwsFormatException);
+      expect(
+        () => parseOperationsExcel(
+          historical('2028-02-30'),
+          assets: true,
+          scale: 2,
+          migration: true,
+        ),
+        throwsFormatException,
+      );
       expect(
         () => read(
           operationWorkbook({

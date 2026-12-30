@@ -36,9 +36,11 @@ class _InventoryPicker extends StatefulWidget {
     required this.request,
     required this.field,
     required this.label,
+    this.emptyLabel,
   });
   final _InventoryFetch fetch;
   final String title, field;
+  final String? emptyLabel;
   final Data request;
   final String Function(Data) label;
   @override
@@ -145,7 +147,8 @@ class _InventoryPickerState extends State<_InventoryPicker> {
                 : _options.isEmpty && !_busy
                 ? Center(
                     child: Text(
-                      bi('No matching options', 'لا توجد نتائج مطابقة'),
+                      widget.emptyLabel ??
+                          bi('No matching options', 'لا توجد نتائج مطابقة'),
                     ),
                   )
                 : ListView.builder(

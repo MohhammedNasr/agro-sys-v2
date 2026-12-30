@@ -48,6 +48,7 @@ part 'finance_guidance.dart';
 part 'finance_operation_forms.dart';
 part 'finance_book_forms.dart';
 part 'finance_asset_preview.dart';
+part 'finance_asset_migration.dart';
 part 'finance_cash.dart';
 part 'finance_exchange_rates.dart';
 part 'project_finance.dart';
@@ -96,6 +97,7 @@ String _journalStatus(Data row) {
 }
 
 const _messages = {
+  'fa_history_conflict': 'راجع الفترتين والأرصدة المحمّلة قبل ترحيل قيد الإهلاك التاريخي.',
   'fx_basis':
       'راجع المبلغ بالدولار وسعر إثبات الفاتورة. يجب أن يطابقا إجماليها بالجنيه.',
   'fx_amount': 'راجع قيمة الدفعة وسعر الصرف وعدد المنازل العشرية.',

@@ -157,7 +157,7 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
             ? _title(asset)
             : PageLinks.catalog(path)
             ? _registerTitle(asset)
-            : bi('Inventory and assets', 'المخازن والأصول'),
+            : bi('Inventory', 'المخزون'),
         topic: !manager
             ? GuideTopic.itemApproval
             : asset
@@ -335,9 +335,9 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                     manager
                         ? bi(
                             'Warehouse and inventory management',
-                            'المخازن والأصول',
+                            'إدارة المخازن والمخزون',
                           )
-                        : bi('Inventory entry', 'تسجيل الأصناف والأصول'),
+                        : bi('Inventory entry', 'تسجيل الأصناف'),
                     style: theme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -385,43 +385,26 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                       ),
                     )
                   else
-                    for (final asset in [false, true])
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: WorkspaceOption(
-                          label: _title(asset),
-                          translateLabel: false,
-                          icon: asset
-                              ? Icons.computer_outlined
-                              : Icons.inventory_2_outlined,
-                          detail: Text(
-                            asset
-                                ? bi(
-                                    'Computers, desks and chairs',
-                                    'مثل أجهزة الكمبيوتر والمكاتب والكراسي',
-                                  )
-                                : bi(
-                                    'Spare parts and consumables',
-                                    'مثل قطع الغيار والمستهلكات',
-                                  ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: WorkspaceOption(
+                        label: _title(false),
+                        translateLabel: false,
+                        icon: Icons.inventory_2_outlined,
+                        detail: Text(
+                          bi(
+                            'Create the item once. Use its code for a stock or asset purchase.',
+                            'سجّل الصنف مرة واحدة واستخدم كوده عند الشراء للمخزون أو للأصول.',
                           ),
-                          onPressed: () => open(asset),
                         ),
+                        onPressed: () => open(false),
                       ),
+                    ),
                   if (canRegister) ...[
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 10,
-                      children: [
-                        for (final asset in [false, true])
-                          OutlinedButton.icon(
-                            icon: const Icon(Icons.table_rows_outlined),
-                            label: Text(_registerTitle(asset)),
-                            onPressed: () => visit(
-                              asset ? PageLinks.assets : PageLinks.items,
-                            ),
-                          ),
-                      ],
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.table_rows_outlined),
+                      label: Text(_registerTitle(false)),
+                      onPressed: () => visit(PageLinks.items),
                     ),
                     const SizedBox(height: 20),
                   ],
@@ -449,22 +432,17 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                               (film) => manager
                                   ? const {
                                       'manager-item',
-                                      'manager-asset',
-                                      'manager-quantity',
                                       'manager-edit',
                                       'manager-print',
                                       'manager-csv',
                                       'manager-cost',
-                                      'manager-specs',
                                       'manager-pages',
                                       'manager-cleanup',
                                     }.contains(film.slug)
                                   : const {
                                       'entry-item',
-                                      'entry-asset',
                                       'entry-labels',
                                       'entry-register',
-                                      'entry-serial',
                                     }.contains(film.slug),
                             )
                             .toList();

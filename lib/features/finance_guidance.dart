@@ -366,6 +366,14 @@ extension _OperationGuidance on _OperationsState {
       'راجع البيانات قبل الحفظ. يتم التحقق النهائي على الخادم.',
     );
     switch (form) {
+      case 'category':
+        if (blank('code')) return reference;
+        if (blank('description')) return description;
+        return assetLifeIssue ??
+            bi(
+              'Check the category accounts. Assets use this life unless you override it before posting.',
+              'راجع حسابات الفئة. تستخدم الأصول عمر الفئة ما لم تعدّله للأصل قبل الترحيل.',
+            );
       case 'institution':
       case 'branch':
       case 'bank':
@@ -432,8 +440,6 @@ extension _OperationGuidance on _OperationsState {
             );
       case 'prepare':
       case 'add':
-        if (blank('number'))
-          return bi('Enter the asset number.', 'أدخل رقم الأصل.');
         if (blank('description')) return description;
         if (blank('cost') || blank('units')) {
           return bi('Check cost and units.', 'راجع التكلفة والوحدات.');
@@ -442,11 +448,7 @@ extension _OperationGuidance on _OperationsState {
           return bi('Specify the asset category.', 'حدّد فئة الأصل.');
         if (blank('location'))
           return bi('Enter the asset location.', 'أدخل موقع الأصل.');
-        if (blank('life'))
-          return bi(
-            'Check useful life in months.',
-            'راجع العمر الإنتاجي بالشهور.',
-          );
+        if (assetLifeIssue != null) return assetLifeIssue;
         return _formIssue(payload) ??
             bi(
               'Review the queue, service date and depreciation account. Posting is a separate action.',
@@ -551,10 +553,43 @@ extension _OperationGuidance on _OperationsState {
                   'Review the ledger, currency and accounts before confirming activation.',
                   'راجع الدفتر والعملة والحسابات قبل تأكيد التفعيل.',
                 ));
+    } else if (fa &&
+        scope.isNotEmpty &&
+        assetCategories.isEmpty &&
+        (migrating || ['add', 'upload', 'prepare'].contains(form))) {
+      step = bi(
+        'An administrator must create a category for this book and set its default useful life.',
+        'يجب أن ينشئ المسؤول فئة لهذا الدفتر ويحدد عمرها الإنتاجي الافتراضي.',
+      );
+    } else if (migrating) {
+      step = migrationReview?['local'] == true
+          ? bi(
+              'This is a calculation preview. The database update is required before checking periods and importing.',
+              'هذه معاينة حسابية. يلزم تحديث قاعدة البيانات قبل فحص الفترات والاستيراد.',
+            )
+          : migrationReview != null
+          ? bi(
+              'Compare the monthly charges and opening reserve with the old register. Approving imports the history and creates only the indicated drafts.',
+              'طابق الأشهر ومجمع الإهلاك مع السجل القديم. يستورد الاعتماد السجل ويُنشئ المسودات الموضحة فقط.',
+            )
+          : bi(
+              'Select a category and override its life if needed. Enter original dates, cost, residual and first live month. Preview before importing. Select drafts only for history missing from GL.',
+              'اختر فئة وعدّل عمر الأصل عند الحاجة. أدخل التواريخ الأصلية والتكلفة والقيمة التخريدية وأول شهر للتشغيل. عاين الإهلاك وحدد المسودات فقط للأرصدة غير المحمّلة بالأستاذ.',
+            );
     } else if (fa && scope.isEmpty && view != 'book') {
       step = GuideTopic.assetBook.instructions;
     } else if (form.isNotEmpty) {
       step = _entryStep();
+    } else if (fa && view == 'category') {
+      step = admin
+          ? bi(
+              'Choose the book, find the category and select Edit. Update the description, default life or accounts, then select Save and close. Posted assets keep their existing values.',
+              'اختر الدفتر وابحث عن الفئة واضغط «تعديل». عدّل الوصف أو العمر الافتراضي أو الحسابات ثم اختر «حفظ وإغلاق». تظل قيم الأصول المرحلة كما هي.',
+            )
+          : bi(
+              'Select a book to review its categories. A company administrator can edit the defaults.',
+              'اختر الدفتر لمراجعة فئاته. يمكن لمسؤول الشركة تعديل الإعدادات الافتراضية.',
+            );
     } else if (fa && view == 'inquiry') {
       step = bi(
         'Search by employee, location or serial number. Open Pending additions for assets still awaiting posting.',

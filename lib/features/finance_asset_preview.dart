@@ -52,7 +52,7 @@ class _ForecastDialogState extends State<_ForecastDialog>
     cost = b['cost'] == null ? '' : money(b['cost'], widget.scale);
     residual = money(b['residual'] ?? '0', widget.scale);
     life = b['life'] ?? '';
-    service = b['day'] ?? dayKey(DateTime.now());
+    service = b['depreciationStart'] ?? b['day'] ?? dayKey(DateTime.now());
     elapsed = b['months'] ?? 0;
     reserve = BigInt.tryParse('${b['accumulated']}') ?? BigInt.zero;
     remaining = elapsed > 0;
