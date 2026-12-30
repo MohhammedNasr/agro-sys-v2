@@ -11,6 +11,9 @@ import 'package:pdf/widgets.dart' as pw;
 import '../core/design.dart';
 import '../core/finance.dart' show Data, western;
 
+// This physical estimate is independent of the accounting book.
+const estimatedLifeKey = 'extra:العمر المتوقع|number|سنة';
+
 String catalogStatus(String? value) => switch (value) {
   'pending' => bi('Under review', 'قيد المراجعة'),
   'rejected' => bi('Needs correction', 'مطلوب تعديل'),
@@ -481,7 +484,9 @@ Uint8List catalogCsv(Iterable<Data> rows, bool asset) {
     for (final r in rows)
       for (final k in (r['payload'] as Map).keys)
         if (k.toString().startsWith('extra:'))
-          k.toString(): k.toString().substring(6).replaceAll('|', ' '),
+          k.toString(): k == estimatedLifeKey
+              ? 'العمر المتوقع بالسنوات'
+              : k.toString().substring(6).replaceAll('|', ' '),
   };
   final purchaseFields = {
     'supplier': 'المورد',

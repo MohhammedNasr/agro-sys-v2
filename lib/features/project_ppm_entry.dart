@@ -381,7 +381,7 @@ class _PpmEntryState extends State<_PpmEntry> with FinanceFields<_PpmEntry> {
       'Asset category code',
       'رمز فئة الأصل',
     ),
-    'life' => bi('Override life (months)', 'تعديل عمر الأصل بالأشهر'),
+    'life' => bi('Override life (years)', 'تعديل عمر الأصل بالسنوات'),
     'quantity' when k == 'labor' => bi(
       'Total hours including overtime',
       'إجمالي الساعات شاملاً الإضافي',
@@ -566,12 +566,16 @@ class _PpmEntryState extends State<_PpmEntry> with FinanceFields<_PpmEntry> {
         if (spec.endsWith('?')) continue;
         throw FormatException('${label(key)} · ${bi("Required", "مطلوب")}');
       }
-      if (key == 'life' &&
-          !RegExp(r'^[1-9][0-9]{0,2}$').hasMatch(western(raw))) {
+      if (key == 'life') {
+        final months = assetLifeMonths(raw);
+        if (months != null) {
+          result[key] = months;
+          continue;
+        }
         throw FormatException(
           bi(
-            'Enter 1–999 months or leave blank for the category default.',
-            'أدخل من ١ إلى ٩٩٩ شهرًا أو اترك الحقل فارغاً لاستخدام عمر الفئة.',
+            'Enter years such as 5 or 2.5, or leave blank for the category default.',
+            'اكتب العمر بالسنوات مثل ٥ أو ٢٫٥ أو اتركه فارغًا لاستخدام عمر الفئة.',
           ),
         );
       }

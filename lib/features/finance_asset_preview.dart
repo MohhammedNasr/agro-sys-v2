@@ -51,7 +51,7 @@ class _ForecastDialogState extends State<_ForecastDialog>
     final b = widget.body;
     cost = b['cost'] == null ? '' : money(b['cost'], widget.scale);
     residual = money(b['residual'] ?? '0', widget.scale);
-    life = b['life'] ?? '';
+    life = assetLifeYears(b['life']);
     service = b['depreciationStart'] ?? b['day'] ?? dayKey(DateTime.now());
     elapsed = b['months'] ?? 0;
     reserve = BigInt.tryParse('${b['accumulated']}') ?? BigInt.zero;
@@ -84,7 +84,7 @@ class _ForecastDialogState extends State<_ForecastDialog>
         cost: minor(cost.trim(), widget.scale),
         residual: minor(residual.trim(), widget.scale),
         inService: start,
-        lifeMonths: int.tryParse(western(life.trim())) ?? 0,
+        lifeMonths: int.tryParse(assetLifeMonths(life) ?? '') ?? 0,
         monthsUsed: remaining ? elapsed : 0,
         accumulated: remaining ? reserve : null,
         method: method,
@@ -97,8 +97,8 @@ class _ForecastDialogState extends State<_ForecastDialog>
       );
     } on ArgumentError {
       error = bi(
-        'Enter a life of 1–999 months and a cost greater than the residual value. Check any depreciation already recorded.',
-        'أدخل عمراً من ١ إلى ٩٩٩ شهراً وتكلفة أكبر من القيمة التخريدية. راجع الإهلاك المسجل سابقاً.',
+        'Enter years (e.g. 5 or 2.5). Check the cost, residual and previous depreciation.',
+        'اكتب العمر بالسنوات مثل ٥ أو ٢٫٥. راجع التكلفة والقيمة التخريدية والإهلاك السابق.',
       );
     }
   }
@@ -316,7 +316,7 @@ class _ForecastDialogState extends State<_ForecastDialog>
                     max: 16,
                   ),
                   _text(
-                    bi('Life in months', 'العمر بالأشهر'),
+                    bi('Life in years', 'العمر بالسنوات'),
                     life,
                     (v) {
                       life = v;
@@ -324,7 +324,7 @@ class _ForecastDialogState extends State<_ForecastDialog>
                     },
                     numeric: true,
                     width: 185,
-                    max: 3,
+                    max: 10,
                   ),
                   _text(
                     bi('In-service date', 'تاريخ الخدمة'),

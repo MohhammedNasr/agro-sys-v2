@@ -11,6 +11,17 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import 'finance_test.dart' show fixture;
 
 void main() {
+  test('Asset years preserve every existing monthly schedule', () {
+    for (var n = 1; n <= 999; n++) {
+      expect(assetLifeMonths(assetLifeYears(n)), '$n');
+    }
+    expect(assetLifeYears(120), '10');
+    expect(assetLifeMonths('٥٫٥'), '66');
+    expect(assetLifeMonths('  '), '');
+    for (final invalid in ['0', '2.1', '84', '-1', 'NaN', '1e2']) {
+      expect(assetLifeMonths(invalid), isNull);
+    }
+  });
   final body = <String, dynamic>{
     'number': 'Asset-3',
     'category': 'Pump',
@@ -448,29 +459,29 @@ void main() {
             find.byWidgetPredicate(
               (w) =>
                   w is TextField &&
-                  w.decoration?.labelText == 'Life in months *',
+                  w.decoration?.labelText == 'Life in years *',
             ),
           )
           .controller!
           .text;
       expect(life(), isEmpty);
       await selectCategory(t, 'Pump');
-      expect(life(), '60');
-      await enter(t, 'Life in months *', '42');
+      expect(life(), '5');
+      await enter(t, 'Life in years *', '3.5');
       await tap(t, 'Use category life');
-      expect(life(), '60');
+      expect(life(), '5');
       await selectCategory(t, 'Pivot');
-      expect(life(), '120');
+      expect(life(), '10');
       expect(find.text('Assigned on save'), findsOneWidget);
       await enter(t, 'Serial number', 'P-12');
       await enter(t, 'Description *', 'Pivot system');
       await enter(t, 'Location *', 'Site A');
       await enter(t, 'Cost *', '120000');
-      await enter(t, 'Life in months *', '1000');
+      await enter(t, 'Life in years *', '1000');
       await tap(t, 'Save and close');
-      expect(find.textContaining('1 to 999'), findsOneWidget);
+      expect(find.textContaining('Enter years'), findsOneWidget);
       expect(saves, isEmpty);
-      await enter(t, 'Life in months *', '٧٢');
+      await enter(t, 'Life in years *', '٦');
       await tap(t, 'Save and close');
       expect(saves.single['life'], '72');
       expect(saves.single['serial'], 'P-12');
@@ -478,7 +489,7 @@ void main() {
       expect(saves.single['category'], 'Pivot');
       await tap(t, 'Add asset');
       await selectCategory(t, 'Pivot');
-      expect(life(), '120');
+      expect(life(), '10');
       expect(t.takeException(), isNull);
     },
   );
@@ -499,10 +510,10 @@ void main() {
     await tap(t, 'FA');
     await tap(t, 'الأصول');
     await tap(t, 'Center pivot');
-    expect(find.text('60'), findsOneWidget);
+    expect(find.text('5'), findsOneWidget);
     await tap(t, 'استعادة عمر الفئة');
-    expect(find.text('60'), findsNothing);
-    expect(find.text('36'), findsWidgets);
+    expect(find.text('5'), findsNothing);
+    expect(find.text('3'), findsWidgets);
     expect(t.takeException(), isNull);
   });
 
@@ -662,7 +673,7 @@ void main() {
     await tap(t, 'Migrate draft');
     await enter(t, 'Cost *', '10000');
     await enter(t, 'Residual value', '0');
-    await enter(t, 'Life in months *', '60');
+    await enter(t, 'Life in years *', '5');
     await enter(t, 'In service · YYYY-MM-DD', '2024-01-01');
     await enter(t, 'Original Depreciation Start Date *', '2024-02-01');
     await tap(t, 'Preview depreciation');
@@ -997,7 +1008,7 @@ void main() {
       expect(find.text('Edit asset category'), findsOneWidget);
       expect(find.text('Category code *'), findsNothing);
       expect(find.text('P-01'), findsOneWidget);
-      expect(find.text('60'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
       expect(
         t
             .widget<EditableText>(
@@ -1013,10 +1024,10 @@ void main() {
       for (final code in ['101000', '102000', '103000', '501000']) {
         expect(find.text(account(code).join('-')), findsOneWidget);
       }
-      await enter(t, 'Default life (months) *', '0');
+      await enter(t, 'Default life (years) *', '0');
       await tap(t, 'Save and close');
-      expect(find.textContaining('1 to 999'), findsOneWidget);
-      await enter(t, 'Default life (months) *', '٤٨');
+      expect(find.textContaining('Enter years'), findsOneWidget);
+      await enter(t, 'Default life (years) *', '٤');
       await enter(t, 'Description *', '  ');
       await tap(t, 'Save and close');
       expect(
@@ -1043,7 +1054,7 @@ void main() {
       await enter(t, 'Search all fields', 'Pumps');
       await tap(t, 'Edit');
       await enter(t, 'Description *', 'Irrigation equipment');
-      await enter(t, 'Default life (months) *', '٤٨');
+      await enter(t, 'Default life (years) *', '٤');
       await tap(t, 'Save and close');
       expect(saves.last, {
         'action': 'op_category',
@@ -1062,7 +1073,7 @@ void main() {
       });
       expect(find.text('Irrigation equipment'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'P-01'), findsOneWidget);
-      expect(find.text('48'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
       expect(find.textContaining('Category updated'), findsOneWidget);
       expect(t.takeException(), isNull);
     },
@@ -1151,7 +1162,7 @@ void main() {
         findsOneWidget,
       );
       await enter(t, 'Book code *', 'Draft-A');
-      expect(find.text('Life in months'), findsNothing);
+      expect(find.text('Life in years'), findsNothing);
       for (final code in ['102000', '103000']) {
         await tap(t, 'Accumulated depreciation');
         await tap(t, 'Enter full account');
@@ -1185,7 +1196,7 @@ void main() {
       expect(find.text('Add asset'), findsWidgets);
       await tap(t, 'Add asset');
       await tap(t, 'Create asset category');
-      expect(find.text('Default life (months) *'), findsOneWidget);
+      expect(find.text('Default life (years) *'), findsOneWidget);
       expect(find.text('Draft-A'), findsWidgets);
       expect(find.text(account('103000').join('-')), findsOneWidget);
       expect(t.takeException(), isNull);
@@ -1480,6 +1491,17 @@ void main() {
         true,
       );
       expect(rows.single['number'], '0001');
+      expect(rows.single['life'], '60');
+      final years = read(
+        operationWorkbook({
+          'Assets': [
+            [...cols]..[6] = 'Life Years',
+            [...row]..[6] = '٥٫٥',
+          ],
+        }),
+        true,
+      );
+      expect(years.single['life'], '66');
       final autoColumns = [...cols]..[11] = 'Serial Number';
       final autoRow = ['', ...row.skip(1), '', '', 'FA-001'];
       final numbered = read(

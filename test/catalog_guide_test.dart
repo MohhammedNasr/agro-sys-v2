@@ -25,6 +25,25 @@ void main() {
   ];
   setUp(() => appLanguage.value = 'ar');
 
+  test(
+    'Official category life uses the accounting guide and authorized film',
+    () {
+      final page = guide('فئات الأصول', topic: GuideTopic.assetBook);
+      for (final query in ['العمر الافتراضي للفئة', 'useful life in years']) {
+        final reply = model.reply(query, page);
+        expect(reply.topic, GuideTopic.assetBook);
+        expect(reply.text, contains('بالسنوات'));
+        expect(
+          findTutorials([
+            ...films,
+            Tutorial('asset', 'أصل', 'الأصول الثابتة', 45, '', 'abcdefghijk'),
+          ], query).first.slug,
+          'asset',
+        );
+      }
+    },
+  );
+
   test('Description and deletion guidance in the two registers', () {
     final page = guide('سجل الأصول', topic: GuideTopic.companyAssets);
     for (final q in ['وصف الصنف', 'فين أكتب وصف الأصل؟', 'add description']) {
@@ -76,6 +95,8 @@ void main() {
         'quantity',
         'الباركود',
       ),
+      'العمر المتوقع بالسنوات': (GuideTopic.assetSpecs, 'specs', 'بالسنوات'),
+      'Estimated life in years': (GuideTopic.assetSpecs, 'specs', 'بالسنوات'),
       'فين مقاسات الأصل؟': (GuideTopic.assetSpecs, 'specs', 'المواصفات'),
       'اضيف تصنيف جديد': (GuideTopic.inventoryChoices, 'item', 'إضافة للقائمة'),
     }.entries) {

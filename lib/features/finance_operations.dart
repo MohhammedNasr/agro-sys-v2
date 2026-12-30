@@ -1163,7 +1163,7 @@ class _OperationsState extends State<_Operations>
         if (admin) action,
         description,
         bi('Business unit', 'وحدة الأعمال'),
-        bi('Default life (months)', 'العمر الافتراضي بالأشهر'),
+        bi('Default life (years)', 'العمر الافتراضي بالسنوات'),
         account,
         bi('Clearing', 'التسوية'),
         bi('Reserve', 'المجمع'),
@@ -1253,7 +1253,7 @@ class _OperationsState extends State<_Operations>
               ),
             val('description'),
             val('unit'),
-            val('life'),
+            Text(assetLifeYears(b['life']), textDirection: TextDirection.ltr),
             for (final k in ['costAccount', 'clearing', 'reserve', 'expense'])
               if (b[k] == null) const Text('—') else combo(k),
           ];

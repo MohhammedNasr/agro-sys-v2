@@ -22,23 +22,27 @@ Before activation, review the ledger and unit, complete the description and conf
 
 ## Useful life by category | العمر الإنتاجي حسب الفئة
 
-1. After activating the book, open **Asset categories → Create · Asset categories**. Enter a category code, description and **Default life (months)** from 1 to 999. Check the accounts and save.
+1. After activating the book, open **Asset categories → Create · Asset categories**. Enter a category code, description and **Default life (years)**, such as 5 or 2.5. Use whole monthly periods up to 83.25 years. Check the accounts and save.
 
-   بعد تفعيل الدفتر، افتح **فئات الأصول ← إنشاء · فئات الأصول**. أدخل رمز الفئة والوصف و**العمر الافتراضي بالأشهر** من ١ إلى ٩٩٩. راجع الحسابات واحفظ.
+   بعد تفعيل الدفتر، افتح **فئات الأصول ← إنشاء · فئات الأصول**. أدخل رمز الفئة والوصف و**العمر الافتراضي بالسنوات**، مثل ٥ أو ٢٫٥. اختر مدة تعادل عددًا صحيحًا من الشهور حتى ٨٣٫٢٥ سنة. راجع الحسابات واحفظ.
 
-2. In **Add asset**, **Edit source line** or **Asset migration**, choose the category under **Financial details**. For example, a pump may inherit 60 months. Enter 48 for one pump or select **Use category life** to restore 60. Changing categories loads the new category’s life and expense account. Check both before posting.
+2. In **Add asset**, **Edit source line** or **Asset migration**, choose the category under **Financial details**. For example, a pump may inherit 5 years. Enter 4 for one pump or select **Use category life** to restore 5. Changing categories loads the new category’s life and expense account. Check both before posting.
 
-   في شاشة إضافة الأصل أو تعديل سطر المصدر أو ترحيل الأصول السابقة، اختر الفئة ضمن **البيانات المالية**. مثلاً إذا كان عمر فئة المضخات ٦٠ شهرًا، يمكنك إدخال ٤٨ لمضخة واحدة أو اختيار **استعادة عمر الفئة** للعودة إلى ٦٠. عند تغيير الفئة راجع العمر وحساب المصروف الجديدين قبل الترحيل.
+   في شاشة إضافة الأصل أو تعديل سطر المصدر أو ترحيل الأصول السابقة، اختر الفئة ضمن **البيانات المالية**. مثلاً إذا كان عمر فئة المضخات ٥ سنوات، يمكنك إدخال ٤ لمضخة واحدة أو اختيار **استعادة عمر الفئة** للعودة إلى ٥. عند تغيير الفئة راجع العمر وحساب المصروف الجديدين قبل الترحيل.
 
-3. In Excel, enter the category code and leave **Life Months** blank to inherit its default. A value in that column overrides the life for that row only. The same rule applies to the optional life field on each project capitalization line.
+3. In Excel, enter the category code and leave **Life Years** blank to inherit its default. A value in that column overrides the life for that row only. The same rule applies to the optional life field on each project capitalization line.
 
-   في ملف Excel أدخل رمز الفئة واترك عمود **Life Months** فارغًا لاستخدام عمر الفئة. أي رقم تُدخله يخص أصل هذا السطر وحده. تنطبق القاعدة نفسها على حقل العمر الاختياري في كل سطر من رسملة المشروعات.
+   في ملف Excel أدخل رمز الفئة واترك عمود **Life Years** فارغًا لاستخدام عمر الفئة. أي رقم تُدخله يخص أصل هذا السطر وحده. تنطبق القاعدة نفسها على حقل العمر الاختياري في كل سطر من رسملة المشروعات.
+
+Legacy files headed **Life Months** are still interpreted in months. In the warehouse register, estimated years are optional and independent of the accounting schedule.
+
+القوالب القديمة بعنوان **Life Months** تستخدم الشهور. العمر المتوقع في سجل عهد المخازن اختياري ولا يغيّر جدول الإهلاك.
 
 ## Edit an asset category | تعديل فئة أصول
 
-As a company administrator, open **Fixed Assets → Assets → Tasks → Setup → Asset categories**. Select the corporate book, find the category and choose **Edit** beside its code. Change the description, default life (1–999 whole months) or the asset cost, clearing, accumulated depreciation and depreciation expense accounts. Select **Save and close**. The code and book stay fixed. The new defaults are available for future additions. Saving the category leaves previously saved assets and journals unchanged.
+As a company administrator, open **Fixed Assets → Assets → Tasks → Setup → Asset categories**. Select the corporate book, find the category and choose **Edit** beside its code. Change the description, default life in years or the asset cost, clearing, accumulated depreciation and depreciation expense accounts. Select **Save and close**. The code and book stay fixed. The new defaults are available for future additions. Saving the category leaves previously saved assets and journals unchanged.
 
-بصفتك مسؤول الشركة، افتح **الأصول الثابتة ← الأصول ← المهام ← الإعداد ← فئات الأصول**. اختر الدفتر المؤسسي وابحث عن الفئة ثم اضغط **تعديل** بجوار رمزها. عدّل الوصف أو العمر الافتراضي (من ١ إلى ٩٩٩ شهرًا صحيحًا) أو حسابات تكلفة الأصل والتسوية ومجمع الإهلاك ومصروف الإهلاك. اختر **حفظ وإغلاق**. يظل رمز الفئة والدفتر ثابتين. تُستخدم الإعدادات الجديدة للإضافات اللاحقة وتظل الأصول والقيود المحفوظة كما هي.
+بصفتك مسؤول الشركة، افتح **الأصول الثابتة ← الأصول ← المهام ← الإعداد ← فئات الأصول**. اختر الدفتر المؤسسي وابحث عن الفئة ثم اضغط **تعديل** بجوار رمزها. عدّل الوصف أو العمر الافتراضي بالسنوات أو حسابات تكلفة الأصل والتسوية ومجمع الإهلاك ومصروف الإهلاك. اختر **حفظ وإغلاق**. يظل رمز الفئة والدفتر ثابتين. تُستخدم الإعدادات الجديدة للإضافات اللاحقة وتظل الأصول والقيود المحفوظة كما هي.
 
 ## New purchases | المشتريات الجديدة
 
@@ -82,7 +86,7 @@ An administrator opens **Fixed Assets → Assets → Asset migration** after sel
 
 For a pivot costing EGP 120,000 with zero residual, a 60-month life, January 2024 depreciation start and January 2026 cutover, the schedule contains 24 charges of EGP 2,000. Opening reserve is EGP 48,000. Net book value is EGP 72,000. January 2026 is month 25.
 
-مثال لجهاز ري محوري تكلفته ١٢٠٬٠٠٠ جنيه، قيمته التخريدية صفر وعمره ٦٠ شهراً. إذا بدأ الإهلاك في يناير ٢٠٢٤ والتحويل في يناير ٢٠٢٦، تظهر ٢٤ دفعة شهرية كل منها ٢٬٠٠٠ جنيه. مجمع الإهلاك الافتتاحي ٤٨٬٠٠٠ جنيه والصافي ٧٢٬٠٠٠ جنيه. يناير ٢٠٢٦ هو الشهر رقم ٢٥.
+مثال لجهاز ري محوري تكلفته ١٢٠٬٠٠٠ جنيه، قيمته التخريدية صفر وعمره ٥ سنوات. إذا بدأ الإهلاك في يناير ٢٠٢٤ والتحويل في يناير ٢٠٢٦، تظهر ٢٤ دفعة شهرية كل منها ٢٬٠٠٠ جنيه. مجمع الإهلاك الافتتاحي ٤٨٬٠٠٠ جنيه والصافي ٧٢٬٠٠٠ جنيه. يناير ٢٠٢٦ هو الشهر رقم ٢٥.
 
 Install [the FA conversion migration](../supabase/migrations/20261230000100_fa_migration.sql) in migration order. On the previous database version only the local calculation preview is available. It cannot verify GL or import records. The included asset book test runs [the rollback-only migration cases](../supabase/tests/asset_migration.sql).
 

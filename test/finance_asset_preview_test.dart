@@ -90,9 +90,9 @@ void main() {
   ) async {
     await open(t, arabic: true, empty: true);
     await tap(t, 'احسب');
-    expect(find.textContaining('أدخل عمراً'), findsOneWidget);
+    expect(find.textContaining('اكتب العمر بالسنوات'), findsOneWidget);
     await t.enterText(find.byType(TextFormField).at(0), '١٢٠٠٠');
-    await t.enterText(find.byType(TextFormField).at(2), '٦٠');
+    await t.enterText(find.byType(TextFormField).at(2), '٥');
     await t.enterText(find.byType(TextFormField).at(3), '٢٠٢٦-٠١-٠١');
     await tap(t, 'منتصف الشهر');
     await tap(t, 'احسب');

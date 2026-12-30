@@ -93,6 +93,7 @@ void main() {
         await type(k('entry-type'), 'كمبيوتر');
         await type(k('entry-units'), '٢');
         await type(k('entry-location'), 'مكتب');
+        await type(k('entry-extra:العمر المتوقع|number|سنة'), '٤٫٥');
         expect(find.text('وصف'), findsOneWidget);
         await type(k('entry-notes'), 'شاشة مكتب\nHDMI ٢');
         await tap(k('track-individual'));
@@ -118,6 +119,8 @@ void main() {
         final write = saved.single;
         expect(write['notes'], 'شاشة مكتب\nHDMI ٢');
         expect(write['width'], '100');
+        expect(write['extra:العمر المتوقع|number|سنة'], '4.5');
+        expect(write.containsKey('life'), isFalse);
         expect(write[key], 'OLED');
         expect((write['purchases'] as List).single['price'], '12.50');
         expect(

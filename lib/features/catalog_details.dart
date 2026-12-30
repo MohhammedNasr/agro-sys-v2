@@ -537,6 +537,14 @@ extension _DetailForm on _EntryFormState {
         }
       }
     }
+    if (key == estimatedLifeKey &&
+        (!RegExp(r'^[0-9]{1,3}(\.[0-9]{1,6})?$').hasMatch(text) ||
+            double.parse(text) <= 0)) {
+      return bi(
+        'Enter years, e.g. 5 or 2.5, or leave blank.',
+        'اكتب عدد السنوات، مثل ٥ أو ٢٫٥، أو اترك الخانة فارغة.',
+      );
+    }
     if (_numericField(key)) {
       final reg = key.endsWith('.price')
           ? r'^[0-9]{1,10}(\.[0-9]{1,2})?$'
@@ -653,6 +661,7 @@ extension _DetailForm on _EntryFormState {
       ...choices('property'),
       ...values.keys.where((k) => k.startsWith('extra:')),
     };
+    if (asset && widget.manager) props.remove(estimatedLifeKey);
     values.putIfAbsent('measure', () => 'cm');
     building = 'spec';
     panes['spec'] = (

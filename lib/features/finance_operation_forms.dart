@@ -7,7 +7,7 @@ const _assetColumns = {
   'cost': 'Cost',
   'units': 'Units',
   'day': 'In Service Date',
-  'life': 'Life Months',
+  'life': 'Life Years',
   'residual': 'Residual Value',
   'location': 'Location',
   'employee': 'Employee',
@@ -54,6 +54,9 @@ List<Data> parseOperationsExcel(
       ? 'Assets'
       : 'Statement';
   final sheet = readSheets(bytes, headers: {tab: cols.values.toList()})[tab];
+  // Old templates explicitly specify months. Never reinterpret them as years.
+  final legacyLife = assets && sheet?[1]?[6] == 'Life Months';
+  if (legacyLife) sheet![1]![6] = _assetColumns['life']!;
   // Accept workbooks downloaded before the serial heading was expanded.
   if (assets && sheet?[1]?[11] == 'Serial') {
     sheet![1]![11] = _assetColumns['serial']!;
@@ -79,7 +82,9 @@ List<Data> parseOperationsExcel(
       if (date == null || dayKey(date) != x['day'])
         throw const FormatException();
       if (assets) {
-        x['life'] = western(x['life']!.trim());
+        x['life'] = legacyLife
+            ? western(x['life']!)
+            : assetLifeMonths(x['life']!) ?? 'invalid';
         if (migration) {
           if (x['residual']!.trim().isEmpty) {
             throw const FormatException();
@@ -128,8 +133,8 @@ List<Data> parseOperationsExcel(
 }
 
 String get _lifeError => bi(
-  'Enter a useful life of 1 to 999 whole months.',
-  'أدخل العمر الإنتاجي بعدد صحيح من ١ إلى ٩٩٩ شهرًا.',
+  'Enter years, for example 5 or 2.5. Use whole monthly periods up to 83.25 years.',
+  'اكتب العمر بالسنوات، مثل ٥ أو ٢٫٥. لازم يعادل عدد شهور كامل وبحد أقصى ٨٣٫٢٥ سنة.',
 );
 
 String get _categoryDescriptionError => bi(
@@ -150,7 +155,8 @@ extension _OperationForms on _OperationsState {
         .firstOrNull;
   }
 
-  String get selectedLife => western((fields['life'] ?? '').toString().trim());
+  String get selectedLife =>
+      assetLifeMonths((fields['life'] ?? '').toString()) ?? 'invalid';
 
   bool get warehouseDraftEdit =>
       form == 'prepare' &&
@@ -267,6 +273,9 @@ extension _OperationForms on _OperationsState {
         fields['life'] = category?['body']['life'] ?? '';
       }
     }
+    if (const {'prepare', 'migration', 'category', 'add'}.contains(k)) {
+      fields['life'] = assetLifeYears(fields['life']);
+    }
     if (k == 'depreciation') {
       final start = DateTime.parse(b['depreciationStart'] ?? b['day']);
       final next = DateTime(
@@ -357,7 +366,10 @@ extension _OperationForms on _OperationsState {
     for (final k in ['life', 'units', 'last4', 'day', 'endDay']) {
       if (result[k] != null) result[k] = western(result[k].toString());
     }
-    if (result.containsKey('life')) result['life'] = selectedLife;
+    if (result.containsKey('life') &&
+        const {'add', 'prepare', 'migration'}.contains(form)) {
+      result['life'] = selectedLife;
+    }
     return result;
   }
 
@@ -530,8 +542,8 @@ extension _OperationForms on _OperationsState {
     final defaultLife = assetCategory(fields['category'])?['body']['life'];
     final life = field(
       'life',
-      form == 'category' ? 'Default life (months) *' : 'Life in months *',
-      form == 'category' ? 'العمر الافتراضي بالأشهر *' : 'العمر بالأشهر *',
+      form == 'category' ? 'Default life (years) *' : 'Life in years *',
+      form == 'category' ? 'العمر الافتراضي بالسنوات *' : 'العمر بالسنوات *',
       number: true,
       lock: form != 'category' && defaultLife == null,
     );
@@ -689,7 +701,9 @@ extension _OperationForms on _OperationsState {
               ])
                 RecordValue(
                   label: fieldName(k),
-                  value: k == 'residual'
+                  value: k == 'life'
+                      ? assetLifeYears(b[k])
+                      : k == 'residual'
                       ? fmt(b[k])
                       : b[k] is List
                       ? b[k].join('-')
@@ -782,8 +796,8 @@ extension _OperationForms on _OperationsState {
               Text(
                 migrating
                     ? bi(
-                        'This will complete the existing warehouse draft with historical depreciation. Verify the total cost, original dates and useful life in months.',
-                        'سيتم استكمال مسودة المخزن نفسها بالإهلاك التاريخي. راجع إجمالي التكلفة والتواريخ الأصلية والعمر بالأشهر.',
+                        'This will complete the existing warehouse draft with historical depreciation. Verify the total cost, original dates and useful life in years.',
+                        'سيتم استكمال مسودة المخزن نفسها بالإهلاك التاريخي. راجع إجمالي التكلفة والتواريخ الأصلية والعمر بالسنوات.',
                       )
                     : bi(
                         'Save an incomplete draft while collecting details. Use Ready to post only for a current addition. For earlier depreciation, save the draft and choose Asset migration on this row.',
@@ -865,7 +879,7 @@ extension _OperationForms on _OperationsState {
                   change: (v) {
                     final defaults = assetCategory(v)?['body'];
                     fields['expense'] = defaults?['expense'];
-                    fields['life'] = defaults?['life'] ?? '';
+                    fields['life'] = assetLifeYears(defaults?['life']);
                     lifeRevision++;
                   },
                 ),
@@ -876,17 +890,17 @@ extension _OperationForms on _OperationsState {
                 if (defaultLife != null)
                   RecordValue(
                     label: bi(
-                      'Category default (months)',
-                      'عمر الفئة الافتراضي بالأشهر',
+                      'Category default (years)',
+                      'عمر الفئة الافتراضي بالسنوات',
                     ),
-                    value: '$defaultLife',
+                    value: assetLifeYears(defaultLife),
                     identifier: true,
                   ),
                 if (defaultLife != null && selectedLife != defaultLife)
                   button(
                     bi('Use category life', 'استعادة عمر الفئة'),
                     () => updateForm(() {
-                      fields['life'] = defaultLife;
+                      fields['life'] = assetLifeYears(defaultLife);
                       lifeRevision++;
                     }),
                   ),
@@ -1175,7 +1189,7 @@ extension _OperationForms on _OperationsState {
           'cost': 'التكلفة',
           'units': 'الوحدات',
           'day': 'التاريخ',
-          'life': 'العمر بالشهور',
+          'life': 'العمر بالسنوات',
           'residual': 'القيمة التخريدية',
           'location': 'الموقع',
           'employee': 'الموظف',
@@ -1230,8 +1244,8 @@ extension _OperationForms on _OperationsState {
       ),
       if (asset)
         bi(
-          'Up to 200 assets. Enter description, category code, cost, units, date and location. Leave Life Months blank for the category default or enter 1–999 months for that asset.',
-          'حتى ٢٠٠ أصل. أدخل الوصف ورمز الفئة والتكلفة والوحدات والتاريخ والموقع. اترك العمر فارغاً لاستخدام عمر الفئة أو أدخل من ١ إلى ٩٩٩ شهرًا لهذا الأصل.',
+          'Up to 200 assets. Leave Life Years blank to use the category default, or enter years such as 5 or 2.5. Older Life Months templates still use months.',
+          'حتى ٢٠٠ أصل. اترك العمر فارغًا لاستخدام عمر الفئة أو اكتب بالسنوات مثل ٥ أو ٢٫٥. القوالب القديمة التي تحمل عنوان Life Months تظل بالشهور.',
         )
       else
         bi(
@@ -1290,6 +1304,8 @@ extension _OperationForms on _OperationsState {
                   Text(
                     ['amount', 'cost', 'residual'].contains(k)
                         ? fmt(row[k])
+                        : k == 'life'
+                        ? assetLifeYears(row[k])
                         : row[k],
                   ),
               ],

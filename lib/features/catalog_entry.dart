@@ -400,6 +400,22 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                         onPressed: () => open(false),
                       ),
                     ),
+                  if (manager && canRegister)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 14),
+                      child: WorkspaceOption(
+                        label: _registerTitle(true),
+                        translateLabel: false,
+                        icon: Icons.computer_outlined,
+                        detail: Text(
+                          bi(
+                            'Record and label equipment and furniture already on site.',
+                            'سجّل الأجهزة والأثاث الموجود في الشركة واطبع الباركود.',
+                          ),
+                        ),
+                        onPressed: () => visit(PageLinks.assets),
+                      ),
+                    ),
                   if (canRegister) ...[
                     OutlinedButton.icon(
                       icon: const Icon(Icons.table_rows_outlined),
@@ -432,6 +448,9 @@ class _CatalogEntryPageState extends State<CatalogEntryPage> {
                               (film) => manager
                                   ? const {
                                       'manager-item',
+                                      'manager-asset',
+                                      'manager-quantity',
+                                      'manager-specs',
                                       'manager-edit',
                                       'manager-print',
                                       'manager-csv',

@@ -481,7 +481,11 @@ extension _AssetMigration on _OperationsState {
   List<Widget> migrationTotals(Data b, List<Data> months) => [
     _wrap([
       RecordValue(label: fieldName('category'), value: b['category']),
-      RecordValue(label: fieldName('life'), value: b['life'], identifier: true),
+      RecordValue(
+        label: fieldName('life'),
+        value: assetLifeYears(b['life']),
+        identifier: true,
+      ),
       RecordValue(
         label: fieldName('depreciationStart'),
         value: b['depreciationStart'],

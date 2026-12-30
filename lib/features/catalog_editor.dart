@@ -626,7 +626,13 @@ extension _Layout on _EntryFormState {
                 max: 120,
               ),
             currency(prefix),
-          ], columns: asset ? 2 : 3),
+            if (asset)
+              field(
+                estimatedLifeKey,
+                bi('Estimated life (years)', 'العمر المتوقع بالسنوات'),
+                max: 10,
+              ),
+          ]),
           if (amount.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),

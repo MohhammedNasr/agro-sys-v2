@@ -241,10 +241,8 @@ void main() {
         expect(actions, ['inv_load']);
         expect(find.text('الفترات المحاسبية'), findsNothing);
         await tap(find.text('رجوع'));
-        expect(find.text('سجل الأصول'), findsNothing);
         expect(find.text('إضافة أصل'), findsNothing);
-        await t.pumpWidget(page(location: Uri.parse('/assets')));
-        await t.pumpAndSettle();
+        await tap(find.text('سجل الأصول'));
         expect(find.text('تمت الإضافة'), findsOneWidget);
         expect(find.text('قيد المراجعة'), findsNothing);
         expect(find.text('مطلوب تعديل'), findsNothing);

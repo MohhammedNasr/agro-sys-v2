@@ -146,6 +146,7 @@ List<String> _lessons(GuideTopic? topic) => switch (topic) {
     'manager-edit',
     'manager-asset',
   ],
+  GuideTopic.assetBook => const ['asset'],
   GuideTopic.assetSpecs => const [
     'manager-specs',
     'manager-asset',

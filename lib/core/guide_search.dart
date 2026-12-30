@@ -338,6 +338,15 @@ GuideTopic? catalogTask(String query, {GuideTopic? context}) {
         r'اصل|اصول|مسلسل|سيريال|asset|serial|كراسي|كرسي|مكاتب|لابتوب|دولاب|chairs?|desks?|laptops?',
       );
   if (has(
+    r'عمر الفئه|العمر الافتراضي|العمر الانتاجي|category life|useful life|default life',
+  )) {
+    return GuideTopic.assetBook;
+  }
+  if (has(r'العمر المتوقع|estimated life') ||
+      (assetContext && has(r'عمر الاصل|العمر بالسنوات|life in years'))) {
+    return GuideTopic.assetSpecs;
+  }
+  if (has(
         r'راجع الرقم المسلسل|بالرقم المسلسل|باركود واحد|باركود مشترك|shared barcode|by quantity|by serial',
       ) ||
       (assetContext &&

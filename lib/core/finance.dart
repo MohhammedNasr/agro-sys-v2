@@ -73,6 +73,31 @@ String western(String s) => s
       (m) => (m[0]!.codeUnitAt(0) - 1632).toString(),
     )
     .replaceAll('٫', '.');
+
+/// Asset books store whole depreciation periods. The UI uses years.
+/// Six decimal places also preserve legacy periods such as 37 months.
+String assetLifeYears(Object? months) {
+  final n = int.tryParse('$months');
+  if (n == null || n < 1 || n > 999) return '';
+  return (n / 12).toStringAsFixed(6).replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
+/// Empty means inherit where allowed. Null means invalid, never silently round
+/// an entered life to a different depreciation schedule.
+String? assetLifeMonths(String years) {
+  final text = western(years).replaceAll(',', '.').replaceAll('،', '.');
+  if (text.isEmpty) return '';
+  if (!RegExp(
+    r'^(?:[0-9]{1,3}(?:\.[0-9]{1,6})?|\.[0-9]{1,6})$',
+  ).hasMatch(text)) {
+    return null;
+  }
+  final value = double.parse(text);
+  final n = (value * 12).round();
+  if (n < 1 || n > 999 || value != double.parse(assetLifeYears(n))) return null;
+  return '$n';
+}
+
 BigInt minor(String s, int scale) {
   final a = western(s);
   if (a.isEmpty) return BigInt.zero;

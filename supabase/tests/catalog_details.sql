@@ -7,7 +7,7 @@ end $$;
 set local role authenticated;
 do $details$
 declare
- base jsonb:='{"description":"Oak desk","category":"أثاث مكتبي","type":"مكتب","material":"خشب","location":"Main","condition":"مستعمل","width":"1","length":"1","measure":"m","units":"3","number":"WOOD-3","extra:تنجيد|text|":"قماش"}';
+ base jsonb:='{"description":"Oak desk","category":"أثاث مكتبي","type":"مكتب","material":"خشب","location":"Main","condition":"مستعمل","width":"1","length":"1","measure":"m","units":"3","number":"WOOD-3","extra:العمر المتوقع|number|سنة":"4.5","extra:تنجيد|text|":"قماش"}';
  invoice jsonb:='{"price":"457.29","quantity":"3","currency":"EGP","invoice":"ABC93","supplier":"Vendor91","purchaseDate":"2026-01-01"}';
  r jsonb; q jsonb; v jsonb; id_ bigint; token uuid:=gen_random_uuid();
 begin
@@ -26,6 +26,7 @@ begin
  r:=public.catalog_entry('register','{"kind":"asset","filters":{"supplier":"Vendor91","from":"2026-01-01","to":"2026-01-31"}}')#>'{rows,0}';
  id_:=(r->>'id')::bigint;
  assert r#>>'{purchases,0,price}'='457.29';
+ assert r#>>'{payload,extra:العمر المتوقع|number|سنة}'='4.5' and not (r->'payload' ? 'life');
  v:=base||jsonb_build_object('id',id_,'version',1,'key',gen_random_uuid(),'purchases',jsonb_build_array(invoice||'{"price":"482.34"}'));
  perform public.catalog_entry('asset',v);
  assert public.catalog_entry('register','{"kind":"asset","search":"WOOD-3"}')#>>'{rows,0,purchases,0,price}'='482.34';

@@ -547,7 +547,9 @@ void main() {
           );
         } else {
           expect(find.text('إضافة أصل'), findsNothing);
-          expect(find.text('سجل الأصول'), findsNothing);
+          await tap(find.text('سجل الأصول'));
+          expect(router.currentConfiguration.path, '/assets');
+          await browse('/');
           await tap(find.text('سجل الأصناف'));
           expect(router.currentConfiguration.path, '/items');
           await browse('/finance/fixed-assets');

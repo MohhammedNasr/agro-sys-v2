@@ -68,16 +68,16 @@ const _articles = <GuideTopic, _Article>{
   GuideTopic.assetSpecs: _Article(
     'Where do I enter dimensions and custody?',
     'فين مقاسات الأصل وبيانات العهدة؟',
-    'material dimensions size specification custody furniture length width height room خامة مقاسات مواصفات الطول العرض الارتفاع غرفة العهدة',
-    'In Asset register choose Add asset or Edit. Select category and type, enter the material and dimensions in Specifications and check the unit. Enter the room and custodian in Custody.',
-    'من «سجل الأصول» اختار «إضافة أصل» أو «تعديل». حدّد التصنيف والنوع. في «المواصفات» اكتب الخامة والمقاسات وراجع وحدة القياس. من «العهدة» حدّد الغرفة وصاحب العهدة.',
+    'estimated life years العمر المتوقع بالسنوات material dimensions size specification custody furniture length width height room خامة مقاسات مواصفات الطول العرض الارتفاع غرفة العهدة',
+    'In Asset register choose Add asset or Edit. Select category and type, optionally enter the estimated years, enter the material and dimensions in Specifications and check the unit. Enter the room and custodian in Custody.',
+    'من «سجل الأصول» اختار «إضافة أصل» أو «تعديل». حدّد التصنيف والنوع واكتب العمر المتوقع بالسنوات لو معروف. في «المواصفات» اكتب الخامة والمقاسات وراجع وحدة القياس. من «العهدة» حدّد الغرفة وصاحب العهدة.',
   ),
   GuideTopic.companyAssets: _Article(
     'Where do I manage company assets?',
     'أين أسجّل أجهزة الشركة والأثاث؟',
     companyAssetKeywords,
-    'Open Company → Company assets to check existing equipment. For accounting, use Fixed Assets → Asset inquiry and select the book. To buy new equipment, create an item in Inventory and select it on an asset requisition in Procurement.',
-    'لمراجعة الأجهزة والأثاث الحالي افتح الشركة ← أصول الشركة. لمراجعة الدفتر المحاسبي افتح الأصول الثابتة ← استعلام الأصول واختر الدفتر. لشراء أصل جديد سجّل الصنف في المخزون ثم اختره في طلب شراء من نوع أصل.',
+    'Warehouse managers open Asset register → Add asset. Optionally enter an estimated life in years. Only Accounting sets depreciation. Company admins can use Company → Company assets. For accounting, use Fixed Assets → Asset inquiry and select the book. To buy new equipment, create an item in Inventory and select it on an asset requisition in Procurement.',
+    'من صفحة المخازن افتح «سجل الأصول» ثم «إضافة أصل» لتسجيل الأجهزة والأثاث الموجود. العمر المتوقع بالسنوات اختياري، والإهلاك مسؤولية الحسابات. لمسؤول الشركة، افتح الشركة ← أصول الشركة. لمراجعة الدفتر المحاسبي افتح الأصول الثابتة ← استعلام الأصول واختر الدفتر. لشراء أصل جديد سجّل الصنف في المخزون ثم اختره في طلب شراء من نوع أصل.',
   ),
   GuideTopic.assetOrStock: _Article(
     'Should I use fixed assets or inventory?',
@@ -97,8 +97,8 @@ const _articles = <GuideTopic, _Article>{
     'Why can’t I add an asset?',
     'لماذا لا يظهر زر إضافة أصل؟',
     'activate corporate book books missing asset setup useful life category default تفعيل دفتر مؤسسي دفاتر الاصول اصل اضافة عمر إنتاجي فئة',
-    'An administrator activates the corporate book, then opens Asset categories and sets a default life in months for each category. Select a category when adding an asset. You can change its life before posting or choose Use category life to restore the default. Check the FA period for the service date.',
-    'يفعّل المسؤول الدفتر المؤسسي ثم يفتح فئات الأصول ويحدّد العمر الافتراضي لكل فئة بالأشهر. عند إضافة أصل، اختر الفئة ثم عدّل عمر الأصل قبل الترحيل عند الحاجة. اختر «استعادة عمر الفئة» للعودة إلى القيمة الافتراضية. راجع فترة الأصول لشهر بدء الخدمة.',
+    'An administrator activates the corporate book, then opens Asset categories and sets a default life in years for each category. Select a category when adding an asset. You can change its life before posting or choose Use category life to restore the default. Check the FA period for the service date.',
+    'يفعّل المسؤول الدفتر المؤسسي ثم يفتح فئات الأصول ويحدّد العمر الافتراضي لكل فئة بالسنوات. عند إضافة أصل، اختر الفئة ثم عدّل عمر الأصل قبل الترحيل عند الحاجة. اختر «استعادة عمر الفئة» للعودة إلى القيمة الافتراضية. راجع فترة الأصول لشهر بدء الخدمة.',
   ),
   GuideTopic.assetMove: _Article(
     'How do I move an asset to another employee?',
