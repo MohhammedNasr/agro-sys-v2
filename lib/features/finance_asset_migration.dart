@@ -51,7 +51,7 @@ extension _AssetMigration on _OperationsState {
                         'category',
                         'comments',
                       ].any((k) => (fields[k] ?? '') != '')) &&
-              !await host._confirm(
+              !await _confirmOperation(
                 opLabel('migration'),
                 bi(
                   'Switch entry method and discard these unsaved inputs?',
@@ -279,6 +279,34 @@ extension _AssetMigration on _OperationsState {
   }
 
   Future<void> previewMigration() => run(() async {
+    if (popup) {
+      final rows = form == 'migration_upload' ? upload : [payload()];
+      final matches =
+          await host.widget.request('op_list', {
+                'book': scope,
+                'assetNumbers': [for (final row in rows) row['number']],
+              })
+              as List;
+      if (!mounted) return;
+      // Never replace the version the operator opened with a fresher one.
+      if (selected != null &&
+          !matches.any(
+            (r) =>
+                r['id'] == selected!['id'] &&
+                r['version'] == selected!['version'],
+          )) {
+        throw FormatException(
+          bi(
+            'Refresh the warehouse draft before migrating.',
+            'حدّث مسودة المخزن قبل الترحيل.',
+          ),
+        );
+      }
+      all = [
+        ...all.where((r) => r['kind'] != 'asset'),
+        ...matches.cast<Data>(),
+      ];
+    }
     final data = migrationPayload();
     Data response;
     try {
@@ -310,7 +338,7 @@ extension _AssetMigration on _OperationsState {
     if (checked['token'] == null) return;
     final count = (checked['review'] as List).length;
     final drafts = checked['drafts'];
-    final confirmed = await host._confirm(
+    final confirmed = await _confirmOperation(
       bi('Approve asset migration', 'اعتماد ترحيل الأصول'),
       bi(
         'Import $count assets into $scope and create $drafts depreciation drafts? No acquisition or opening entry will be created. Check the asset cost in GL separately. No journal will be posted automatically.',
@@ -327,11 +355,15 @@ extension _AssetMigration on _OperationsState {
               })
               as Data;
       if (!mounted) return;
-      go('inquiry');
+      if (!popup) go('inquiry');
       message = bi(
         'Imported ${result['count']} assets · ${result['months']} months · ${result['drafts']} GL drafts. Review Historical depreciation before posting.',
         'تم استيراد ${result['count']} من الأصول · ${result['months']} شهر إهلاك · ${result['drafts']} مسودة قيد. راجع الإهلاك التاريخي قبل الترحيل.',
       );
+      if (popup) {
+        Navigator.pop(context, (destination: 'inquiry', message: message));
+        return;
+      }
       await refresh();
     });
   }
@@ -567,7 +599,7 @@ extension _AssetMigration on _OperationsState {
               else
                 _link(
                   '#${row["journal"]} · ${historyStatus(row["status"])}',
-                  () => host._review(journalId: row['journal']),
+                  () => assetJournal(row['journal']),
                 ),
             ],
         ],

@@ -9,7 +9,10 @@ extension _FinanceGuidance on _FinancePageState {
       'انتظر اكتمال الطلب الحالي.',
     );
     final home = bi('Home', 'الرئيسية');
-    final area = _areaKey.currentState;
+    final pageState = _areaKey.currentState;
+    final area = pageState is _OperationsState
+        ? pageState.editorKey.currentState ?? pageState
+        : pageState;
     final working = switch (area) {
       _PayablesState s => s.busy,
       _ReceivablesState s => s.busy,

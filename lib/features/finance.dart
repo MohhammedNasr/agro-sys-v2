@@ -42,6 +42,7 @@ part 'inventory_forms.dart';
 part 'finance_app_finder.dart';
 part 'finance_operations.dart';
 part 'asset_accounting.dart';
+part 'finance_asset_register.dart';
 part 'finance_procurement.dart';
 part 'finance_repairs.dart';
 part 'finance_repair_ap.dart';
@@ -1031,6 +1032,15 @@ class _FinancePageState extends FinanceHomeState {
   void _back() {
     if (widget.inventoryOnly) {
       widget.exitWorkspace?.call();
+      return;
+    }
+    // Asset tools have the same parent even when opened from a bookmark.
+    // Procurement shares the FA engine, but keeps its own navigation.
+    if (page == _Page.operations &&
+        module == 'FA' &&
+        !_procurement.contains(operationView) &&
+        _hasAssetRegister) {
+      _openAssetRegister();
       return;
     }
     _go(switch (page) {

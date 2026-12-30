@@ -410,12 +410,14 @@ GuideTopic? catalogTask(String query, {GuideTopic? context}) {
     return GuideTopic.assetSpecs;
   }
   if ((inCatalog ||
-          has(r'تصدير (?:الكل|النتايج|النتائج)|^(?:csv|excel|اكسل|اكسيل)$')) &&
+          has(
+            r'تصدير (?:الكل|النتايج|النتائج)|^(?:(?:تصدير|export) )?(?:csv|excel|اكسل|اكسيل)$',
+          )) &&
       has(r'csv|export|excel|تصدير|اصدر|انزل|اكسل|اكسيل')) {
     return GuideTopic.registerExport;
   }
   if (has(
-        r'باقي الاصناف|باقي الاصول|الصفحه التاليه|نسخ رابط السجل|register link|next page',
+        r'باقي الاصناف|باقي الاصول|الصفحه التاليه|(?:نسخ|مشاركه) رابط السجل|register link|next page',
       ) ||
       inCatalog &&
           has(

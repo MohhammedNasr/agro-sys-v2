@@ -197,6 +197,10 @@ extension _OperationForms on _OperationsState {
   }
 
   void edit(String k, [Data? row]) {
+    if (assetPage) {
+      openAssetEditor(k, row);
+      return;
+    }
     if (k == 'book') {
       openBook(row);
       return;

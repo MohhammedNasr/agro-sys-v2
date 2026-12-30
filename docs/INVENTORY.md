@@ -56,7 +56,7 @@ Online operation, one SKU and lot or serial per movement, whole units for purcha
 
 ## Inventory entry registers
 
-The entry-only warehouse login can see only its own item and asset submissions for the assigned warehouse. Corrections reuse the record and return it to review. Approval locks editing. A reviewer who opened a previous version must reload. The CSV button exports the entire authorized register regardless of the current search or page. Import barcode columns into Excel as text to preserve leading zeros.
+The entry-only warehouse login can see only its own item and asset submissions for the assigned warehouse. Corrections reuse the record and return it to review. Approval locks editing. A reviewer who opened a previous version must reload. Choose **Export CSV** to download all pages. When a search or filter is active, choose **Export results CSV** for the matching rows or **Export all CSV** for the whole authorized register. Import barcode columns into Excel as text to preserve leading zeros.
 
 Use one item record per combination of product, specification and color. Copy a row to start a variant with a fresh SKU and barcode. The copy button does not create stock. Print the requested number of identical labels for interchangeable units. For individually tracked devices, enter the manufacturer serial or generate an internal serial for one asset. These are internal Code 128 labels. The PDF supports 24 cut-out labels per A4 page or a 64 × 34 mm roll at actual size.
 

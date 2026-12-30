@@ -49,19 +49,27 @@ class _WarehouseRepository extends _Repository {
     'test',
     authOptions: const AuthClientOptions(autoRefreshToken: false),
     httpClient: MockClient((request) async {
-      final action = jsonDecode(request.body)['p_action'] as String;
+      const book = {
+        'id': 1,
+        'kind': 'book',
+        'state': 'active',
+        'code': 'Main',
+        'body': {'unit': 'BU1', 'description': 'Corporate'},
+      };
+      final payload = jsonDecode(request.body);
+      final action = payload['p_action'] as String;
       calls.add(action);
       final result = switch (action) {
         'load' => {'setup': fixture, 'version': 1},
         'period_overview' || 'period_list' => [],
+        'op_list' when payload['p_data']?['assetView'] != null => {
+          'rows': [],
+          'books': [book],
+          'book': 'Main',
+          'next': null,
+        },
         'op_list' => [
-          {
-            'id': 1,
-            'kind': 'book',
-            'state': 'active',
-            'code': 'Main',
-            'body': {'unit': 'BU1', 'description': 'Corporate'},
-          },
+          book,
           {
             'id': 2,
             'kind': 'category',
@@ -435,7 +443,11 @@ void main() {
         );
         addTearDown(router.dispose);
         final provider = PlatformRouteInformationProvider(
-          initialRouteInformation: RouteInformation(uri: Uri.parse('/assets')),
+          initialRouteInformation: RouteInformation(
+            uri: Uri.parse(
+              role == 'manager' ? '/finance/asset-depreciation' : '/assets',
+            ),
+          ),
         );
         addTearDown(provider.dispose);
         await t.pumpWidget(
@@ -464,29 +476,14 @@ void main() {
           expect(router.currentConfiguration.path, path);
         }
 
+        if (role == 'manager') {
+          // Launch directly on a tool without the register in navigation history.
+          expect(find.text('الإهلاك'), findsWidgets);
+          await tap(find.text('رجوع'));
+          expect(router.currentConfiguration.path, '/assets');
+        }
         expect(find.text('سجل الأصول'), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('copy-register-link')),
-          findsOneWidget,
-        );
-        String? copied;
-        t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          (call) async {
-            if (call.method == 'Clipboard.setData') {
-              copied = call.arguments['text'];
-            }
-            return null;
-          },
-        );
-        addTearDown(
-          () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-            SystemChannels.platform,
-            null,
-          ),
-        );
-        await tap(find.byKey(const ValueKey('copy-register-link')));
-        expect(copied, 'https://agro-sys-v2.vercel.app/assets');
+        expect(find.byKey(const ValueKey('copy-register-link')), findsNothing);
         expect(
           find.byKey(const ValueKey('asset-accounting-tools')),
           role == 'warehouse' ? findsNothing : findsOneWidget,
@@ -547,8 +544,7 @@ void main() {
         await tap(find.byKey(const ValueKey('warehouse-items')));
         expect(router.currentConfiguration.path, '/items');
         expect(find.text('سجل الأصناف'), findsOneWidget);
-        await tap(find.byKey(const ValueKey('copy-register-link')));
-        expect(copied, 'https://agro-sys-v2.vercel.app/items');
+        expect(find.byKey(const ValueKey('copy-register-link')), findsNothing);
         await browse('/');
         if (role == 'admin') {
           await tap(find.byKey(const ValueKey('finance-INV')));
@@ -574,8 +570,7 @@ void main() {
             router.currentConfiguration.path,
             '/finance/asset-depreciation',
           );
-          await tap(find.text('المهام'));
-          await tap(find.text('سجل الأصول'));
+          await tap(find.text('رجوع'));
           expect(router.currentConfiguration.path, '/assets');
           expect(find.text('إضافة أصل'), findsOneWidget);
           await browse('/finance/fixed-assets');
@@ -584,8 +579,26 @@ void main() {
           await browse('/finance/assets');
           expect(find.text('إضافات معلقة'), findsWidgets);
           expect(find.text('إضافة أصل يدوياً'), findsNothing);
+          await tap(find.byKey(const ValueKey('finance-tasks')));
+          await tap(find.text('الإهلاك'));
+          expect(provider.value.uri.toString(), '/finance/asset-depreciation');
+          expect(find.text('الإهلاك'), findsWidgets);
+          await tap(find.text('رجوع'));
+          expect(provider.value.uri.toString(), '/assets');
+          expect(find.text('سجل الأصول'), findsOneWidget);
+          await browse('/finance/assets');
+          await t.sendKeyEvent(LogicalKeyboardKey.escape);
+          await t.pumpAndSettle();
+          expect(router.currentConfiguration.path, '/assets');
+          expect(find.text('سجل الأصول'), findsOneWidget);
           await browse('/finance/asset-depreciation');
           expect(find.text('الإهلاك'), findsWidgets);
+          await router.popRoute();
+          await t.pumpAndSettle();
+          expect(router.currentConfiguration.path, '/assets');
+          await browse('/purchasing/orders');
+          await tap(find.text('رجوع'));
+          expect(router.currentConfiguration.path, '/');
           await browse('/finance');
           await tap(find.text('الأصول'));
           await tap(find.text('سجل الأصول'));
@@ -1090,7 +1103,12 @@ void main() {
       await tap(find.text('إضافة أصل يدوياً'));
       expect(find.text('يُخصّص عند الحفظ'), findsOneWidget);
       expect(find.text('الرقم المسلسل'), findsOneWidget);
-      await tap(find.text('اسأل أجرونوفا'));
+      await tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('asset-operation-editor')),
+          matching: find.byTooltip('اسأل أجرونوفا'),
+        ),
+      );
       expect(find.text('أدخل الوصف.'), findsOneWidget);
       expect(find.text('أدخل رقم الأصل.'), findsNothing);
       expect(tester.takeException(), isNull);

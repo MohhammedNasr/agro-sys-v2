@@ -16,7 +16,7 @@ Vercel builds the Flutter frontend with `tool/build_hosted_web.sh`. The Windows 
 
 ### Sharing a page
 
-Copy the address bar after opening a page. The [asset register](https://agro-sys-v2.vercel.app/assets) and [item register](https://agro-sys-v2.vercel.app/items) also have **نسخ الرابط** for users in the desktop window. Other useful links include [inventory](https://agro-sys-v2.vercel.app/inventory), [warehouses](https://agro-sys-v2.vercel.app/warehouses), [projects](https://agro-sys-v2.vercel.app/projects) and [daily attendance](https://agro-sys-v2.vercel.app/attendance).
+To share the [asset register](https://agro-sys-v2.vercel.app/assets) or [item register](https://agro-sys-v2.vercel.app/items), copy its URL from the browser address bar. Recipients sign in with their own permissions. Other useful links include [inventory](https://agro-sys-v2.vercel.app/inventory), [warehouses](https://agro-sys-v2.vercel.app/warehouses), [projects](https://agro-sys-v2.vercel.app/projects) and [daily attendance](https://agro-sys-v2.vercel.app/attendance).
 
 Use **Assets → Asset register** (**الأصول ← سجل الأصول**) for equipment and furniture. The warehouse manager records each asset and its purchase price once. An authorized accountant selects **Accounting** (**المحاسبة**) on the same row to complete the financial details. Books, depreciation, posting and financial reports require separate permissions. Use **Inventory** (**المخزون**) for consumables, spare parts and stock movements.
 

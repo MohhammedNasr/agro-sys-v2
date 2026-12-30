@@ -96,12 +96,49 @@ void main() {
       },
     },
   ];
+  dynamic pageResponse(Data p, List<Data> records) {
+    if (!p.containsKey('assetView')) return records;
+    final view = p['assetView'];
+    final books = records
+        .where((r) => r['kind'] == 'book' && r['state'] == 'active')
+        .toList();
+    final book =
+        books.where((r) => r['code'] == p['book']).firstOrNull?['code'] ??
+        books.firstOrNull?['code'] ??
+        '';
+    final rows = records.where((r) {
+      final Data b = r['body'];
+      if (view != 'book' && b['book'] != book) return false;
+      final included = switch (view) {
+        'asset' || 'source' =>
+          r['kind'] == 'asset' && ['new', 'hold', 'ready'].contains(r['state']),
+        'inquiry' =>
+          r['kind'] == 'asset' && ['posted', 'retired'].contains(r['state']),
+        'book' => r['kind'] == 'book' || r['kind'] == 'book_draft',
+        'category' || 'event' => r['kind'] == view,
+        _ => r['kind'] == 'asset' && r['state'] == 'posted',
+      };
+      return included &&
+          '${r['code']} ${b.values.join(' ')}'.toLowerCase().contains(
+            p['search'].toString().toLowerCase(),
+          );
+    }).toList();
+    if (view == 'asset' || view == 'source')
+      rows.sort(
+        (a, b) => (int.tryParse(a['body']['number'] ?? '') ?? 0).compareTo(
+          int.tryParse(b['body']['number'] ?? '') ?? 0,
+        ),
+      );
+    return {'rows': rows, 'book': book, 'books': books, 'next': null};
+  }
+
   Future<void> launch(
     WidgetTester t, {
     double width = 1390,
     double scale = 1,
     List<Data>? items,
     Data? setup,
+    Future<dynamic> Function(Data)? onList,
     List<Data>? periods,
     Future<dynamic> Function(String, Data)? onSave,
     bool admin = true,
@@ -134,7 +171,10 @@ void main() {
               admin: admin,
               taskCounts: () async => {'additions': 1},
               request: (a, p) async => switch (a) {
-                'op_list' => items ?? records,
+                'op_list' =>
+                  onList != null
+                      ? await onList(p)
+                      : pageResponse(p, items ?? records),
                 'op_ledger' => <Data>[],
                 'period_list' => periods ?? <Data>[],
                 'load' => {'setup': setup ?? fixture, 'version': 1},
@@ -148,8 +188,20 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  Finder editorText(String value) => find.descendant(
+    of: find.byKey(const ValueKey('asset-operation-editor')),
+    matching: find.text(value),
+  );
   Future<void> tap(WidgetTester t, String s) async {
-    final f = find.text(s).first;
+    final modal = find.byKey(const ValueKey('asset-operation-editor'));
+    final match = find.descendant(of: modal, matching: find.text(s));
+    final f = modal.evaluate().isNotEmpty && ['Back', 'رجوع'].contains(s)
+        ? find
+              .descendant(of: modal, matching: find.byType(PopupCloseButton))
+              .first
+        : match.evaluate().isNotEmpty
+        ? match.first
+        : find.text(s).first;
     await t.ensureVisible(f);
     await t.pumpAndSettle();
     await t.tap(f);
@@ -243,9 +295,9 @@ void main() {
       expect(find.text('Things to Finish'), findsOneWidget);
       expect(find.text('Create manual journal'), findsOneWidget);
       await openAdditions(t);
-      expect(find.text('Additions'), findsOneWidget);
+      expect(find.text('Pending additions'), findsOneWidget);
       await tap(t, 'Center pivot');
-      expect(find.text('Edit source line'), findsOneWidget);
+      expect(editorText('Edit source line'), findsOneWidget);
       final field = t.widget<TextField>(
         find.widgetWithText(TextField, '300.50'),
       );
@@ -586,7 +638,7 @@ void main() {
     );
     await openAdditions(t);
     await tap(t, 'Center pivot');
-    expect(find.text('5'), findsOneWidget);
+    expect(editorText('5'), findsOneWidget);
     await tap(t, 'استعادة عمر الفئة');
     expect(find.text('5'), findsNothing);
     expect(find.text('3'), findsWidgets);
@@ -707,6 +759,183 @@ void main() {
     await enter(t, 'Search all fields', 'fa-test-2');
     expect(find.text('FA-TEST-2'), findsOneWidget);
     expect(find.text('FA-TEST-10'), findsNothing);
+  });
+
+  testWidgets('Asset page cursors, search reset and editor preserve context', (
+    t,
+  ) async {
+    appLanguage.value = 'en';
+    final calls = <Data>[];
+    final cursor = {
+      'id': '20',
+      'view': 'asset',
+      'book': 'Main',
+      'number': '20',
+    };
+    await launch(
+      t,
+      onList: (p) async {
+        calls.add(p);
+        if (p['assetMetadata'] != null) return [records[1]];
+        expect(p['assetView'], 'asset');
+        expect(p['limit'], 20);
+        final filtered = p['search'] != '';
+        final first = p['cursor'] == null && !filtered;
+        return {
+          'books': [records.first],
+          'book': 'Main',
+          'next': first ? cursor : null,
+          'rows': [
+            for (final i in first ? List.generate(20, (i) => i + 1) : [21])
+              <String, dynamic>{
+                ...records[3],
+                'id': i,
+                'body': {...body, 'number': '$i', 'description': 'Pump $i'},
+              },
+          ],
+        };
+      },
+    );
+    await openAdditions(t);
+    expect(calls, hasLength(1));
+    expect(find.text('Pump 21'), findsNothing);
+    expect(find.byType(DataTable), findsNothing);
+    await t.tap(find.byIcon(Icons.arrow_forward_rounded));
+    await t.pumpAndSettle();
+    expect(calls.last['cursor'], cursor);
+    expect(find.text('Pump 21'), findsOneWidget);
+    await tap(t, 'Pump 21');
+    expect(calls.last, {'assetMetadata': 'Main'});
+    expect(
+      find.byKey(const ValueKey('asset-operation-editor')),
+      findsOneWidget,
+    );
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('asset-operation-editor')), findsNothing);
+    expect(find.text('Pump 21'), findsOneWidget);
+    expect(calls, hasLength(3));
+    await enter(t, 'Search all fields', 'Pump 21');
+    expect(calls.last.containsKey('cursor'), isFalse);
+    expect(calls.last['search'], 'Pump 21');
+    expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+    await t.tap(find.byKey(const ValueKey('open-asset-21')));
+    await t.pumpAndSettle();
+    await tap(t, 'Cancel');
+    expect(find.widgetWithText(TextField, 'Pump 21'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Depreciation confirmation stays above the nested workspace', (
+    t,
+  ) async {
+    appLanguage.value = 'ar';
+    await t.binding.setSurfaceSize(const Size(390, 800));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    final writes = <Data>[];
+    await t.pumpWidget(
+      MaterialApp(
+        theme: agronovaTheme(reduceMotion: true),
+        locale: const Locale('ar'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        // The shell puts each workspace in its own Navigator.
+        home: Navigator(
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (_) => Scaffold(
+              body: FinancePage(
+                company: 'Test',
+                admin: true,
+                webPath: '/finance/asset-depreciation',
+                warehouseCatalog: (action, _) async => fail(action),
+                onNavigate: (uri) => fail('Unexpected route: $uri'),
+                request: (action, data) async {
+                  switch (action) {
+                    case 'load':
+                      return {'setup': fixture, 'version': 1};
+                    case 'period_list':
+                      return <Data>[];
+                    case 'op_list':
+                      return pageResponse(data, [
+                        records.first,
+                        {...records[3], 'state': 'posted'},
+                      ]);
+                    case 'op_event':
+                      writes.add(data);
+                      return {};
+                    default:
+                      fail(action);
+                  }
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final action = find.widgetWithText(OutlinedButton, opLabel('depreciation'));
+    await t.ensureVisible(action);
+    await t.tap(action);
+    await t.pumpAndSettle();
+    await tap(t, opLabel('final'));
+    expect(find.text('تأكيد').hitTestable(), findsOneWidget);
+    await t.tap(find.text('إلغاء').hitTestable());
+    await t.pumpAndSettle();
+    expect(writes, isEmpty);
+    expect(editorText('2028-03-31'), findsOneWidget);
+    await tap(t, opLabel('final'));
+    await tap(t, 'تأكيد');
+    expect(writes.single['body']['action'], 'depreciation');
+    expect(find.byKey(const ValueKey('asset-operation-editor')), findsNothing);
+    expect(find.text('Center pivot'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Posted asset journal loads just one journal in a popup', (
+    t,
+  ) async {
+    appLanguage.value = 'en';
+    final calls = <Data>[];
+    await launch(
+      t,
+      onList: (p) async {
+        calls.add(p);
+        if (p.containsKey('assetJournal'))
+          return <String, dynamic>{
+            'id': 23,
+            'status': 'final',
+            'version': 1,
+            'document': {'day': '2026-04-11', 'ref': 'GL-01', 'lines': []},
+          };
+        return {
+          'books': [records.first],
+          'book': 'Main',
+          'next': null,
+          'rows': p['assetView'] == 'inquiry'
+              ? <Data>[
+                  {
+                    ...records[3],
+                    'state': 'posted',
+                    'journal_status': 'final',
+                    'journal_id': 23,
+                  },
+                ]
+              : <Data>[],
+        };
+      },
+    );
+    await openAdditions(t);
+    await tap(t, 'Tasks');
+    await tap(t, 'Capitalized assets');
+    await tap(t, '#23 · Posted');
+    expect(calls.last, {'assetJournal': 23});
+    expect(find.text('GL-01'), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.text('GL-01'), findsNothing);
+    expect(find.text('Center pivot'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 
   testWidgets('Warehouse drafts retain empty amounts and migrate in place', (
@@ -900,6 +1129,7 @@ void main() {
       expect(find.text('#45 · Draft'), findsOneWidget);
       expect(calls.last, 'op_migration_history');
       await tap(t, 'Back');
+      await tap(t, 'Tasks');
       await tap(t, 'Depreciation');
       final action = find.widgetWithText(OutlinedButton, 'Depreciation').last;
       await t.ensureVisible(action);
@@ -985,8 +1215,8 @@ void main() {
     await tap(t, 'عرض المزيد');
     await tap(t, 'الدفاتر المؤسسية');
     await tap(t, 'إنشاء · الدفاتر المؤسسية');
-    expect(find.text('Test GL'), findsOneWidget);
-    expect(find.text('2026-01'), findsOneWidget);
+    expect(editorText('Test GL'), findsOneWidget);
+    expect(editorText('2026-01'), findsOneWidget);
     final codeField = find.descendant(
       of: find.byKey(const ValueKey('book-code')),
       matching: find.byType(EditableText),
@@ -1115,8 +1345,8 @@ void main() {
       await tap(t, 'Edit');
       expect(find.text('Edit asset category'), findsOneWidget);
       expect(find.text('Category code *'), findsNothing);
-      expect(find.text('P-01'), findsOneWidget);
-      expect(find.text('5'), findsOneWidget);
+      expect(editorText('P-01'), findsOneWidget);
+      expect(editorText('5'), findsOneWidget);
       expect(
         t
             .widget<EditableText>(

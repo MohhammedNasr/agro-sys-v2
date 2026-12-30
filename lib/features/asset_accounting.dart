@@ -21,52 +21,109 @@ extension _AssetWorkspace on _FinancePageState {
   }
 
   Future<void> _assetTools() async {
+    String? group;
     final tool = await showWorkspaceDialog<String>(
       context: context,
-      builder: (ctx) => Dialog(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 508),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                PopupHeading(
-                  title: bi('Accounting tools', 'أدوات المحاسبة'),
-                  onClose: () => Navigator.pop(ctx),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        for (final entry in const {
-                          'asset': Icons.pending_actions_outlined,
-                          'inquiry': Icons.fact_check_outlined,
-                          'depreciation': Icons.trending_down,
-                          'move': Icons.swap_horiz,
-                          'adjust': Icons.tune,
-                          'disposal': Icons.remove_circle_outline,
-                          'event': Icons.history_outlined,
-                          'repairs': Icons.build_outlined,
-                          'category': Icons.category_outlined,
-                          'book': Icons.menu_book_outlined,
-                        }.entries)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 8),
-                            child: WorkspaceOption(
-                              icon: entry.value,
-                              label: opLabel(entry.key),
-                              onPressed: () => Navigator.pop(ctx, entry.key),
-                            ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) {
+          final daily = bi('Movements and repairs', 'الحركات والإصلاحات');
+          final setup = bi('Books and categories', 'الدفاتر والفئات');
+          final options = switch (group) {
+            'movements' => const {
+              'move': Icons.swap_horiz,
+              'adjust': Icons.tune,
+              'disposal': Icons.remove_circle_outline,
+              'event': Icons.history_outlined,
+              'repairs': Icons.build_outlined,
+            },
+            'setup' => const {
+              'book': Icons.menu_book_outlined,
+              'category': Icons.category_outlined,
+            },
+            _ => const {
+              'asset': Icons.pending_actions_outlined,
+              'inquiry': Icons.fact_check_outlined,
+              'depreciation': Icons.trending_down,
+              'movements': Icons.swap_horiz,
+              'setup': Icons.settings_outlined,
+            },
+          };
+          String label(String key) => switch (key) {
+            'movements' => daily,
+            'setup' => setup,
+            _ => opLabel(key),
+          };
+          void back() => update(() => group = null);
+          return PopScope(
+            canPop: group == null,
+            onPopInvokedWithResult: (popped, _) {
+              if (!popped) back();
+            },
+            child: Dialog(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PopupHeading(
+                        title: group == null
+                            ? bi('Accounting tools', 'أدوات المحاسبة')
+                            : label(group!),
+                        onClose: () => Navigator.pop(ctx),
+                      ),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (group != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: OutlinedButton.icon(
+                                      onPressed: back,
+                                      icon: const Icon(
+                                        Icons.arrow_back_rounded,
+                                        size: 17,
+                                      ),
+                                      label: Text(bi('Back', 'رجوع')),
+                                    ),
+                                  ),
+                                ),
+                              for (final e in options.entries) ...[
+                                if (e.key == 'movements')
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 12),
+                                    child: Divider(height: 1),
+                                  ),
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 8),
+                                  child: WorkspaceOption(
+                                    key: ValueKey('asset-tool-${e.key}'),
+                                    icon: e.value,
+                                    label: label(e.key),
+                                    onPressed: () =>
+                                        e.key == 'movements' || e.key == 'setup'
+                                        ? update(() => group = e.key)
+                                        : Navigator.pop(ctx, e.key),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
-                      ],
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
     if (tool == null || !mounted || !await _accountingAvailable()) return;

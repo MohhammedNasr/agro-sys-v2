@@ -16,37 +16,15 @@ import '../core/finance.dart' show Data, western, money;
 import '../core/form_drafts.dart';
 import '../core/tutorials.dart';
 import '../core/page_links.dart';
-import '../core/help_links.dart';
 import '../l10n/l10n.dart';
 
 part 'catalog_register.dart';
+part 'catalog_asset_rows.dart';
 part 'catalog_details.dart';
 part 'catalog_editor.dart';
 part 'catalog_filters.dart';
 
 typedef CatalogRequest = Future<Data?> Function(String action, Data input);
-
-Future<void> copyPageLink(BuildContext context, String path) async {
-  final url = Uri.https(HelpLinks.host, path).toString();
-  try {
-    await Clipboard.setData(ClipboardData(text: url));
-    if (context.mounted) {
-      showFeedback(context, bi('Link copied', 'تم نسخ الرابط'));
-    }
-  } catch (_) {
-    if (!context.mounted) return;
-    await showWorkspaceDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: PopupHeading(
-          title: bi('Copy link', 'نسخ الرابط'),
-          onClose: () => Navigator.pop(ctx),
-        ),
-        content: SelectableText(url, textDirection: TextDirection.ltr),
-      ),
-    );
-  }
-}
 
 /// Only mounted after the normal company snapshot returned no membership.
 /// Deep links cannot place the full workspace underneath this screen.

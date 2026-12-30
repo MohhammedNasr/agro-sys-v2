@@ -115,6 +115,7 @@ begin
   perform public.finance_operations(c,'op_final',rc);
   journal:=public.finance_workspace(c,'list')->0;
   assert journal->>'status'='final' and journal#>'{document,operation_id}'=rc->'id';
+  perform pg_temp.asset_reject(c,'op_list',jsonb_build_object('assetJournal',journal->'id'),'stale');
   assert journal#>'{document,lines,0,codes}'=bk->'clearing' and journal#>>'{document,lines,0,dr}'='202';
   assert journal#>'{document,lines,1,codes}'=purchase#>'{body,offset}' and journal#>>'{document,lines,1,cr}'='202';
   addition:=public.finance_operations(c,'op_transfer',rc);
@@ -139,6 +140,8 @@ begin
   asset:=public.finance_operations(c,'op_post',addition)||'{"body":{}}'::jsonb;
   journal:=public.finance_workspace(c,'list')->0;
   assert journal->>'status'='draft' and journal#>'{document,operation_id}'=asset->'id';
+  assert public.finance_operations(c,'op_list',jsonb_build_object('assetJournal',journal->'id'))=
+    jsonb_build_object('id',journal->'id','status','draft','version',journal->'version','document',journal->'document');
   perform pg_temp.assert_asset_controls(c);
   assert journal#>'{document,lines,0,codes}'=bk->'costAccount' and journal#>>'{document,lines,0,dr}'='202';
   assert journal#>'{document,lines,1,codes}'=bk->'clearing' and journal#>>'{document,lines,1,cr}'='202';
@@ -173,6 +176,8 @@ begin
     perform public.finance_operations(c,'op_event',asset||jsonb_build_object('body',jsonb_build_object('action','depreciation','day',event_day)));
     journal:=public.finance_workspace(c,'list')->0;
     assert journal->>'status'='final' and journal#>>'{document,kind}'='depreciation';
+    assert public.finance_operations(c,'op_list',jsonb_build_object('assetJournal',journal->'id'))=
+      jsonb_build_object('id',journal->'id','status','final','version',journal->'version','document',journal->'document');
     perform pg_temp.assert_asset_controls(c);
     assert journal#>'{document,lines,0,codes}'=bk->'expense' and journal#>'{document,lines,1,codes}'=bk->'reserve';
   end loop;

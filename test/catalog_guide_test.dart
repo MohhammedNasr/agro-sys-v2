@@ -68,7 +68,9 @@ void main() {
         'تصدير PDF',
       ),
       'فين باقي الأصناف؟': (GuideTopic.registerSearch, 'pages', '٢٠ سجل'),
-      'نسخ رابط السجل': (GuideTopic.registerSearch, 'pages', 'نسخ الرابط'),
+      'نسخ رابط السجل': (GuideTopic.registerSearch, 'pages', 'شريط العنوان'),
+      'تصدير CSV': (GuideTopic.registerExport, 'csv', '«تصدير CSV»'),
+      'Export CSV': (GuideTopic.registerExport, 'csv', '«تصدير CSV»'),
       'تصدير النتائج CSV': (GuideTopic.registerExport, 'csv', 'تصدير الكل CSV'),
       'Export filtered items': (
         GuideTopic.registerExport,

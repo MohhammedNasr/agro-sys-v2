@@ -54,7 +54,7 @@ extension _BookForms on _OperationsState {
 
   Future<void> cancelBook() async {
     if (bookEdited &&
-        !await host._confirm(
+        !await _confirmOperation(
           bi('Discard changes?', 'تجاهل التغييرات؟'),
           bi(
             'Changes since the last save will be lost.',
@@ -64,7 +64,9 @@ extension _BookForms on _OperationsState {
         )) {
       return;
     }
-    if (mounted) {
+    if (mounted && popup) {
+      Navigator.pop(context);
+    } else if (mounted) {
       updateForm(() {
         form = error = '';
         fields = {};
@@ -357,37 +359,4 @@ extension _BookForms on _OperationsState {
       ],
     );
   }
-
-  Widget bookTable(Iterable<Data> results) => _table(
-    [
-      bi('Book code', 'رمز الدفتر'),
-      bi('Status', 'الحالة'),
-      if (admin) bi('Action', 'الإجراء'),
-      bi('Start date', 'تاريخ البدء'),
-      bi('Business unit', 'وحدة الأعمال'),
-      bi('Description', 'الوصف'),
-      bi('Minimum cost', 'أقل تكلفة'),
-      bi('Minimum units', 'أقل عدد وحدات'),
-      for (final a in _bookAccounts.values) bi(a.$1, a.$2),
-    ],
-    [
-      for (final r in results)
-        [
-          _code(r['code']),
-          Chip(label: Text(opLabel(r['state']))),
-          if (admin)
-            if (r['kind'] == 'book_draft' && r['state'] == 'draft')
-              button(bi('Edit draft', 'تعديل المسودة'), () => edit('book', r))
-            else
-              const Text('—'),
-          _code(r['body']['startDate'] ?? '—'),
-          _code(r['body']['unit']),
-          Text(r['body']['description'] ?? '—'),
-          Text(fmt(r['body']['minCost'])),
-          Text(r['body']['minUnits'] ?? '—'),
-          for (final k in _bookAccounts.keys)
-            _code(r['body'][k]?.join('-') ?? '—'),
-        ],
-    ],
-  );
 }

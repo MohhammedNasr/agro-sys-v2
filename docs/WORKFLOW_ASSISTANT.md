@@ -26,9 +26,9 @@ The guide uses reviewed instructions, visible form checks and the current menu. 
 Share [inventory videos](https://agro-sys-v2.vercel.app/help/inventory) or
 [asset videos](https://agro-sys-v2.vercel.app/help/assets). Both links require sign-in.
 Ask AgroNova matches the same video catalog filtered by the employee’s access.
-Try «فين باقي الأصناف؟», «فين سعر الشراء؟», «إزاي أطبع باركود؟» or «تصدير النتائج CSV».
-The register shows up to 20 rows per page. Export all and Export results cover
-every applicable page. The warehouse manager enters the purchase price on the [asset record](https://agro-sys-v2.vercel.app/assets).
+Try «فين باقي الأصناف؟», «فين سعر الشراء؟», «إزاي أطبع باركود؟» or «تصدير CSV».
+The register shows up to 20 rows per page. After searching or filtering, select
+**Export CSV** and choose between matching rows and all authorized rows. Both options include every applicable page. The warehouse manager enters the purchase price on the [asset record](https://agro-sys-v2.vercel.app/assets).
 An authorized accountant completes that record. The manager’s access to purchase
 prices does not include books, depreciation, posting or financial reports.
 

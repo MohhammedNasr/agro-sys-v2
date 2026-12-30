@@ -88,7 +88,13 @@ String opLabel(String name) => switch (name) {
 };
 
 class _Operations extends StatefulWidget {
-  const _Operations({super.key, required this.host, this.assetRow});
+  const _Operations({
+    super.key,
+    required this.host,
+    this.assetRow,
+    this.editorRequest,
+  });
+  final _AssetEdit? editorRequest;
   final Data? assetRow;
   final _FinancePageState host;
   @override
@@ -107,6 +113,17 @@ class _OperationsState extends State<_Operations>
   bool get admin => host.widget.admin;
   bool get inRegister => widget.assetRow != null;
   bool get fa => inRegister || host.module == 'FA';
+  bool get popup => widget.editorRequest != null;
+  bool get assetPage =>
+      !inRegister && !popup && fa && _assetViews.contains(view);
+  final editorKey = GlobalKey<_OperationsState>();
+  Timer? assetDebounce;
+  List<Data> assetRows = [];
+  List<Object?> pageKeys = [null];
+  Object? nextPage;
+  int assetRevision = 0;
+  bool searching = false, advanced = false;
+  int filterKey = 0;
   String? registerBook;
   String get view => host.operationView;
   String get scope => inRegister
@@ -173,11 +190,18 @@ class _OperationsState extends State<_Operations>
   @override
   void initState() {
     super.initState();
-    run(refresh);
+    final request = widget.editorRequest;
+    if (request == null) {
+      run(refresh);
+    } else {
+      all = request.contextRows;
+      edit(request.form, request.row);
+    }
   }
 
   @override
   void dispose() {
+    assetDebounce?.cancel();
     categoryEditButton.dispose();
     bookDate.dispose();
     scroll.dispose();
@@ -187,6 +211,10 @@ class _OperationsState extends State<_Operations>
   Future<void> refresh() async {
     if (fa && !inRegister) await host._loadPeriods('FA');
     if (!mounted) return;
+    if (assetPage) {
+      await loadAssetPage(pageKeys);
+      return;
+    }
     final data = <Data>[], entries = <Data>[];
     while (mounted) {
       final page =
@@ -227,10 +255,12 @@ class _OperationsState extends State<_Operations>
   }
 
   void go(String next) {
-    if (inRegister) {
+    if (inRegister || popup) {
       Navigator.of(context).pop();
       return;
     }
+    final reload = (assetPage || fa && _assetViews.contains(next));
+    if (reload) resetAssetPage();
     final returningToCategory = next == 'category' && editingCategory;
     lastCategoryId = returningToCategory ? selected!['id'] : null;
     setState(() {
@@ -256,6 +286,7 @@ class _OperationsState extends State<_Operations>
     }
     top();
     if (returningToCategory && !busy) _restoreCategoryFocus();
+    if (reload && !busy) run(refresh);
   }
 
   void _restoreCategoryFocus() {
@@ -447,11 +478,17 @@ class _OperationsState extends State<_Operations>
       );
     } finally {
       if (mounted) {
+        if (assetPage && error.isNotEmpty) searching = false;
         setState(() => busy = false);
         if (error.isNotEmpty) top();
       }
     }
   }
+
+  // FinancePage lives in a section navigator, while editor dialogs open on
+  // the root navigator. A confirmation must appear above the active editor.
+  Future<bool> _confirmOperation(String title, String message, String button) =>
+      host._confirm(title, message, button, root: popup || inRegister);
 
   Future<void> submit(
     String action, {
@@ -463,8 +500,13 @@ class _OperationsState extends State<_Operations>
   }) async {
     if (busy || host.busy) return;
     if (warning != null &&
-        !await host._confirm(opLabel(action), warning, bi('Confirm', 'تأكيد')))
+        !await _confirmOperation(
+          opLabel(action),
+          warning,
+          bi('Confirm', 'تأكيد'),
+        )) {
       return;
+    }
     if (!mounted) return;
     await run(() async {
       final data = body ?? payload();
@@ -503,7 +545,7 @@ class _OperationsState extends State<_Operations>
       if (action == 'pr' && returnToRepairs) {
         returnToRepairs = false;
         go('repairs');
-      } else {
+      } else if (!popup && !(assetPage && (after == null || after == view))) {
         go(after ?? view);
       }
       statementId = keepStatement;
@@ -525,6 +567,12 @@ class _OperationsState extends State<_Operations>
       if (action == 'auto' || lines != null) message += ' · ${result['count']}';
       if (['receive', 'cash', 'post'].contains(action))
         message += ' · ${opLabel('draft')} #${result['journal_id']}';
+      if (popup) {
+        Navigator.of(
+          context,
+        ).pop((destination: after ?? view, message: message));
+        return;
+      }
       await refresh();
       if (mounted && action == 'category' && row != null) {
         _restoreCategoryFocus();
@@ -541,7 +589,9 @@ class _OperationsState extends State<_Operations>
       ? const Text('—')
       : _link(
           '#${r['journal_id']} · ${r['journal_status'] == 'final' ? opLabel("posted") : opLabel("draft")}',
-          () => host._review(journalId: r['journal_id']),
+          () => assetPage
+              ? assetJournal(r['journal_id'])
+              : host._review(journalId: r['journal_id']),
         );
   Widget finalButton(Data r) => admin && r['journal_status'] == 'draft'
       ? button(
@@ -561,7 +611,7 @@ class _OperationsState extends State<_Operations>
     Widget task(String title, VoidCallback open) => button(title, choose(open));
     Widget link(String k) => task(opLabel(k), () {
       go(k);
-      if (k == 'repairs') run(loadRepairs);
+      if (k == 'repairs' && !busy) run(loadRepairs);
     });
     Widget bankAction(String title, VoidCallback open) =>
         button(title, scope.isEmpty ? null : choose(open));
@@ -704,6 +754,7 @@ class _OperationsState extends State<_Operations>
   @override
   Widget build(BuildContext context) {
     if (inRegister) return accountingDialog();
+    if (popup) return assetEditorDialog();
     final heading = _wrap([
       button(bi('Back', 'رجوع'), busy ? null : _back),
       Text(
@@ -720,7 +771,8 @@ class _OperationsState extends State<_Operations>
           form.isEmpty &&
           view != 'bank_setup' &&
           view != 'book' &&
-          view != 'repairs')
+          view != 'repairs' &&
+          (!assetPage || availableScopes.length > 1 || !host._hasAssetRegister))
         _filter(
           view == 'balances' || view == 'reconcile'
               ? bi('Account for actions', 'حساب العمليات')
@@ -754,9 +806,16 @@ class _OperationsState extends State<_Operations>
                   if (mounted) await run(refresh);
                 },
         ),
-      Text(host.currency),
+      if (!assetPage) Text(host.currency),
       if (form.isEmpty)
-        button(bi('Refresh', 'تحديث'), busy ? null : () => run(refresh)),
+        if (assetPage && host._hasAssetRegister)
+          CompactIconAction(
+            icon: Icons.refresh,
+            tooltip: bi('Refresh', 'تحديث'),
+            onPressed: busy ? null : () => run(refresh),
+          )
+        else
+          button(bi('Refresh', 'تحديث'), busy ? null : () => run(refresh)),
     ]);
     return WorkspaceBackScope(
       onBack: _back,
@@ -811,18 +870,14 @@ class _OperationsState extends State<_Operations>
                           final body = Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              if (scope.isEmpty &&
-                                  fa &&
-                                  (view == 'asset' || view == 'source')) ...[
-                                tiles(),
-                                const SizedBox(height: 14),
-                              ],
                               if (!fa && view == 'reconcile')
                                 ...reconciliation()
                               else if (!fa && view == 'balances')
                                 ...balances()
                               else if (!fa && scope.isEmpty)
                                 ...noAccounts()
+                              else if (busy && assetPage && all.isEmpty)
+                                const SizedBox.shrink()
                               else if (scope == '' &&
                                   view != 'book' &&
                                   !_procurement.contains(view))
@@ -833,21 +888,13 @@ class _OperationsState extends State<_Operations>
                                       'فعّل دفتراً مؤسسياً قبل إضافة الأصول.',
                                     ),
                                   ),
-                                  if (rows('book_draft').isNotEmpty)
+                                  if (admin)
                                     button(
                                       bi(
                                         'View book drafts',
                                         'عرض مسودات الدفاتر',
                                       ),
                                       () => go('book'),
-                                      primary: true,
-                                    )
-                                  else if (admin)
-                                    button(
-                                      bi('Create', 'إنشاء') +
-                                          ' · ' +
-                                          opLabel(scopeKind),
-                                      () => edit(scopeKind),
                                       primary: true,
                                     ),
                                 ])
@@ -863,6 +910,17 @@ class _OperationsState extends State<_Operations>
               ),
             ),
           ),
+          if (assetPage &&
+              !searching &&
+              (pageKeys.length > 1 || nextPage != null))
+            Center(
+              child: WorkspacePager(
+                page: pageKeys.length - 1,
+                hasNext: nextPage != null,
+                enabled: !busy,
+                onChanged: changeAssetPage,
+              ),
+            ),
         ],
       ),
     );
@@ -881,81 +939,6 @@ class _OperationsState extends State<_Operations>
         return 'exception';
     }
     return 'ready';
-  }
-
-  Widget tiles() {
-    final pending = assets.where((r) => _queues.contains(r['state']));
-    final active = assets.where(
-      (r) =>
-          r['state'] == 'posted' &&
-          (r['journal_status'] == 'final' ||
-              r['body']['origin'] == 'Migration'),
-    );
-    return LayoutBuilder(
-      builder: (context, c) {
-        final factor = MediaQuery.textScalerOf(context).scale(1);
-        final width = c.maxWidth >= 700 * factor
-            ? (c.maxWidth - 48) / 5
-            : math.min(c.maxWidth, 164.0 * factor);
-        return _wrap([
-          for (final k in ['asset', ..._events])
-            SizedBox(
-              width: width,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: Size(0, 145 * factor),
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 8,
-                    horizontal: 6,
-                  ),
-                  backgroundColor: view == k || k == 'asset' && view == 'source'
-                      ? financeSelection
-                      : Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                ),
-                onPressed: () => go(k),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      k == 'asset' ? bi('Additions', 'الإضافات') : opLabel(k),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    if (k == 'asset')
-                      for (final s in [
-                        'new',
-                        'exception',
-                        'ready',
-                        if (pending.any((r) => r['state'] == 'hold')) 'hold',
-                      ])
-                        Text(
-                          '${pending.where((r) => assetQueue(r) == s).length}  ${opLabel(s)}',
-                          style: TextStyle(
-                            color:
-                                s == 'exception' &&
-                                    pending.any((r) => assetQueue(r) == s)
-                                ? _financeError
-                                : financeOlive,
-                            fontSize: 13,
-                          ),
-                        )
-                    else ...[
-                      Text(
-                        '${active.where((r) => k != "depreciation" || r["body"]["months"] < int.parse(r["body"]["life"])).length}',
-                        style: const TextStyle(fontSize: 26),
-                      ),
-                      Text(bi('Active assets', 'أصول نشطة')),
-                    ],
-                    const Icon(Icons.arrow_drop_down),
-                  ],
-                ),
-              ),
-            ),
-        ]);
-      },
-    );
   }
 
   List<Widget> batchActions(List<Data> results) {
@@ -1026,16 +1009,7 @@ class _OperationsState extends State<_Operations>
 
   List<Widget> content() {
     final purchase = _procurement.contains(view);
-    final assetList = view == 'asset' || view == 'source';
-    final event = _events.contains(view);
-    final criteria = <String, String>{
-      if (fa && (assetList || view == 'inquiry')) ...{
-        'po': bi('PO number', 'رقم أمر الشراء'),
-        'supplier': bi('Supplier', 'المورد'),
-        'invoice': bi('Invoice number', 'رقم الفاتورة'),
-        'project': bi('Project', 'المشروع'),
-      },
-    };
+    if (assetPage) return assetPageContents();
     final results = all.where((r) {
       final Data b = r['body'];
       if (view == 'statement_line' &&
@@ -1043,84 +1017,27 @@ class _OperationsState extends State<_Operations>
           r['parent_id'] != statementId)
         return false;
       if (purchase && b['type'] == 'asset' && b['book'] != scope) return false;
-      if (view == 'book') {
-        if (r['kind'] != 'book' && r['kind'] != 'book_draft') return false;
-      } else if (purchase || view == scopeKind) {
-        if (r['kind'] != view) return false;
-      } else if (b[scopeKind] != scope)
+      if (r['kind'] != view ||
+          !purchase && view != scopeKind && b[scopeKind] != scope)
         return false;
-      else if (assetList) {
-        if (r['kind'] != 'asset' || !_queues.contains(r['state'])) return false;
-      } else if (view == 'inquiry' || event) {
-        if (r['kind'] != 'asset' ||
-            !(event ? ['posted'] : ['posted', 'retired']).contains(r['state']))
-          return false;
-      } else if (r['kind'] != view)
-        return false;
-      return (queue == '' ||
-              queue == (assetList ? assetQueue(r) : r['state'])) &&
-          filters.entries.every(
-            (e) => (b[e.key] ?? '').toString().toLowerCase().contains(
-              e.value.toLowerCase(),
-            ),
-          ) &&
+      return (queue == '' || queue == r['state']) &&
           '${r["code"]} ${b.values.join(" ")}'.toLowerCase().contains(
             query.toLowerCase(),
           );
     }).toList();
     if (purchase) return purchaseRegister(results);
-    if (assetList || view == 'inquiry') {
-      // Keep unnumbered and legacy identifiers after the numeric sequence.
-      results.sort((a, b) {
-        final left = '${a["body"]["number"] ?? ""}';
-        final right = '${b["body"]["number"] ?? ""}';
-        final x = BigInt.tryParse(left, radix: 10);
-        final y = BigInt.tryParse(right, radix: 10);
-        if (x == null && y == null) return left.compareTo(right);
-        if (x == null) return 1;
-        if (y == null) return -1;
-        return x.compareTo(y);
-      });
-    }
     return [
-      if (fa && !['book', 'category'].contains(view)) tiles(),
-      if (view == 'book') bookLedger(),
-      if (view == 'book' && scope.isNotEmpty)
-        _wrap([
-          RecordValue(
-            label: bi('Selected book', 'الدفتر المحدد'),
-            value: scope,
-          ),
-          button(opLabel('category'), () => go('category')),
-        ]),
       const SizedBox(height: 12),
       if (view == 'position')
         ...position()
       else ...[
         _wrap([
-          if (['cash', 'statement'].contains(view) ||
-              admin && ['book', 'category'].contains(view))
+          if (['cash', 'statement'].contains(view))
             button(
               bi('Create', 'إنشاء') + ' · ' + opLabel(view),
               () => edit(view),
               primary: true,
             ),
-          if (assetList || view == 'inquiry')
-            if (host._hasAssetRegister)
-              button(
-                _assetRegisterLabel,
-                host._openAssetRegister,
-                primary: true,
-              )
-            else
-              button(opLabel('add'), () => edit('add'), primary: true),
-          if (assetList || view == 'inquiry')
-            button(opLabel('upload'), () => edit('upload')),
-          if (admin && (assetList || view == 'inquiry'))
-            button(opLabel('migration'), () => edit('migration')),
-          if (view == 'inquiry')
-            button(bi('Pending additions', 'إضافات معلقة'), () => go('asset')),
-          if (assetList) link('receipt'),
           ...batchActions(results),
           if (view == 'statement_line' && statementId != null)
             button(
@@ -1140,48 +1057,15 @@ class _OperationsState extends State<_Operations>
                 (s) => setState(() => query = s),
                 width: 215,
               ),
-              if (view == 'book')
-                _filter(bi('Status', 'الحالة'), queue, {
-                  '': bi('All', 'الكل'),
-                  'draft': opLabel('draft'),
-                  'active': opLabel('active'),
-                }, (v) => setState(() => queue = v)),
-              if (assetList || view == 'statement_line')
+              if (view == 'statement_line')
                 _filter(bi('Queue', 'قائمة الانتظار'), queue, {
                   '': bi('All', 'الكل'),
-                  if (assetList) 'exception': opLabel('exception'),
-                  for (final s in assetList ? _queues : ['open', 'matched'])
-                    s: opLabel(s),
+                  for (final s in ['open', 'matched']) s: opLabel(s),
                 }, (v) => setState(() => queue = v)),
-              for (final e in criteria.entries)
-                _text(
-                  e.value,
-                  filters[e.key] ?? '',
-                  (v) => setState(() => filters[e.key] = v),
-                  width: 165,
-                ),
             ]),
           ]),
         ),
-        if (event)
-          Text(
-            bi(
-              'Choose an active asset. Post its acquisition journal first.',
-              'اختر أصلاً نشطاً بعد ترحيل قيد الإضافة نهائياً.',
-            ),
-          ),
-        if (assetList && results.any((r) => assetQueue(r) == 'exception'))
-          Text(
-            bi(
-              'Exception · Check the open FA month and enabled account segments before posting.',
-              'استثناء · راجع فتح شهر الأصول وتفعيل المقاطع قبل الترحيل.',
-            ),
-            style: const TextStyle(color: _financeError),
-          ),
-        if (view == 'book')
-          bookTable(results.take(limit))
-        else
-          grid(results.take(limit)),
+        grid(results.take(limit)),
         if (results.length > limit)
           button(
             bi('Show more', 'عرض المزيد'),
@@ -1195,28 +1079,11 @@ class _OperationsState extends State<_Operations>
     final status = bi('Status', 'الحالة'),
         action = bi('Action', 'الإجراء'),
         description = bi('Description', 'الوصف'),
-        units = bi('Units', 'الوحدات'),
         amount = bi('Amount', 'المبلغ'),
         day = bi('Date', 'التاريخ'),
-        po = bi('PO number', 'رقم أمر الشراء'),
-        supplier = bi('Supplier', 'المورد'),
-        entry = bi('Journal', 'القيد'),
-        account = bi('Account', 'الحساب'),
-        cost = bi('Cost', 'التكلفة'),
         reference = bi('Reference', 'المرجع'),
-        asset = bi('Asset number', 'رقم الأصل');
+        entry = bi('Journal', 'القيد');
     final headings = switch (view) {
-      'category' => [
-        reference,
-        if (admin) action,
-        description,
-        bi('Business unit', 'وحدة الأعمال'),
-        bi('Default life (years)', 'العمر الافتراضي بالسنوات'),
-        account,
-        bi('Clearing', 'التسوية'),
-        bi('Reserve', 'المجمع'),
-        bi('Expense', 'المصروف'),
-      ],
       'cash' => [
         reference,
         day,
@@ -1243,68 +1110,14 @@ class _OperationsState extends State<_Operations>
         bi('Statement', 'الكشف'),
         entry,
       ],
-      'asset' || 'source' => [
-        asset,
-        bi('Serial number', 'الرقم المسلسل'),
-        description,
-        status,
-        action,
-        cost,
-        units,
-        bi('In service', 'بدء الخدمة'),
-        bi('Category', 'الفئة'),
-        supplier,
-        po,
-        bi('Receipt', 'الاستلام'),
-        bi('Invoice', 'الفاتورة'),
-        bi('Project', 'المشروع'),
-        bi('Source', 'المصدر'),
-      ],
-      _ => [
-        asset,
-        bi('Serial number', 'الرقم المسلسل'),
-        action,
-        entry,
-        description,
-        status,
-        cost,
-        bi('Accumulated', 'مجمع الإهلاك'),
-        bi('Book value', 'القيمة الدفترية'),
-        day,
-        bi('Location', 'الموقع'),
-        bi('Employee', 'الموظف'),
-        bi('Comments', 'تعليقات'),
-      ],
+      _ => throw StateError(view),
     };
     List<Widget> cells(Data r) {
       final Data b = r['body'];
       final String state = r['state'], code = r['code'];
       Text val(String k) => Text('${b[k] ?? "—"}');
-      Text combo(String k) =>
-          Text(b[k].join('-'), textDirection: TextDirection.ltr);
-      final stateText = Text(
-        opLabel(r['kind'] == 'asset' ? assetQueue(r) : state),
-      );
+      final stateText = Text(opLabel(state));
       switch (view) {
-        case 'category':
-          return [
-            Text(code, textDirection: TextDirection.ltr),
-            if (admin)
-              OutlinedButton(
-                focusNode: lastCategoryId != null && lastCategoryId == r['id']
-                    ? categoryEditButton
-                    : null,
-                onPressed: state == 'active' && !busy
-                    ? () => edit('category', r)
-                    : null,
-                child: Text(bi('Edit', 'تعديل')),
-              ),
-            val('description'),
-            val('unit'),
-            Text(assetLifeYears(b['life']), textDirection: TextDirection.ltr),
-            for (final k in ['costAccount', 'clearing', 'reserve', 'expense'])
-              if (b[k] == null) const Text('—') else combo(k),
-          ];
         case 'cash':
           return [
             Text(code),
@@ -1344,97 +1157,8 @@ class _OperationsState extends State<_Operations>
             val('statement'),
             val('match'),
           ];
-        case 'asset':
-        case 'source':
-          return [
-            val('number'),
-            val('serial'),
-            _link(
-              b['description'] == '' ? opLabel('prepare') : b['description'],
-              () => edit('prepare', r),
-            ),
-            stateText,
-            if (assetQueue(r) == 'ready' && admin)
-              button(
-                opLabel('post'),
-                () => submit(
-                  'post',
-                  row: r,
-                  body: {},
-                  after: 'inquiry',
-                  warning: bi(
-                    'Capitalize ${b["number"]} for ${fmt(b["cost"])} ${host.currency} and create a draft FA journal?',
-                    'ترحيل الأصل ${b["number"]} بمبلغ ${fmt(b["cost"])} ${host.currency} وإنشاء مسودة قيد؟',
-                  ),
-                ),
-                primary: true,
-              )
-            else if (isWarehouseDraft(r))
-              _wrap([
-                button(
-                  bi('Edit draft', 'تعديل المسودة'),
-                  () => edit('prepare', r),
-                ),
-                if (admin && r['state'] != 'hold')
-                  button(
-                    bi('Migrate draft', 'ترحيل المسودة'),
-                    () => edit('migration', r),
-                  ),
-              ])
-            else
-              button(opLabel('prepare'), () => edit('prepare', r)),
-            Text(fmt(b['cost'])),
-            val('units'),
-            val('day'),
-            val('category'),
-            val('supplier'),
-            val('po'),
-            val('receipt'),
-            val('invoice'),
-            val('project'),
-            if (b['origin'] == 'Warehouse')
-              Text(bi('Warehouse draft', 'مسودة من المخزن'))
-            else
-              val('origin'),
-          ];
         default:
-          return [
-            val('number'),
-            val('serial'),
-            if (view == 'event')
-              Text(opLabel(b['action']))
-            else if (r['journal_status'] == 'draft')
-              finalButton(r)
-            else if (view == 'depreciation' &&
-                b['months'] == int.tryParse('${b["life"]}'))
-              Text(bi('Fully depreciated', 'مُهلك بالكامل'))
-            else if (_events.contains(view) && admin)
-              button(opLabel(view), () => edit(view, r))
-            else
-              _link(bi('Details', 'التفاصيل'), () => edit('details', r)),
-            if (r['kind'] == 'asset' && b['origin'] == 'Migration')
-              _link(
-                opLabel('historical_depreciation'),
-                () => edit('details', r),
-              )
-            else
-              journal(r),
-            val('description'),
-            stateText,
-            Text(fmt(b['cost'])),
-            Text(fmt(b['accumulated'])),
-            Text(
-              fmt(
-                state == 'retired'
-                    ? 0
-                    : BigInt.parse(b['cost']) - BigInt.parse(b['accumulated']),
-              ),
-            ),
-            val('day'),
-            val('location'),
-            val('employee'),
-            val('comments'),
-          ];
+          throw StateError(view);
       }
     }
 

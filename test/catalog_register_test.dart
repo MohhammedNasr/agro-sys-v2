@@ -180,7 +180,7 @@ void main() {
             },
             request: (a, p) async {
               actions.add(a);
-              if (a == 'inv_load')
+              if (a == 'inv_load') {
                 return {
                   'admin': true,
                   'scale': 2,
@@ -205,7 +205,8 @@ void main() {
                     },
                   ],
                 };
-              if (a == 'register')
+              }
+              if (a == 'register') {
                 return {
                   'rows': [
                     {
@@ -222,6 +223,7 @@ void main() {
                     },
                   ],
                 };
+              }
               if (a != 'asset') throw StateError('out of scope: $a');
               sent.add(p);
               return {'saved': true};
@@ -262,6 +264,143 @@ void main() {
         expect(t.takeException(), isNull);
       },
     );
+  }
+  for (final (width, scale) in [(1366.0, 1.0), (320.0, 2.0)]) {
+    testWidgets('Asset details, 20-row pages and one scoped export at $width', (
+      t,
+    ) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = Size(width, 800);
+      addTearDown(t.view.reset);
+      final calls = <Map<String, dynamic>>[];
+      final catalog = WarehouseCatalog(
+        userId: 'accounting',
+        storeId: 1,
+        request: (a, x) async {
+          expect(a, 'register');
+          expect(x['limit'], 20);
+          expect(x['paged'], isTrue);
+          calls.add(x);
+          final filtered = x['search'] == 'INV-1';
+          final last = x['before'] != null || filtered;
+          return {
+            if (x['before'] == null) ...{
+              'count': filtered ? 1 : 21,
+              'quantity': filtered ? 2 : 42,
+            },
+            'more': !last,
+            'rows': [
+              for (final i in last ? [1] : List.generate(20, (n) => 21 - n))
+                {
+                  'id': i,
+                  'direct': true,
+                  'editable': true,
+                  'quantity': 2,
+                  'status': 'active',
+                  'payload': {
+                    'number': 'FA-$i',
+                    'description': 'أصل $i',
+                    'units': '2',
+                    'location': 'المكتب',
+                    'serial': 'SN-$i',
+                    'room': 'غرفة الاجتماعات',
+                  },
+                  'purchases': [
+                    {
+                      'supplier': 'شركة صيانة',
+                      'invoice': 'INV-$i',
+                      'price': '440',
+                      'currency': 'EGP',
+                      'quantity': '2',
+                    },
+                  ],
+                },
+            ],
+          };
+        },
+      );
+      await t.pumpWidget(
+        app(
+          Builder(
+            builder: (c) => MediaQuery(
+              data: MediaQuery.of(
+                c,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: catalog.register(
+                c,
+                true,
+                () {},
+                accounting: (r) async => false,
+                accountingTools: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      Finder k(String s) => find.byKey(ValueKey(s));
+      Future<void> tap(Finder f) async {
+        await t.ensureVisible(f);
+        await t.pumpAndSettle();
+        await t.tap(f);
+        await t.pumpAndSettle();
+      }
+
+      expect(calls, hasLength(1));
+      expect(k('copy-register-link'), findsNothing);
+      expect(find.byIcon(Icons.download_outlined), findsOneWidget);
+      await tap(find.byTooltip('الصفحة التالية'));
+      expect(calls, hasLength(2));
+      expect(calls.last['before'], 2);
+      final first = k('asset-details-1');
+      if (first.evaluate().isEmpty) {
+        await t.scrollUntilVisible(
+          first,
+          240,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+      }
+      await tap(first);
+      expect(find.text('تفاصيل الأصل'), findsOneWidget);
+      expect(find.text('غرفة الاجتماعات'), findsOneWidget);
+      expect(find.text('INV-1'), findsOneWidget);
+      await tap(find.byIcon(Icons.close).last);
+      expect(calls, hasLength(2));
+      expect(first, findsOneWidget);
+      final list = t.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      list.position.jumpTo(0);
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'INV-1');
+      await t.pump(const Duration(milliseconds: 300));
+      await t.pumpAndSettle();
+      expect(calls.last.containsKey('before'), false);
+      expect(find.byTooltip('الصفحة التالية'), findsNothing);
+      await tap(k('catalog-export'));
+      expect(k('catalog-export-results'), findsOneWidget);
+      expect(k('catalog-export-all'), findsOneWidget);
+      await tap(
+        find
+            .descendant(
+              of: find.byType(AlertDialog),
+              matching: find.byIcon(Icons.close),
+            )
+            .first,
+      );
+      expect(calls, hasLength(3));
+      expect(t.takeException(), isNull);
+    });
   }
   testWidgets('Printable labels for 400 copies and one serialized device', (
     t,

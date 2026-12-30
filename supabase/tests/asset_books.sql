@@ -122,6 +122,7 @@ end $books$;
 reset role;
 \ir asset_migration.sql
 \ir unified_assets.sql
+\ir asset_pages.sql
 \ir catalog_entry.sql
 do $$ begin
   assert not exists(select from agronova_private.finance_periods);

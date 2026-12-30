@@ -116,7 +116,9 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
         'status': status,
         if (trash) 'trash': true,
         'before': ?target.last,
-        'paged': true,
+        // Recount on a manual refresh or save without losing the current page.
+        // The page cursor and limit stay in place for both query modes.
+        if (pages != null || target.last == null) 'paged': true,
         'limit': registerPageSize,
         if (filters.isNotEmpty) 'filters': filters,
       });
@@ -145,20 +147,82 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
     }
   }
 
-  Future<void> export({bool filtered = false}) async {
-    if (exporting) return;
+  bool get hasCriteria =>
+      query.text.trim().isNotEmpty || status.isNotEmpty || filters.isNotEmpty;
+
+  Future<void> export() async {
+    if (exporting || loading || trash) return;
+    final filtered = hasCriteria
+        ? await showWorkspaceDialog<bool>(
+            context: context,
+            builder: (d) => AlertDialog(
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 16,
+              ),
+              scrollable: true,
+              title: PopupHeading(
+                title: bi('Export CSV', 'تصدير CSV'),
+                onClose: () => Navigator.pop(d),
+              ),
+              content: SizedBox(
+                width: 380,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    WorkspaceOption(
+                      key: const ValueKey('catalog-export-results'),
+                      label: bi('Export results CSV', 'تصدير النتائج CSV'),
+                      icon: Icons.filter_list,
+                      detail: Text(
+                        bi(
+                          '$count matching records on all pages',
+                          'عدد السجلات المطابقة في كل الصفحات  $count',
+                        ),
+                      ),
+                      onPressed: count == 0
+                          ? null
+                          : () => Navigator.pop(d, true),
+                    ),
+                    const SizedBox(height: 10),
+                    WorkspaceOption(
+                      key: const ValueKey('catalog-export-all'),
+                      label: bi('Export all CSV', 'تصدير الكل CSV'),
+                      icon: Icons.table_view_outlined,
+                      detail: Text(
+                        bi(
+                          'Ignore search and filters',
+                          'كل السجلات بدون بحث أو تصفية',
+                        ),
+                      ),
+                      onPressed: () => Navigator.pop(d, false),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          )
+        : false;
+    if (filtered == null || !mounted || exporting || loading) return;
+    final selectedFilters = {...filters};
     setState(() => exporting = true);
     try {
       final all = await fetchCatalogExport(
         widget.request,
         asset,
-        filtered ? criteria : {},
+        filtered
+            ? {
+                ...criteria,
+                if (selectedFilters.isNotEmpty) 'filters': selectedFilters,
+              }
+            : {},
       );
-      if (filtered && filters.isNotEmpty) {
+      if (filtered && selectedFilters.isNotEmpty) {
         for (final r in all) {
           if (r['purchases'] is List) {
             r['purchases'] = (r['purchases'] as List)
-                .where((l) => matchesPurchase(l, filters))
+                .where((l) => matchesPurchase(l, selectedFilters))
                 .toList();
           }
         }
@@ -202,7 +266,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
       filters.clear();
       status = '';
     }
-    if (saved) await load(reset: true);
+    if (saved) await load(reset: row == null);
   }
 
   void switchList() {
@@ -235,7 +299,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
             ? bi('Record restored', 'تم استرجاع السجل')
             : bi('Moved to Deleted', 'تم النقل إلى المحذوفات'),
       );
-      await load(reset: true);
+      await load();
     } finally {
       confirming = false;
     }
@@ -261,26 +325,15 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
     );
   }
 
-  Widget record(Data row, bool wide) {
+  Widget itemRecord(Data row, bool wide) {
     final p = row['payload'] as Data;
     final state = trash ? 'deleted' : row['status'] as String;
-    final value = labelValue(p, asset);
-    final physical = row['financeOnly'] != true && row['readOnly'] != true;
+    final value = labelValue(p, false);
     final canEdit =
-        physical &&
-        (!unified || widget.manager) &&
-        (row['editable'] as bool? ??
-            (state == 'pending' || state == 'rejected'));
-    final hasAccounting =
-        unified &&
-        !trash &&
-        (row['financeId'] != null ||
-            row['direct'] == true && state == 'active');
-    final id = (p[asset ? 'number' : 'code'] ?? '').toString();
+        row['editable'] as bool? ?? (state == 'pending' || state == 'rejected');
     final gaps = <String>[
       if ((p['category'] ?? '') == '') bi('Category', 'التصنيف'),
       if ((p['type'] ?? '') == '') bi('Type', 'النوع'),
-      if (asset && (p['condition'] ?? '') == '') bi('Condition', 'الحالة'),
       if (widget.manager) ...[
         if ((row['purchases'] as List? ?? []).isEmpty)
           bi('Purchase', 'الشراء')
@@ -299,14 +352,11 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          catalogName(p, asset),
+          catalogName(p, false),
           style: const TextStyle(fontWeight: FontWeight.w700, color: ink),
         ),
         Text(
-          [
-            id,
-            p[asset ? 'location' : 'category'],
-          ].whereType<String>().join(' · '),
+          [p['code'], p['category']].whereType<String>().join(' · '),
           style: const TextStyle(color: mutedInk),
         ),
         if ((p['notes'] as String? ?? '').isNotEmpty)
@@ -318,33 +368,23 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
               p['material'],
               p['room'],
               p['employee'],
-              if (row['quantity'] != null)
-                '${row['quantity']} ${asset ? 'وحدة' : p['uom']}',
-              if (physical && asset && widget.manager)
-                sharedAssetLabel(p)
-                    ? bi('By quantity', 'بالكمية')
-                    : bi('By serial number', 'بالرقم المسلسل'),
-              if (!physical)
-                bi('Read only · already recorded', 'مسجل بالفعل · للعرض فقط'),
-              if (physical && row['missing'] == true)
+              if (row['quantity'] != null) '${row['quantity']} ${p['uom']}',
+              if (row['missing'] == true)
                 bi('Missing ', 'ناقص ') + gaps.join('، '),
             ].whereType<String>().where((v) => v.isNotEmpty).join(' · '),
             style: const TextStyle(color: financeOliveDark),
           ),
-          if (!asset && row['available'] != null)
+          if (row['available'] != null)
             Text(
               "متاح ${row['available']} · محجوز ${row['reserved']} · منتهي ${row['expired']} · قرب الانتهاء ${row['expiring']}",
               style: Theme.of(context).textTheme.bodySmall,
             ),
-          if (physical &&
-              widget.manager &&
-              (row['purchases'] as List? ?? []).isEmpty)
+          if (widget.manager && (row['purchases'] as List? ?? []).isEmpty)
             Text(
               bi('Purchase price not recorded', 'سعر الشراء غير مسجل'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
-          if ((widget.manager || unified) &&
-              (row['purchases'] as List? ?? []).isNotEmpty)
+          if (widget.manager && (row['purchases'] as List? ?? []).isNotEmpty)
             Text(
               [
                 for (final l in row['purchases'])
@@ -357,34 +397,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
         ],
       ],
     );
-    final stateView = !hasAccounting
-        ? badge(state)
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                switch (row['financeState']) {
-                  'new' => bi('Draft', 'مسودة'),
-                  'hold' => bi('On hold', 'معلّق'),
-                  'ready' => bi('Ready to post', 'جاهز للترحيل'),
-                  'accounting' => bi('Journal pending', 'قيد بانتظار الترحيل'),
-                  'posted' => bi('Posted', 'تم الترحيل'),
-                  'retired' => bi('Retired', 'مستبعد'),
-                  _ => bi('Needs accounting', 'بانتظار المحاسبة'),
-                },
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: financeOliveDark,
-                ),
-              ),
-              if (row['financeNumber'] != null && row['financeNumber'] != id)
-                Text(
-                  "${bi('Book no.', 'رقم الأصل بالدفتر')} ${row['financeNumber']}",
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-            ],
-          );
+    final stateView = badge(state);
     final barcode = Text(
       value,
       textDirection: TextDirection.ltr,
@@ -396,14 +409,7 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (!trash) ...[
-          if (hasAccounting)
-            OutlinedButton.icon(
-              key: ValueKey('accounting-${row['id']}'),
-              onPressed: loading ? null : () => accounting(row),
-              icon: const Icon(Icons.calculate_outlined, size: 17),
-              label: Text(bi('Accounting', 'المحاسبة')),
-            ),
-          if (physical && widget.details && widget.manager)
+          if (widget.details && widget.manager)
             IconButton(
               onPressed: () => recordTools(row),
               tooltip: bi('Documents and history', 'المرفقات وسجل التعديلات'),
@@ -416,28 +422,23 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
               icon: const Icon(Icons.edit_outlined, size: 17),
               label: Text(bi('Edit', 'تعديل')),
             ),
-          if (physical || printableCode(value))
-            OutlinedButton.icon(
-              key: ValueKey('print-${row['id']}'),
-              onPressed: () => showCatalogLabel(context, p, asset),
-              icon: const Icon(Icons.print_outlined, size: 17),
-              label: Text(bi('Barcode', 'الباركود')),
+          OutlinedButton.icon(
+            key: ValueKey('print-${row['id']}'),
+            onPressed: () => showCatalogLabel(context, p, false),
+            icon: const Icon(Icons.print_outlined, size: 17),
+            label: Text(bi('Barcode', 'الباركود')),
+          ),
+          IconButton.outlined(
+            key: ValueKey('variant-${row['id']}'),
+            tooltip: bi(
+              'Add another color or specification',
+              'إضافة لون أو مواصفات',
             ),
-          if (!asset)
-            IconButton.outlined(
-              key: ValueKey('variant-${row['id']}'),
-              tooltip: bi(
-                'Add another color or specification',
-                'إضافة لون أو مواصفات',
-              ),
-              onPressed: () => open(variant: row),
-              icon: const Icon(Icons.content_copy_outlined, size: 18),
-            ),
+            onPressed: () => open(variant: row),
+            icon: const Icon(Icons.content_copy_outlined, size: 18),
+          ),
         ],
-        if (widget.manager &&
-            physical &&
-            row['linked'] != true &&
-            row['financeId'] == null)
+        if (widget.manager && row['linked'] != true && row['financeId'] == null)
           OutlinedButton.icon(
             key: ValueKey("${trash ? 'restore' : 'delete'}-${row['id']}"),
             onPressed: loading ? null : () => changeVisibility(row),
@@ -544,261 +545,283 @@ class _CatalogRegisterState extends State<_CatalogRegister> {
                 final wide =
                     c.maxWidth >= 1050 &&
                     MediaQuery.textScalerOf(context).scale(16) <= 19;
-                return ListView(
-                  controller: scroll,
-                  // Leave room to scroll the final row above temporary save feedback.
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 104),
-                  children: [
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        if (!trash) ...[
-                          if (widget.canCreate)
-                            FilledButton.icon(
-                              onPressed: () => open(),
-                              icon: const Icon(Icons.add),
-                              label: Text(_title(asset)),
-                            ),
-                          if (widget.accountingTools != null)
+
+                final toolbar = <Widget>[
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 16,
+                    runSpacing: 12,
+                    children: [
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (!trash) ...[
+                            if (widget.canCreate)
+                              FilledButton.icon(
+                                onPressed: () => open(),
+                                icon: const Icon(Icons.add),
+                                label: Text(_title(asset)),
+                              ),
+                            if (widget.accountingTools != null)
+                              OutlinedButton.icon(
+                                key: const ValueKey('asset-accounting-tools'),
+                                onPressed: widget.accountingTools,
+                                icon: const Icon(
+                                  Icons.account_balance_outlined,
+                                  size: 19,
+                                ),
+                                label: Text(
+                                  bi('Accounting tools', 'أدوات المحاسبة'),
+                                ),
+                              ),
                             OutlinedButton.icon(
-                              key: const ValueKey('asset-accounting-tools'),
-                              onPressed: widget.accountingTools,
-                              icon: const Icon(
-                                Icons.account_balance_outlined,
-                                size: 19,
+                              key: const ValueKey('catalog-export'),
+                              onPressed: exporting || loading ? null : export,
+                              icon: const Icon(Icons.download_outlined),
+                              label: Text(
+                                exporting
+                                    ? bi('Preparing…', 'جارٍ التجهيز…')
+                                    : bi('Export CSV', 'تصدير CSV'),
+                              ),
+                            ),
+                          ],
+                          if (widget.manager)
+                            OutlinedButton.icon(
+                              key: const ValueKey('catalog-trash'),
+                              onPressed: switchList,
+                              icon: Icon(
+                                trash ? Icons.arrow_back : Icons.delete_outline,
                               ),
                               label: Text(
-                                bi('Accounting tools', 'أدوات المحاسبة'),
+                                trash
+                                    ? _registerTitle(asset)
+                                    : bi('Deleted', 'المحذوفات'),
                               ),
                             ),
-                          OutlinedButton.icon(
-                            key: const ValueKey('copy-register-link'),
-                            onPressed: () => copyPageLink(
-                              context,
-                              asset ? PageLinks.assets : PageLinks.items,
-                            ),
-                            icon: const Icon(Icons.link, size: 20),
-                            label: Text(bi('Copy link', 'نسخ الرابط')),
-                          ),
-                          OutlinedButton.icon(
-                            key: const ValueKey('catalog-export'),
-                            onPressed: exporting ? null : export,
-                            icon: const Icon(Icons.download_outlined),
-                            label: Text(
-                              exporting
-                                  ? bi('Preparing…', 'جارٍ التجهيز…')
-                                  : bi('Export all CSV', 'تصدير الكل CSV'),
-                            ),
-                          ),
                         ],
-                        if (widget.manager)
-                          OutlinedButton.icon(
-                            key: const ValueKey('catalog-trash'),
-                            onPressed: switchList,
-                            icon: Icon(
-                              trash ? Icons.arrow_back : Icons.delete_outline,
-                            ),
-                            label: Text(
-                              trash
-                                  ? _registerTitle(asset)
-                                  : bi('Deleted', 'المحذوفات'),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        SizedBox(
-                          width: math.min(430.0, c.maxWidth - 32),
-                          child: TextField(
-                            controller: query,
-                            maxLength: 160,
-                            decoration: InputDecoration(
-                              counterText: '',
-                              prefixIcon: const Icon(Icons.search),
-                              labelText: bi(
-                                'Search name, description or code',
-                                'ابحث بالاسم أو الوصف أو الكود أو الباركود',
-                              ),
-                            ),
-                            onChanged: (s) {
-                              revision++;
-                              setState(() => loading = true);
-                              debounce?.cancel();
-                              debounce = Timer(
-                                const Duration(milliseconds: 280),
-                                () => load(reset: true),
-                              );
-                            },
-                            onSubmitted: (_) => load(reset: true),
-                          ),
-                        ),
-                        if (widget.details &&
-                            !trash &&
-                            (!unified ||
-                                widget.manager && widget.canCreate)) ...[
-                          OutlinedButton.icon(
-                            key: const ValueKey('catalog-filter'),
-                            onPressed: filterDialog,
-                            icon: const Icon(Icons.filter_list),
-                            label: Text(
-                              filters.isEmpty
-                                  ? bi('Filters', 'تصفية')
-                                  : bi('Filters applied', 'فلاتر مفعلة'),
-                            ),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: exporting || loading ? null : breakdown,
-                            icon: const Icon(Icons.summarize_outlined),
-                            label: Text(bi('Summary', 'ملخص النتائج')),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: exporting || loading
-                                ? null
-                                : () => export(filtered: true),
-                            icon: const Icon(Icons.download_outlined),
-                            label: Text(
-                              bi('Export results CSV', 'تصدير النتائج CSV'),
-                            ),
-                          ),
-                        ],
-                        if (!widget.manager && !unified)
+                      ),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
                           SizedBox(
-                            width: 210,
-                            child: DropdownButtonFormField<String>(
-                              key: ValueKey('status-$status'),
-                              initialValue: status,
-                              isExpanded: true,
+                            width: math.min(374.0, c.maxWidth - 32),
+                            child: TextField(
+                              controller: query,
+                              maxLength: 160,
                               decoration: InputDecoration(
-                                labelText: bi('Status', 'الحالة'),
+                                counterText: '',
+                                prefixIcon: const Icon(Icons.search),
+                                suffixIcon: query.text.isEmpty
+                                    ? null
+                                    : IconButton(
+                                        tooltip: bi(
+                                          'Clear search',
+                                          'مسح البحث',
+                                        ),
+                                        icon: const Icon(Icons.close, size: 18),
+                                        onPressed: () {
+                                          query.clear();
+                                          load(reset: true);
+                                        },
+                                      ),
+                                labelText: bi(
+                                  'Search name, description or code',
+                                  'ابحث بالاسم أو الوصف أو الكود أو الباركود',
+                                ),
                               ),
-                              items: [
-                                for (final s in [
-                                  '',
-                                  'pending',
-                                  'active',
-                                  'rejected',
-                                  if (!asset) 'disabled',
-                                ])
-                                  DropdownMenuItem(
-                                    value: s,
-                                    child: Text(catalogStatus(s)),
-                                  ),
-                              ],
                               onChanged: (s) {
-                                if (s != null) {
-                                  status = s;
-                                  load(reset: true);
-                                }
+                                revision++;
+                                setState(() => loading = true);
+                                debounce?.cancel();
+                                debounce = Timer(
+                                  const Duration(milliseconds: 280),
+                                  () => load(reset: true),
+                                );
                               },
+                              onSubmitted: (_) => load(reset: true),
                             ),
                           ),
-                      ],
-                    ),
-                    if (widget.details) ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        '${bi('Records', 'عدد السجلات')}  $count${asset ? '     ${bi('Units', 'إجمالي الوحدات')}  $total' : ''}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                          if (widget.details &&
+                              !trash &&
+                              (!unified ||
+                                  widget.manager && widget.canCreate)) ...[
+                            OutlinedButton.icon(
+                              key: const ValueKey('catalog-filter'),
+                              onPressed: filterDialog,
+                              icon: const Icon(Icons.filter_list),
+                              label: Text(
+                                filters.isEmpty
+                                    ? bi('Filters', 'تصفية')
+                                    : bi('Filters applied', 'فلاتر مفعلة'),
+                              ),
+                            ),
+                            OutlinedButton.icon(
+                              onPressed: exporting || loading
+                                  ? null
+                                  : breakdown,
+                              icon: const Icon(Icons.summarize_outlined),
+                              label: Text(bi('Summary', 'ملخص النتائج')),
+                            ),
+                          ],
+                          if (!widget.manager && !unified)
+                            SizedBox(
+                              width: 210,
+                              child: DropdownButtonFormField<String>(
+                                key: ValueKey('status-$status'),
+                                initialValue: status,
+                                isExpanded: true,
+                                decoration: InputDecoration(
+                                  labelText: bi('Status', 'الحالة'),
+                                ),
+                                items: [
+                                  for (final s in [
+                                    '',
+                                    'pending',
+                                    'active',
+                                    'rejected',
+                                    if (!asset) 'disabled',
+                                  ])
+                                    DropdownMenuItem(
+                                      value: s,
+                                      child: Text(catalogStatus(s)),
+                                    ),
+                                ],
+                                onChanged: (s) {
+                                  if (s != null) {
+                                    status = s;
+                                    load(reset: true);
+                                  }
+                                },
+                              ),
+                            ),
+                        ],
                       ),
                     ],
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      height: 3,
-                      child: loading ? const LinearProgressIndicator() : null,
+                  ),
+                  if (widget.details) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      '${bi('Records', 'عدد السجلات')}  $count${asset ? '     ${bi('Units', 'إجمالي الوحدات')}  $total' : ''}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: mutedInk,
+                      ),
                     ),
-                    if (error.isNotEmpty) ...[
-                      Text(error),
-                      OutlinedButton(
-                        onPressed: () => load(reset: true),
-                        child: Text(bi('Retry', 'إعادة المحاولة')),
-                      ),
-                    ] else if (rows.isEmpty && !loading)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 48),
-                        child: Center(
-                          child: Text(
-                            query.text.trim().isNotEmpty ||
-                                    filters.isNotEmpty ||
-                                    status.isNotEmpty
-                                ? bi(
-                                    'No results. Try another search or clear the filters.',
-                                    'لا توجد نتائج. غيّر البحث أو امسح الفلاتر.',
-                                  )
-                                : trash
-                                ? bi(
-                                    'No deleted records',
-                                    'لا توجد سجلات محذوفة',
-                                  )
-                                : !widget.canCreate
-                                ? bi(
-                                    'No assets recorded yet.',
-                                    'لا توجد أصول مسجلة حتى الآن.',
-                                  )
-                                : asset
-                                ? bi(
-                                    'No assets yet. Choose Add asset.',
-                                    'لا توجد أصول مسجلة. اضغط «إضافة أصل» للبدء.',
-                                  )
-                                : bi(
-                                    'No items yet. Choose Add item.',
-                                    'لا توجد أصناف مسجلة. اضغط «إضافة صنف» للبدء.',
-                                  ),
-                          ),
-                        ),
-                      )
-                    else ...[
-                      if (wide)
-                        Container(
-                          color: financeSelection,
-                          padding: const EdgeInsets.all(14),
-                          child: DefaultTextStyle.merge(
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: financeOliveDark,
-                            ),
-                            child: _columns(
-                              Text(
-                                asset
-                                    ? bi('Asset', 'الأصل')
-                                    : bi('Item', 'الصنف'),
-                              ),
-                              Text(
-                                asset
-                                    ? bi('Serial / label', 'المسلسل أو الملصق')
-                                    : bi('Barcode', 'الباركود'),
-                              ),
-                              Text(bi('Status', 'الحالة')),
-                              Text(bi('Actions', 'الإجراءات')),
-                            ),
-                          ),
-                        ),
-                      for (final row in rows) record(row, wide),
-                      Center(
-                        child: WorkspacePager(
-                          page: cursors.length - 1,
-                          totalPages:
-                              count > 0 &&
-                                  count >
-                                      (cursors.length - 1) * registerPageSize
-                              ? (count / registerPageSize).ceil()
-                              : null,
-                          enabled: !loading,
-                          hasNext: more && rows.isNotEmpty,
-                          onChanged: (page) => load(
-                            pages: page < cursors.length
-                                ? cursors.sublist(0, page + 1)
-                                : [...cursors, rows.last['id']],
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 3,
+                    child: loading ? const LinearProgressIndicator() : null,
+                  ),
+
+                  if (error.isEmpty && rows.isNotEmpty) ...[
+                    if (wide && asset)
+                      assetHeader()
+                    else if (wide)
+                      Container(
+                        color: financeSelection,
+                        padding: const EdgeInsets.all(14),
+                        child: DefaultTextStyle.merge(
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: financeOliveDark,
+                          ),
+                          child: _columns(
+                            Text(bi('Item', 'الصنف')),
+                            Text(bi('Barcode', 'الباركود')),
+                            Text(bi('Status', 'الحالة')),
+                            Text(bi('Actions', 'الإجراءات')),
+                          ),
+                        ),
+                      ),
+                  ],
+                ];
+                final content = <Widget>[
+                  if (error.isNotEmpty) ...[
+                    Text(error),
+                    OutlinedButton(
+                      onPressed: () => load(reset: true),
+                      child: Text(bi('Retry', 'إعادة المحاولة')),
+                    ),
+                  ] else if (rows.isEmpty && !loading)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 48),
+                      child: Center(
+                        child: Text(
+                          hasCriteria
+                              ? bi(
+                                  'No results. Try another search or clear the filters.',
+                                  'لا توجد نتائج. غيّر البحث أو امسح الفلاتر.',
+                                )
+                              : trash
+                              ? bi('No deleted records', 'لا توجد سجلات محذوفة')
+                              : !widget.canCreate
+                              ? bi(
+                                  'No assets recorded yet.',
+                                  'لا توجد أصول مسجلة حتى الآن.',
+                                )
+                              : asset
+                              ? bi(
+                                  'No assets yet. Choose Add asset.',
+                                  'لا توجد أصول مسجلة. اضغط «إضافة أصل» للبدء.',
+                                )
+                              : bi(
+                                  'No items yet. Choose Add item.',
+                                  'لا توجد أصناف مسجلة. اضغط «إضافة صنف» للبدء.',
+                                ),
+                        ),
+                      ),
+                    )
+                  else
+                    for (final row in rows)
+                      asset ? assetRecord(row, wide) : itemRecord(row, wide),
+                ];
+                final pager = Center(
+                  child: WorkspacePager(
+                    page: cursors.length - 1,
+                    totalPages:
+                        count > 0 &&
+                            count > (cursors.length - 1) * registerPageSize
+                        ? (count / registerPageSize).ceil()
+                        : null,
+                    enabled: !loading,
+                    hasNext: more && rows.isNotEmpty,
+                    onChanged: (page) => load(
+                      pages: page < cursors.length
+                          ? cursors.sublist(0, page + 1)
+                          : [...cursors, rows.last['id']],
+                    ),
+                  ),
+                );
+                // Keep the headings and page controls in reach on a desktop.
+                // Small or zoomed windows get one scrollable surface instead.
+                final pinned = wide && c.maxHeight >= 560;
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (pinned) ...toolbar,
+                      Expanded(
+                        child: ListView(
+                          controller: scroll,
+                          padding: const EdgeInsets.only(bottom: 80),
+                          children: [
+                            if (!pinned) ...toolbar,
+                            ...content,
+                            if (error.isEmpty && c.maxHeight < 180) pager,
+                          ],
+                        ),
+                      ),
+                      if (error.isEmpty && c.maxHeight >= 180) pager,
+                    ],
+                  ),
                 );
               },
             ),

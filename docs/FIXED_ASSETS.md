@@ -24,6 +24,12 @@ Records already created through purchasing or a prior accounting import appear o
 
 الأصل المسجل من المشتريات أو استيراد سابق يظهر مرة واحدة. لو مفيش له بيانات في المخزن، مدير المخزن يقدر يشوف بياناته الأساسية للعرض فقط. ما تسجّلوش من جديد. بعد حفظ المسودة المحاسبية لأصل المخزن، الكود والباركود والكمية بيبقوا ثابتين. سجّل أي وحدات جديدة بشكل منفصل.
 
+## Finding and editing assets | البحث وتعديل الأصول
+
+Click an asset name for details. Search, status and invoice filters apply across all pages. The register shows up to 20 matches at a time. Close the editor to return to your current page. Back from an accounting tool returns to the asset register. For transfers, adjustments, retirements, history and repairs, choose **Accounting tools → Movements and repairs**.
+
+اضغط على اسم الأصل لعرض التفاصيل. البحث والتصفية بيشملوا كل الصفحات، وفي كل صفحة ٢٠ سجل على الأكثر. اقفل نافذة التعديل للرجوع لنفس الصفحة. زر الرجوع من الإهلاك بيرجعك لسجل الأصول. للنقل والتعديلات والاستبعاد وسجل الحركات والإصلاحات، افتح **أدوات المحاسبة ← الحركات والإصلاحات**.
+
 ## Corporate book setup
 
 Open **Assets → Corporate books**. Administrators can save a draft with a unique code, a business unit and an effective date. Enter dates as YYYY-MM-DD or use the calendar. A draft stays available for editing and cannot be selected for purchases or asset transactions.
@@ -62,9 +68,9 @@ Legacy files headed **Life Months** are still interpreted in months. In the asse
 
 ## Edit an asset category | تعديل فئة أصول
 
-As a company administrator, open **Asset register → Accounting tools → Asset categories**. Select the corporate book, find the category and choose **Edit** beside its code. Change the description, default life in years or the asset cost, clearing, accumulated depreciation and depreciation expense accounts. Select **Save and close**. The code and book stay fixed. The new defaults are available for future additions. Saving the category leaves previously saved assets and journals unchanged.
+As a company administrator, open **Asset register → Accounting tools → Books and categories → Asset categories**. Select the corporate book, find the category and choose **Edit** beside its code. Change the description, default life in years or the asset cost, clearing, accumulated depreciation and depreciation expense accounts. Select **Save and close**. The code and book stay fixed. The new defaults are available for future additions. Saving the category leaves previously saved assets and journals unchanged.
 
-بصفتك مسؤول الشركة، افتح **سجل الأصول ← أدوات المحاسبة ← فئات الأصول**. اختر الدفتر المؤسسي وابحث عن الفئة ثم اضغط **تعديل** بجوار رمزها. عدّل الوصف أو العمر الافتراضي بالسنوات أو حسابات تكلفة الأصل والتسوية ومجمع الإهلاك ومصروف الإهلاك. اختر **حفظ وإغلاق**. يظل رمز الفئة والدفتر ثابتين. تُستخدم الإعدادات الجديدة للإضافات اللاحقة وتظل الأصول والقيود المحفوظة كما هي.
+بصفتك مسؤول الشركة، افتح **سجل الأصول ← أدوات المحاسبة ← الدفاتر والفئات ← فئات الأصول**. اختر الدفتر المؤسسي وابحث عن الفئة ثم اضغط **تعديل** بجوار رمزها. عدّل الوصف أو العمر الافتراضي بالسنوات أو حسابات تكلفة الأصل والتسوية ومجمع الإهلاك ومصروف الإهلاك. اختر **حفظ وإغلاق**. يظل رمز الفئة والدفتر ثابتين. تُستخدم الإعدادات الجديدة للإضافات اللاحقة وتظل الأصول والقيود المحفوظة كما هي.
 
 ## New purchases | المشتريات الجديدة
 
